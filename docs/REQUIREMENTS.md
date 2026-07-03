@@ -8,7 +8,7 @@ Status lives in GitHub Issues (this repo). `**Issue**:` links to the tracker ite
 
 #### FR-001: GitHub OAuth login
 
-- **Issue**: (none yet)
+- **Issue**: #1
 - **Description**: User logs in via GitHub OAuth (Better-Auth). Requests scope to read both public and private starred repos.
 
 ### Star Sync
