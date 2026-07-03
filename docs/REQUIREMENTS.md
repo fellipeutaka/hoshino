@@ -1,7 +1,6 @@
 # Requirements
 
-Status lives in GitHub Issues (this repo). `**Issue**:` links to the tracker item.
-When `(none yet)`, the agent creates the issue and writes back the ID (e.g. `#12`).
+Status lives in GitHub Issues (this repo). `**Issue**:` links to the tracker item. When `(none yet)`, the agent creates the issue and writes back the ID (e.g. `#12`).
 
 ## Functional Requirements
 

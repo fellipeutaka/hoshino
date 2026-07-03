@@ -3,13 +3,13 @@ services:
     image: postgres:18.3-alpine3.23
     container_name: hoshino_postgres
     ports:
-      - '5432:5432'
+      - "5432:5432"
     environment:
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
       - POSTGRES_DB=hoshino
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -22,7 +22,7 @@ services:
     environment:
       - PG_CONNECTION_STRING=postgres://postgres:postgres@postgres:5432/hoshino
     ports:
-      - '4444:4444'
+      - "4444:4444"
     depends_on:
       postgres:
         condition: service_healthy
@@ -31,9 +31,9 @@ services:
     image: redis:7.2.13-alpine3.21
     container_name: hoshino_redis
     ports:
-      - '6379:6379'
+      - "6379:6379"
     healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
+      test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
