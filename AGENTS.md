@@ -29,6 +29,7 @@ Rule: `server/` never imports from `features/` or client code. New backend code 
 Issue tracker: GitHub Issues (this repo).
 
 When implementing a requirement or rule:
+
 - If `**Issue**:` is `(none yet)`, create an issue and write back the ID (e.g. `#12`).
 - If an ID exists, check its state before proceeding.
 - If it's already open and assigned/in-progress, warn the user and stop — do not proceed silently.

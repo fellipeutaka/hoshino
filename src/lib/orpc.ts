@@ -1,13 +1,12 @@
-import { createRouterClient } from '@orpc/server'
-import { createORPCClient } from '@orpc/client'
-import { RPCLink } from '@orpc/client/fetch'
-import { createTanstackQueryUtils } from '@orpc/tanstack-query'
-import { getRequestHeaders } from '@tanstack/react-start/server'
-import { createIsomorphicFn } from '@tanstack/react-start'
+import { createORPCClient } from "@orpc/client";
+import { RPCLink } from "@orpc/client/fetch";
+import { createRouterClient } from "@orpc/server";
+import type { RouterClient } from "@orpc/server";
+import { createTanstackQueryUtils } from "@orpc/tanstack-query";
+import { createIsomorphicFn } from "@tanstack/react-start";
+import { getRequestHeaders } from "@tanstack/react-start/server";
 
-import type { RouterClient } from '@orpc/server'
-
-import router from '#/server/router'
+import router from "#/server/router";
 
 const getORPCClient = createIsomorphicFn()
   .server(() =>
@@ -15,15 +14,15 @@ const getORPCClient = createIsomorphicFn()
       context: () => ({
         headers: getRequestHeaders(),
       }),
-    }),
+    })
   )
   .client((): RouterClient<typeof router> => {
     const link = new RPCLink({
       url: `${window.location.origin}/api/rpc`,
-    })
-    return createORPCClient(link)
-  })
+    });
+    return createORPCClient(link);
+  });
 
-export const client: RouterClient<typeof router> = getORPCClient()
+export const client: RouterClient<typeof router> = getORPCClient();
 
-export const orpc = createTanstackQueryUtils(client)
+export const orpc = createTanstackQueryUtils(client);

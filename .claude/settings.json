@@ -7,9 +7,18 @@
       {
         "matcher": "Bash",
         "hooks": [
-          { "type": "command", "command": ".claude/hooks/enforce-pkg-manager.sh" },
-          { "type": "command", "command": ".claude/hooks/enforce-git-safety.sh" },
-          { "type": "command", "command": ".claude/hooks/block-node-modules.sh" }
+          {
+            "type": "command",
+            "command": ".claude/hooks/enforce-pkg-manager.sh"
+          },
+          {
+            "type": "command",
+            "command": ".claude/hooks/enforce-git-safety.sh"
+          },
+          {
+            "type": "command",
+            "command": ".claude/hooks/block-node-modules.sh"
+          }
         ]
       }
     ]
