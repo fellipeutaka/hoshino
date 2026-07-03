@@ -15,7 +15,7 @@ Status lives in GitHub Issues (this repo). `**Issue**:` links to the tracker ite
 
 #### FR-002: Manual sync
 
-- **Issue**: (none yet)
+- **Issue**: #3
 - **Description**: User triggers sync via a button in the UI. Fetches all starred repos for the authenticated user from the GitHub API (paginated), upserts into Postgres. No background/automatic resync.
 
 ### Search & Filter
