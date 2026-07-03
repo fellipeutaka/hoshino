@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { AuthButton } from "#/features/auth/components/auth-button.tsx";
 import { SyncButton } from "#/features/stars/components/sync-button.tsx";
 
 export const Route = createFileRoute("/")({ component: Home });
@@ -11,6 +12,9 @@ function Home() {
       <p className="mt-4 text-lg">
         Edit <code>src/routes/index.tsx</code> to get started.
       </p>
+      <div className="mt-4">
+        <AuthButton />
+      </div>
       <div className="mt-8">
         <SyncButton />
       </div>
