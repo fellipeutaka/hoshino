@@ -1,4 +1,4 @@
-import { env } from '#/env'
+import { env } from '#/config/env.ts'
 import { config } from 'dotenv'
 import { defineConfig } from 'drizzle-kit'
 
