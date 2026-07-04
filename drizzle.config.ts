@@ -1,9 +1,6 @@
-import { config } from "dotenv";
 import { defineConfig } from "drizzle-kit";
 
 import { env } from "#/config/env.ts";
-
-config({ path: [".env.local", ".env"] });
 
 export default defineConfig({
   dbCredentials: {

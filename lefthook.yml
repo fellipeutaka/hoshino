@@ -3,3 +3,6 @@ pre-commit:
   commands:
     type-check:
       run: pnpm type-check
+    lint:
+      run: pnpm lint:fix
+      stage_fixed: true
