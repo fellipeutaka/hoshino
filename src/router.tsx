@@ -15,6 +15,7 @@ export function getRouter() {
     defaultPreloadStaleTime: 0,
     routeTree,
     scrollRestoration: true,
+    defaultNotFoundComponent: () => <p>Not Found</p>,
   });
 
   setupRouterSsrQueryIntegration({ queryClient, router });
