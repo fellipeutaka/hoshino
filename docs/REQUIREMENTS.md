@@ -49,7 +49,7 @@ Status lives in GitHub Issues (this repo). `**Issue**:` links to the tracker ite
 
 #### NFR-001: Session cache
 
-- **Issue**: (none yet)
+- **Issue**: #7
 - **Description**: Auth session lookups go through a cache layer (Upstash Redis) instead of hitting Postgres on every authenticated request. Cache must be strongly consistent so session revocation (logout, etc.) takes effect immediately.
 
 #### NFR-002: Edge deployment
