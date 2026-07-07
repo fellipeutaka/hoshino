@@ -11,6 +11,14 @@ const server = {
   BETTER_AUTH_SECRET: z.string().min(1),
   GITHUB_CLIENT_ID: z.string().min(1),
   GITHUB_CLIENT_SECRET: z.string().min(1),
+
+  UPSTASH_REDIS_REST_URL: z.url(),
+  UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
+
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .optional()
+    .default("development"),
 } satisfies StandardSchemaDictionary;
 
 /**

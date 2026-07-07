@@ -22,12 +22,12 @@ Status lives in GitHub Issues (this repo). `**Issue**:` links to the tracker ite
 
 #### FR-003: Full-text search
 
-- **Issue**: (none yet)
+- **Issue**: #5
 - **Description**: Search starred repos by name and description.
 
 #### FR-004: Owner/organization filter
 
-- **Issue**: (none yet)
+- **Issue**: #6
 - **Description**: Filter starred repos by repo owner or organization (not supported by native GitHub star UI).
 
 #### FR-005: Multi-language filter
@@ -49,7 +49,7 @@ Status lives in GitHub Issues (this repo). `**Issue**:` links to the tracker ite
 
 #### NFR-001: Session cache
 
-- **Issue**: (none yet)
+- **Issue**: #7
 - **Description**: Auth session lookups go through a cache layer (Upstash Redis) instead of hitting Postgres on every authenticated request. Cache must be strongly consistent so session revocation (logout, etc.) takes effect immediately.
 
 #### NFR-002: Edge deployment
