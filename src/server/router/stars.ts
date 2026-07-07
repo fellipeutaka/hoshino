@@ -17,7 +17,7 @@ const githubStarredRepoSchema = z.object({
     language: z.string().nullable(),
     private: z.boolean(),
     fork: z.boolean(),
-    is_template: z.boolean().nullable(),
+    is_template: z.boolean().nullish(),
     archived: z.boolean(),
     stargazers_count: z.number(),
   }),
@@ -47,6 +47,7 @@ async function fetchAllStarredRepos(accessToken: string) {
       headers: {
         Authorization: `Bearer ${accessToken}`,
         Accept: "application/vnd.github.star+json",
+        "User-Agent": "hoshino",
       },
     });
 
