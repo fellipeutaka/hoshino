@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ilike, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "#/db/index.ts";
@@ -126,6 +126,34 @@ export const sync = authorized.handler(async ({ context }) => {
   return { count: repos.length };
 });
 
+// FR-003: full-text search — repos by name/description, scoped to the caller's stars.
+// FR-004: owner/org filter — filter by ownerLogin.
+export const list = authorized
+  .input(
+    z.object({
+      search: z.string().trim().optional(),
+      ownerLogin: z.string().trim().optional(),
+    })
+  )
+  .handler(async ({ context, input }) => {
+    const searchTerm = input.search ? `%${input.search}%` : null;
+
+    return await db.query.star.findMany({
+      where: and(
+        eq(star.userId, context.user.id),
+        searchTerm
+          ? or(
+              ilike(star.name, searchTerm),
+              ilike(star.description, searchTerm)
+            )
+          : undefined,
+        input.ownerLogin ? eq(star.ownerLogin, input.ownerLogin) : undefined
+      ),
+      orderBy: (fields, { desc }) => desc(fields.starredAt),
+    });
+  });
+
 export default {
   sync,
+  list,
 };

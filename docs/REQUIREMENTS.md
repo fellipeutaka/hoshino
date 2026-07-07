@@ -22,12 +22,12 @@ Status lives in GitHub Issues (this repo). `**Issue**:` links to the tracker ite
 
 #### FR-003: Full-text search
 
-- **Issue**: (none yet)
+- **Issue**: #5
 - **Description**: Search starred repos by name and description.
 
 #### FR-004: Owner/organization filter
 
-- **Issue**: (none yet)
+- **Issue**: #6
 - **Description**: Filter starred repos by repo owner or organization (not supported by native GitHub star UI).
 
 #### FR-005: Multi-language filter
