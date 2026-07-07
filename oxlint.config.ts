@@ -6,7 +6,7 @@ import vitest from "ultracite/oxlint/vitest";
 
 export default defineConfig({
   extends: [core, react, vitest, tanstack],
-  ignorePatterns: core.ignorePatterns,
+  ignorePatterns: [...(core.ignorePatterns ?? []), "**/drizzle"],
   rules: {
     "sort-keys": "off",
     "no-use-before-define": [

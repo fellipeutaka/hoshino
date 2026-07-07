@@ -38,5 +38,18 @@ services:
       timeout: 5s
       retries: 5
 
+  srh:
+    image: hiett/serverless-redis-http:latest
+    container_name: hoshino_srh
+    ports:
+      - "8079:80"
+    environment:
+      SRH_MODE: env
+      SRH_TOKEN: local_token
+      SRH_CONNECTION_STRING: "redis://redis:6379"
+    depends_on:
+      redis:
+        condition: service_healthy
+
 volumes:
   hoshino_db-data: {}
