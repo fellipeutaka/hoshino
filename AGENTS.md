@@ -24,28 +24,16 @@ Feature-based. `src/`:
 
 Rule: `server/` never imports from `features/` or client code. New backend code → `server/`. New domain UI/query code → `features/<domain>/`.
 
-## Tracker
+## Agent skills
 
-Issue tracker: GitHub Issues (this repo).
+### Issue tracker
 
-When implementing a requirement or rule:
+Issues and specs live in GitHub Issues and are managed with `gh`. See `docs/agents/issue-tracker.md`.
 
-- If `**Issue**:` is `(none yet)`, create an issue and write back the ID (e.g. `#12`).
-- If an ID exists, check its state before proceeding.
-- If it's already open and assigned/in-progress, warn the user and stop — do not proceed silently.
-- After implementation, close the issue (or move it to the equivalent of "done").
-- Never query all requirements/rules at session start — look up only the item you're about to work on.
+### Triage labels
 
-## Docs Lookup
+Uses the default five canonical triage labels. See `docs/agents/triage-labels.md`.
 
-- **Documentation / API reference** — consult Context7 before writing code, especially for TanStack Start, oRPC, Better-Auth, Drizzle — these move fast and training data goes stale quickly.
-- **Source code exploration** — use `opensrc` when debugging into a library's implementation. Never read `node_modules/` directly (compiled/minified).
-  ```bash
-  opensrc path <package>
-  rg "pattern" $(opensrc path <package>)
-  ```
+### Domain docs
 
-## Plan Mode
-
-- Make the plan extremely concise. Sacrifice grammar for the sake of concision.
-- At the end of each plan, give a list of unresolved questions to answer, if any.
+Uses a single-context layout. See `docs/agents/domain.md`.
