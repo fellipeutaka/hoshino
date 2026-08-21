@@ -13,7 +13,7 @@ export function SyncButton() {
         onClick={() => {
           mutation.mutate(undefined, {
             onSuccess: () => {
-              queryClient.invalidateQueries();
+              void queryClient.invalidateQueries();
             },
           });
         }}

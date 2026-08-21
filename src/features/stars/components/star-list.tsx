@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import { starsListQueryOptions } from "#/features/stars/queries.ts";
 
@@ -10,12 +10,9 @@ export function StarList() {
   // Unfiltered list used to derive distinct owner options (so options don't
   // disappear while a filter is active).
   const allQuery = useQuery(starsListQueryOptions({}));
-  const owners = useMemo((): string[] => {
-    if (!allQuery.data) {
-      return [];
-    }
-    return [...new Set(allQuery.data.map((s) => s.ownerLogin))].toSorted();
-  }, [allQuery.data]);
+  const owners: string[] = allQuery.data
+    ? [...new Set(allQuery.data.map((s) => s.ownerLogin))].toSorted()
+    : [];
 
   const query = useQuery(
     starsListQueryOptions({
@@ -27,7 +24,9 @@ export function StarList() {
   return (
     <div>
       <input
-        onChange={(event) => setSearch(event.target.value)}
+        onChange={(event) => {
+          setSearch(event.target.value);
+        }}
         placeholder="Search starred repos…"
         type="search"
         value={search}
@@ -35,7 +34,9 @@ export function StarList() {
       {/* FR-004: owner/org filter */}
       <select
         aria-label="Filter by owner or organization"
-        onChange={(event) => setOwnerLogin(event.target.value)}
+        onChange={(event) => {
+          setOwnerLogin(event.target.value);
+        }}
         value={ownerLogin}
       >
         <option value="">All owners</option>

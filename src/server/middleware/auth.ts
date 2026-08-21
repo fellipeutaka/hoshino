@@ -13,7 +13,7 @@ export const authMiddleware = base.middleware(async ({ context, next }) => {
     throw new ORPCError("UNAUTHORIZED");
   }
 
-  return next({
+  return await next({
     context: {
       session: sessionData.session,
       user: sessionData.user,

@@ -1,5 +1,16 @@
 import { authClient } from "#/lib/auth-client.ts";
 
+function handleSignOut() {
+  void authClient.signOut();
+}
+
+function handleSignIn() {
+  void authClient.signIn.social({
+    provider: "github",
+    callbackURL: "/",
+  });
+}
+
 export function AuthButton() {
   const { data: session, isPending } = authClient.useSession();
 
@@ -9,22 +20,14 @@ export function AuthButton() {
 
   if (session) {
     return (
-      <button onClick={() => authClient.signOut()} type="button">
+      <button onClick={handleSignOut} type="button">
         Sign out ({session.user.name})
       </button>
     );
   }
 
   return (
-    <button
-      onClick={() =>
-        authClient.signIn.social({
-          provider: "github",
-          callbackURL: "/",
-        })
-      }
-      type="button"
-    >
+    <button onClick={handleSignIn} type="button">
       Sign in with GitHub
     </button>
   );

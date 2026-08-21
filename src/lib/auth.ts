@@ -15,21 +15,25 @@ export const auth = betterAuth({
     schema,
   }),
   secondaryStorage: {
-    get: async (key) => {
-      const value = await redis.get(key);
-      if (value === null || value === undefined) {
-        return null;
-      }
-      if (typeof value === "string") {
-        return value;
-      }
-      return JSON.stringify(value);
-    },
-    set: async (key, value, ttl) => {
-      await (ttl ? redis.set(key, value, { ex: ttl }) : redis.set(key, value));
-    },
+    get: async (key) => await redis.get(key),
+    set: async (key, value, ttl) =>
+      await redis.set(key, value, ttl ? { ex: ttl } : undefined),
     delete: async (key) => {
       await redis.del(key);
+    },
+    getAndDelete: async (key) => {
+      const value = await redis.get(key);
+      if (value) {
+        await redis.del(key);
+      }
+      return value;
+    },
+    increment: async (key, ttl) => {
+      const value = await redis.incr(key);
+      if (ttl !== undefined) {
+        await redis.expire(key, ttl);
+      }
+      return value;
     },
   },
   plugins: [tanstackStartCookies()],

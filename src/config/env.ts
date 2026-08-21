@@ -25,10 +25,13 @@ const server = {
  * Server vars always come from `process.env` (workerd exposes `.env`/wrangler
  * vars there via `nodejs_compat`, never on `import.meta.env`).
  */
-function serverRuntimeEnv<T extends StandardSchemaDictionary>(schema: T) {
+function serverRuntimeEnv<T extends StandardSchemaDictionary>(
+  schema: T
+): Record<keyof T, string | undefined>;
+function serverRuntimeEnv(schema: StandardSchemaDictionary) {
   return Object.fromEntries(
     Object.keys(schema).map((key) => [key, process.env[key]])
-  ) as Record<keyof T, string | undefined>;
+  );
 }
 
 /**
@@ -42,13 +45,16 @@ function serverRuntimeEnv<T extends StandardSchemaDictionary>(schema: T) {
  * which `dotenvx run` (see package.json scripts) populates from `.env` for
  * that process — so validation still fails fast there if the var is missing.
  */
-function clientRuntimeEnv<T extends StandardSchemaDictionary>(schema: T) {
+function clientRuntimeEnv<T extends StandardSchemaDictionary>(
+  schema: T
+): Record<keyof T, string | undefined>;
+function clientRuntimeEnv(schema: StandardSchemaDictionary) {
   return Object.fromEntries(
     Object.keys(schema).map((key) => [
       key,
       import.meta.env?.[key] ?? process.env[key],
     ])
-  ) as Record<keyof T, string | undefined>;
+  );
 }
 
 export const env = createEnv({
