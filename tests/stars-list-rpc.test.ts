@@ -1,0 +1,125 @@
+import { call } from "@orpc/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { star } from "#/db/schema.ts";
+import { auth } from "#/lib/auth.ts";
+import { createListProcedure } from "#/server/router/stars.ts";
+
+type StarRow = typeof star.$inferSelect;
+
+interface ListStarsInput {
+  userId: string;
+  search?: string;
+  ownerLogin?: string;
+  languages?: string[];
+}
+
+const getSession = vi.spyOn(auth.api, "getSession");
+const userId = "stars-list-rpc-user";
+const otherUserId = "stars-list-rpc-other";
+const now = new Date("2026-08-20T12:00:00.000Z");
+
+function createStar(
+  id: string,
+  repositoryUserId: string,
+  language: string | null
+): StarRow {
+  return {
+    id,
+    userId: repositoryUserId,
+    githubRepoId: Number(id.replaceAll(/\D/gu, "")) || 1,
+    name: `${id}-library`,
+    fullName: `acme/${id}-library`,
+    ownerLogin: "acme",
+    description: `A library for ${language ?? "untyped"} projects.`,
+    htmlUrl: `https://github.com/acme/${id}-library`,
+    language,
+    isPrivate: false,
+    isFork: false,
+    isTemplate: false,
+    isArchived: false,
+    stargazersCount: 1,
+    starredAt: now,
+    syncedAt: now,
+  };
+}
+
+const repositories = [
+  createStar(`${userId}-typescript`, userId, "TypeScript"),
+  createStar(`${userId}-python`, userId, "Python"),
+  createStar(`${userId}-go`, userId, "Go"),
+  createStar(`${userId}-no-language`, userId, null),
+  createStar(`${otherUserId}-typescript`, otherUserId, "TypeScript"),
+];
+
+const authenticatedContext = {
+  context: { headers: new Headers() },
+};
+
+describe("stars list RPC", () => {
+  beforeEach(() => {
+    getSession.mockReset();
+    getSession.mockResolvedValue({
+      session: {
+        id: `${userId}-session`,
+        createdAt: now,
+        updatedAt: now,
+        userId,
+        expiresAt: new Date("2026-08-21T12:00:00.000Z"),
+        token: `${userId}-session-token`,
+        ipAddress: null,
+        userAgent: null,
+      },
+      user: {
+        id: userId,
+        createdAt: now,
+        updatedAt: now,
+        email: `${userId}@example.com`,
+        emailVerified: false,
+        name: "List User",
+        image: null,
+      },
+    });
+  });
+
+  it("returns the authenticated user's repositories matching any selected language", async () => {
+    const listStars = vi.fn<(input: ListStarsInput) => Promise<StarRow[]>>(
+       async ({ userId: requestedUserId, search, ownerLogin, languages }) =>
+        Promise.resolve(
+          repositories.filter(
+            (repository) =>
+              repository.userId === requestedUserId &&
+              (!search ||
+                repository.name.includes(search) ||
+                repository.description?.includes(search)) &&
+              (!ownerLogin || repository.ownerLogin === ownerLogin) &&
+              (!languages?.length ||
+                (repository.language !== null &&
+                  languages.includes(repository.language)))
+          )
+        )
+    );
+    const procedure = createListProcedure(listStars);
+
+    const result = await call(
+      procedure,
+      {
+        search: "library",
+        ownerLogin: "acme",
+        languages: [" TypeScript ", "Python", "TypeScript "],
+      },
+      authenticatedContext
+    );
+
+    expect(result.map(({ id }) => id)).toStrictEqual([
+      `${userId}-typescript`,
+      `${userId}-python`,
+    ]);
+    expect(listStars).toHaveBeenCalledWith({
+      userId,
+      search: "library",
+      ownerLogin: "acme",
+      languages: ["TypeScript", "Python"],
+    });
+  });
+});
