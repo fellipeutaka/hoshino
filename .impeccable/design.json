@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-08-21T12:00:00-03:00",
+  "title": "Design System: Hoshino Nova",
+  "extensions": {
+    "colorMeta": {
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Canvas",
+        "canonical": "oklch(1 0 0)",
+        "tonalRamp": ["oklch(0.97 0 0)", "oklch(1 0 0)", "oklch(1 0 0)"]
+      },
+      "ink": {
+        "role": "foreground",
+        "displayName": "Ink",
+        "canonical": "oklch(0.145 0 0)",
+        "tonalRamp": [
+          "oklch(0.145 0 0)",
+          "oklch(0.205 0 0)",
+          "oklch(0.556 0 0)"
+        ]
+      },
+      "subtle-surface": {
+        "role": "surface",
+        "displayName": "Subtle Surface",
+        "canonical": "oklch(0.97 0 0)",
+        "tonalRamp": ["oklch(0.97 0 0)", "oklch(0.922 0 0)", "oklch(0.87 0 0)"]
+      },
+      "focus": {
+        "role": "accent",
+        "displayName": "Focus",
+        "canonical": "oklch(0.708 0 0)",
+        "tonalRamp": ["oklch(0.556 0 0)", "oklch(0.708 0 0)", "oklch(0.87 0 0)"]
+      },
+      "danger": {
+        "role": "destructive",
+        "displayName": "Danger",
+        "canonical": "oklch(0.577 0.245 27.325)",
+        "tonalRamp": [
+          "oklch(0.577 0.245 27.325)",
+          "oklch(0.704 0.191 22.216)",
+          "oklch(0.85 0.1 25)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "body": {
+        "displayName": "Geist Variable",
+        "purpose": "Self-hosted primary interface typeface."
+      },
+      "heading": {
+        "displayName": "Geist Heading",
+        "purpose": "Compact hierarchy for an operating tool, not a marketing hero."
+      }
+    },
+    "shadows": [
+      {
+        "name": "working-surface",
+        "value": "0 1px 3px oklch(0.145 0 0 / 0.1), 0 1px 2px oklch(0.145 0 0 / 0.06)",
+        "purpose": "Separate the search and filter panel from the page canvas."
+      }
+    ],
+    "motion": [
+      {
+        "name": "component-transition",
+        "value": "transition-all",
+        "purpose": "Use the generated component transitions for short interaction feedback."
+      },
+      {
+        "name": "loading-feedback",
+        "value": "animate-spin",
+        "purpose": "Show that synchronization or loading work is active."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px",
+        "purpose": "Introduce wider padding and compact type adjustments."
+      },
+      {
+        "name": "md",
+        "value": "768px",
+        "purpose": "Place header actions beside product identity and split filters into columns."
+      },
+      {
+        "name": "lg",
+        "value": "1024px",
+        "purpose": "Use the full max-width operating frame."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The main account or synchronization action.",
+      "html": "<button class='ds-button-primary'>SYNC STARRED REPOS</button>",
+      "css": ".ds-button-primary { display: inline-flex; min-height: 2rem; align-items: center; justify-content: center; gap: 0.375rem; border: 1px solid transparent; border-radius: 0.5rem; background: oklch(0.205 0 0); color: oklch(0.985 0 0); padding: 0.5rem 0.75rem; font: 500 0.875rem/1.25 \"Geist Variable\", sans-serif; }"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "search-input",
+      "description": "A labeled InputGroup for full-text repository search.",
+      "html": "<div class='ds-input-group'><span aria-hidden='true'>⌕</span><input type='search' placeholder='Search starred repositories…' /></div>",
+      "css": ".ds-input-group { display: flex; min-height: 2.25rem; align-items: center; gap: 0.5rem; border: 1px solid oklch(0.922 0 0); border-radius: 0.5rem; background: oklch(1 0 0); padding: 0 0.75rem; color: oklch(0.556 0 0); } .ds-input-group input { min-width: 0; flex: 1; border: 0; outline: 0; color: oklch(0.145 0 0); font: 400 1rem/1.5 \"Geist Variable\", sans-serif; }"
+    },
+    {
+      "name": "Repository Item",
+      "kind": "card",
+      "refersTo": "repository-item",
+      "description": "An Item rendered as a list row, keeping real repository content primary.",
+      "html": "<li class='ds-repository-item'><a href='#'>tanstack/router</a><p>Type-safe routing for ambitious web applications.</p></li>",
+      "css": ".ds-repository-item { display: flex; min-height: 3.5rem; align-items: center; gap: 0.75rem; border: 1px solid oklch(0.922 0 0); border-radius: 0.625rem; background: oklch(1 0 0); padding: 0.75rem 1rem; color: oklch(0.145 0 0); } .ds-repository-item a { color: inherit; font-weight: 500; text-decoration: none; } .ds-repository-item p { margin: 0; color: oklch(0.556 0 0); font-size: 0.875rem; }"
+    },
+    {
+      "name": "Empty State",
+      "kind": "custom",
+      "refersTo": "empty-state",
+      "description": "A semantic Empty composition that explains a missing or filtered repository result.",
+      "html": "<section class='ds-empty-state'><strong>No matching repositories</strong><p>Try a different search or owner filter.</p><button>Clear filters</button></section>",
+      "css": ".ds-empty-state { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; border: 1px solid oklch(0.922 0 0); border-radius: 0.625rem; padding: 2.5rem 1rem; text-align: center; } .ds-empty-state p { margin: 0; color: oklch(0.556 0 0); font-size: 0.875rem; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Index",
+    "overview": "A neutral Base Nova workspace where saved repository knowledge stays in focus. The page is calm, direct, and useful at the moment the user needs to search, filter, sync, or recover from an empty state.",
+    "keyCharacteristics": [
+      "Neutral semantic palette",
+      "Geist Variable self-hosted type",
+      "One clear operating sequence",
+      "List-first repository display",
+      "Explicit state feedback"
+    ],
+    "rules": [
+      {
+        "name": "The Semantic Rule",
+        "body": "Use shadcn semantic tokens so the same composition works in light and dark themes.",
+        "section": "colors"
+      },
+      {
+        "name": "The Work Rule",
+        "body": "Give search, filtering, and repository names more attention than decorative chrome.",
+        "section": "typography"
+      },
+      {
+        "name": "The State Rule",
+        "body": "Loading, error, success, and empty states explain the current condition and the next useful action.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do compose Base UI shadcn primitives.",
+      "Do keep controls labeled and keyboard-operable.",
+      "Do preserve real GitHub data as the visual content."
+    ],
+    "donts": [
+      "Don't add literal palette utilities or CDN font imports.",
+      "Don't restore the removed custom global visual layer.",
+      "Don't fabricate repository data or product proof."
+    ]
+  }
+}

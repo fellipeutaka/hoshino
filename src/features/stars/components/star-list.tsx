@@ -1,6 +1,43 @@
 import { useQuery } from "@tanstack/react-query";
+import {
+  CircleAlertIcon,
+  FilterXIcon,
+  LoaderCircleIcon,
+  SearchIcon,
+  SearchXIcon,
+} from "lucide-react";
 import { useState } from "react";
 
+import { Button } from "#/components/ui/button.tsx";
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "#/components/ui/combobox.tsx";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "#/components/ui/empty.tsx";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "#/components/ui/input-group.tsx";
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from "#/components/ui/item.tsx";
 import { starsListQueryOptions } from "#/features/stars/queries.ts";
 
 export function StarList() {
@@ -21,45 +58,165 @@ export function StarList() {
     })
   );
 
+  const hasFilters = Boolean(search.trim() || ownerLogin);
+
   return (
-    <div>
-      <input
-        onChange={(event) => {
-          setSearch(event.target.value);
-        }}
-        placeholder="Search starred repos…"
-        type="search"
-        value={search}
-      />
-      {/* FR-004: owner/org filter */}
-      <select
-        aria-label="Filter by owner or organization"
-        onChange={(event) => {
-          setOwnerLogin(event.target.value);
-        }}
-        value={ownerLogin}
-      >
-        <option value="">All owners</option>
-        {owners.map((owner) => (
-          <option key={owner} value={owner}>
-            {owner}
-          </option>
-        ))}
-      </select>
-      {query.isPending && <p>Loading…</p>}
-      {query.isError && <p role="alert">{query.error.message}</p>}
-      {query.data && (
-        <ul>
-          {query.data.map((star) => (
-            <li key={star.id}>
-              <a href={star.htmlUrl} rel="noreferrer" target="_blank">
-                {star.fullName}
-              </a>
-              {star.description && <p>{star.description}</p>}
-            </li>
-          ))}
-        </ul>
+    <section
+      aria-labelledby="repository-index-heading"
+      className="flex flex-col gap-6"
+    >
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <h2
+            className="text-xl font-semibold tracking-tight sm:text-2xl"
+            id="repository-index-heading"
+          >
+            Starred repositories
+          </h2>
+          <p className="text-muted-foreground max-w-prose text-sm">
+            Search your saved GitHub knowledge by repository name or owner.
+          </p>
+        </div>
+        {query.data && !query.isError && (
+          <p className="text-muted-foreground shrink-0 text-sm">
+            {query.data.length}{" "}
+            {query.data.length === 1 ? "repository" : "repositories"}
+          </p>
+        )}
+      </div>
+
+      <div className="border-border bg-card flex flex-col gap-4 rounded-xl border p-4 shadow-sm sm:p-5">
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(14rem,0.35fr)]">
+          <div className="flex min-w-0 flex-col gap-2">
+            <label className="text-sm font-medium" htmlFor="star-search">
+              Search
+            </label>
+            <InputGroup>
+              <InputGroupAddon>
+                <SearchIcon aria-hidden="true" />
+              </InputGroupAddon>
+              <InputGroupInput
+                id="star-search"
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                }}
+                placeholder="Search starred repositories…"
+                type="search"
+                value={search}
+              />
+            </InputGroup>
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-2">
+            <label className="text-sm font-medium" htmlFor="owner-filter">
+              Owner or organization
+            </label>
+            <Combobox
+              items={owners}
+              onValueChange={(value) => {
+                setOwnerLogin(value ?? "");
+              }}
+              value={ownerLogin || null}
+            >
+              <ComboboxInput
+                aria-label="Filter by owner or organization"
+                id="owner-filter"
+                placeholder="All owners"
+                showClear
+              />
+              <ComboboxContent>
+                <ComboboxList>
+                  {owners.map((owner) => (
+                    <ComboboxItem key={owner} value={owner}>
+                      {owner}
+                    </ComboboxItem>
+                  ))}
+                </ComboboxList>
+                <ComboboxEmpty>No owners match that search.</ComboboxEmpty>
+              </ComboboxContent>
+            </Combobox>
+          </div>
+        </div>
+      </div>
+
+      {query.isPending && (
+        <Item aria-busy="true" aria-live="polite" variant="muted">
+          <ItemMedia variant="icon">
+            <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+          </ItemMedia>
+          <ItemContent>
+            <ItemTitle>Loading…</ItemTitle>
+            <ItemDescription>Preparing your repository index.</ItemDescription>
+          </ItemContent>
+        </Item>
       )}
-    </div>
+
+      {query.isError && (
+        <Item role="alert" variant="outline">
+          <ItemMedia variant="icon">
+            <CircleAlertIcon aria-hidden="true" />
+          </ItemMedia>
+          <ItemContent>
+            <ItemTitle>We could not load your repositories.</ItemTitle>
+            <ItemDescription>{query.error.message}</ItemDescription>
+          </ItemContent>
+        </Item>
+      )}
+
+      {query.data && query.data.length === 0 && (
+        <Empty className="border-border bg-card border py-10">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <SearchXIcon aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle>
+              {hasFilters
+                ? "No matching repositories"
+                : "No starred repositories yet"}
+            </EmptyTitle>
+            <EmptyDescription>
+              {hasFilters
+                ? "Try a different search or owner filter."
+                : "Sync your GitHub stars to populate your personal index."}
+            </EmptyDescription>
+          </EmptyHeader>
+          {hasFilters && (
+            <EmptyContent>
+              <Button
+                onClick={() => {
+                  setSearch("");
+                  setOwnerLogin("");
+                }}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                <FilterXIcon aria-hidden="true" data-icon="inline-start" />
+                Clear filters
+              </Button>
+            </EmptyContent>
+          )}
+        </Empty>
+      )}
+
+      {query.data && query.data.length > 0 && (
+        <ItemGroup aria-label="Starred repositories">
+          {query.data.map((star) => (
+            <Item key={star.id} render={<li />} variant="outline">
+              <ItemContent>
+                <ItemTitle>
+                  <a href={star.htmlUrl} rel="noreferrer" target="_blank">
+                    {star.fullName}
+                  </a>
+                </ItemTitle>
+                {star.description && (
+                  <ItemDescription>{star.description}</ItemDescription>
+                )}
+              </ItemContent>
+            </Item>
+          ))}
+        </ItemGroup>
+      )}
+    </section>
   );
 }
