@@ -5,3 +5,4 @@ allowBuilds:
   workerd: true
 minimumReleaseAgeStrict: false
 minimumReleaseAge: 0
+enableGlobalVirtualStore: true
