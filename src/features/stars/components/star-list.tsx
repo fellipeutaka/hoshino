@@ -40,25 +40,43 @@ import {
 } from "#/components/ui/item.tsx";
 import { starsListQueryOptions } from "#/features/stars/queries.ts";
 
+import { LanguageFilter } from "./language-filter.tsx";
+
 export function StarList() {
   const [search, setSearch] = useState("");
   const [ownerLogin, setOwnerLogin] = useState("");
+  const [languages, setLanguages] = useState<string[]>([]);
 
-  // Unfiltered list used to derive distinct owner options (so options don't
-  // disappear while a filter is active).
+  // Unfiltered list used to derive filter options (so options don't disappear
+  // while another filter is active).
   const allQuery = useQuery(starsListQueryOptions({}));
   const owners: string[] = allQuery.data
     ? [...new Set(allQuery.data.map((s) => s.ownerLogin))].toSorted()
     : [];
-
+  const languageOptions: string[] = allQuery.data
+    ? [
+        ...new Set(
+          allQuery.data
+            .map((s) => s.language)
+            .filter((language): language is string => Boolean(language))
+        ),
+      ].toSorted()
+    : [];
   const query = useQuery(
     starsListQueryOptions({
       search: search || undefined,
       ownerLogin: ownerLogin || undefined,
+      languages: languages.length > 0 ? languages : undefined,
     })
   );
 
-  const hasFilters = Boolean(search.trim() || ownerLogin);
+  const hasFilters = [search.trim(), ownerLogin, ...languages].some(Boolean);
+
+  function clearFilters() {
+    setSearch("");
+    setOwnerLogin("");
+    setLanguages([]);
+  }
 
   return (
     <section
@@ -74,7 +92,8 @@ export function StarList() {
             Starred repositories
           </h2>
           <p className="text-muted-foreground max-w-prose text-sm">
-            Search your saved GitHub knowledge by repository name or owner.
+            Search your saved GitHub knowledge by repository name, owner, or
+            primary language.
           </p>
         </div>
         {query.data && !query.isError && (
@@ -136,6 +155,12 @@ export function StarList() {
               </ComboboxContent>
             </Combobox>
           </div>
+
+          <LanguageFilter
+            onValueChange={setLanguages}
+            options={languageOptions}
+            value={languages}
+          />
         </div>
       </div>
 
@@ -176,7 +201,7 @@ export function StarList() {
             </EmptyTitle>
             <EmptyDescription>
               {hasFilters
-                ? "Try a different search or owner filter."
+                ? "Try a different search, owner, or language filter."
                 : "Sync your GitHub stars to populate your personal index."}
             </EmptyDescription>
           </EmptyHeader>
@@ -184,8 +209,7 @@ export function StarList() {
             <EmptyContent>
               <Button
                 onClick={() => {
-                  setSearch("");
-                  setOwnerLogin("");
+                  clearFilters();
                 }}
                 size="sm"
                 type="button"

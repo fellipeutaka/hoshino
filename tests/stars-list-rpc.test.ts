@@ -84,20 +84,20 @@ describe("stars list RPC", () => {
 
   it("returns the authenticated user's repositories matching any selected language", async () => {
     const listStars = vi.fn<(input: ListStarsInput) => Promise<StarRow[]>>(
-       async ({ userId: requestedUserId, search, ownerLogin, languages }) =>
-        Promise.resolve(
-          repositories.filter(
-            (repository) =>
-              repository.userId === requestedUserId &&
-              (!search ||
-                repository.name.includes(search) ||
-                repository.description?.includes(search)) &&
-              (!ownerLogin || repository.ownerLogin === ownerLogin) &&
-              (!languages?.length ||
-                (repository.language !== null &&
-                  languages.includes(repository.language)))
-          )
-        )
+      async ({ userId: requestedUserId, search, ownerLogin, languages }) => {
+        await Promise.resolve();
+        return repositories.filter(
+          (repository) =>
+            repository.userId === requestedUserId &&
+            (!search ||
+              repository.name.includes(search) ||
+              repository.description?.includes(search)) &&
+            (!ownerLogin || repository.ownerLogin === ownerLogin) &&
+            (!languages?.length ||
+              (repository.language !== null &&
+                languages.includes(repository.language)))
+        );
+      }
     );
     const procedure = createListProcedure(listStars);
 
@@ -121,5 +121,30 @@ describe("stars list RPC", () => {
       ownerLogin: "acme",
       languages: ["TypeScript", "Python"],
     });
+  });
+
+  it("leaves the language constraint inactive for an empty selection", async () => {
+    const listStars = vi.fn<(input: ListStarsInput) => Promise<StarRow[]>>(
+      async ({ userId: requestedUserId, languages }) => {
+        await Promise.resolve();
+        return repositories.filter(
+          (repository) =>
+            repository.userId === requestedUserId &&
+            (!languages?.length ||
+              (repository.language !== null &&
+                languages.includes(repository.language)))
+        );
+      }
+    );
+    const procedure = createListProcedure(listStars);
+
+    const result = await call(
+      procedure,
+      { languages: [] },
+      authenticatedContext
+    );
+
+    expect(result.map(({ id }) => id)).toContain(`${userId}-no-language`);
+    expect(listStars).toHaveBeenCalledWith({ userId, languages: [] });
   });
 });
