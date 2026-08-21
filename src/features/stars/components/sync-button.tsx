@@ -23,10 +23,16 @@ export function SyncButton() {
               });
             },
             onSuccess: (data) => {
+              const partialMessage =
+                "Some repository attributes could not be refreshed.";
               toast.add({
-                description: `${data.count} starred repos are now up to date.`,
-                title: "Sync complete.",
-                type: "success",
+                description: data.partial
+                  ? `${data.count} starred repos are up to date. ${partialMessage}`
+                  : `${data.count} starred repos are now up to date.`,
+                title: data.partial
+                  ? "Sync completed with warnings."
+                  : "Sync complete.",
+                type: data.partial ? "warning" : "success",
               });
               void queryClient.invalidateQueries();
             },

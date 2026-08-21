@@ -8,8 +8,10 @@ export interface StarredRepo {
   language: string | null;
   isPrivate: boolean;
   isFork: boolean;
-  isTemplate: boolean;
+  isTemplate: boolean | null;
   isArchived: boolean;
+  isMirror: boolean | null;
+  isSponsorable: boolean | null;
   stargazersCount: number;
   starredAt: Date;
 }
@@ -19,7 +21,12 @@ export interface GithubAccountSource {
 }
 
 export interface GithubStarredRepoSource {
-  list: (accessToken: string) => Promise<readonly StarredRepo[]>;
+  list: (accessToken: string) => Promise<GithubStarredRepoList>;
+}
+
+export interface GithubStarredRepoList {
+  repos: readonly StarredRepo[];
+  partial: boolean;
 }
 
 export interface StarRepository {
@@ -34,6 +41,7 @@ export interface ManualStarSyncDependencies {
 
 export interface ManualStarSyncResult {
   count: number;
+  partial: boolean;
 }
 
 export type ManualStarSync = (userId: string) => Promise<ManualStarSyncResult>;
@@ -50,9 +58,9 @@ export function createManualStarSync({
       throw new Error("No GitHub account connected");
     }
 
-    const repos = await github.list(accessToken);
+    const { repos, partial } = await github.list(accessToken);
     await stars.upsert(userId, repos);
 
-    return { count: repos.length };
+    return { count: repos.length, partial };
   };
 }

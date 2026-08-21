@@ -39,13 +39,17 @@ import {
   ItemTitle,
 } from "#/components/ui/item.tsx";
 import { starsListQueryOptions } from "#/features/stars/queries.ts";
+import type { RepositoryAttributeFilters } from "#/features/stars/schemas.ts";
 
+import { AttributeFilters } from "./attribute-filters.tsx";
 import { LanguageFilter } from "./language-filter.tsx";
 
 export function StarList() {
   const [search, setSearch] = useState("");
   const [ownerLogin, setOwnerLogin] = useState("");
   const [languages, setLanguages] = useState<string[]>([]);
+  const [attributeFilters, setAttributeFilters] =
+    useState<RepositoryAttributeFilters>({});
 
   // Unfiltered list used to derive filter options (so options don't disappear
   // while another filter is active).
@@ -67,15 +71,22 @@ export function StarList() {
       search: search || undefined,
       ownerLogin: ownerLogin || undefined,
       languages: languages.length > 0 ? languages : undefined,
+      ...attributeFilters,
     })
   );
 
-  const hasFilters = [search.trim(), ownerLogin, ...languages].some(Boolean);
+  const hasAttributeFilters = Object.values(attributeFilters).some(
+    (value) => value !== undefined
+  );
+  const hasFilters =
+    [search.trim(), ownerLogin, ...languages].some(Boolean) ||
+    hasAttributeFilters;
 
   function clearFilters() {
     setSearch("");
     setOwnerLogin("");
     setLanguages([]);
+    setAttributeFilters({});
   }
 
   return (
@@ -92,8 +103,8 @@ export function StarList() {
             Starred repositories
           </h2>
           <p className="text-muted-foreground max-w-prose text-sm">
-            Search your saved GitHub knowledge by repository name, owner, or
-            primary language.
+            Search your saved GitHub knowledge by repository name, owner,
+            language, or repository attribute.
           </p>
         </div>
         {query.data && !query.isError && (
@@ -161,6 +172,11 @@ export function StarList() {
             options={languageOptions}
             value={languages}
           />
+
+          <AttributeFilters
+            onValueChange={setAttributeFilters}
+            value={attributeFilters}
+          />
         </div>
       </div>
 
@@ -201,7 +217,7 @@ export function StarList() {
             </EmptyTitle>
             <EmptyDescription>
               {hasFilters
-                ? "Try a different search, owner, or language filter."
+                ? "Try a different search, owner, language, or repository attribute filter."
                 : "Sync your GitHub stars to populate your personal index."}
             </EmptyDescription>
           </EmptyHeader>
