@@ -1,3 +1,6 @@
+import { LogInIcon, LogOutIcon } from "lucide-react";
+
+import { Button } from "#/components/ui/button.tsx";
 import { authClient } from "#/lib/auth-client.ts";
 
 function handleSignOut() {
@@ -20,15 +23,17 @@ export function AuthButton() {
 
   if (session) {
     return (
-      <button onClick={handleSignOut} type="button">
+      <Button onClick={handleSignOut} size="sm" type="button" variant="outline">
+        <LogOutIcon aria-hidden="true" data-icon="inline-start" />
         Sign out ({session.user.name})
-      </button>
+      </Button>
     );
   }
 
   return (
-    <button onClick={handleSignIn} type="button">
+    <Button onClick={handleSignIn} size="sm" type="button">
+      <LogInIcon aria-hidden="true" data-icon="inline-start" />
       Sign in with GitHub
-    </button>
+    </Button>
   );
 }
