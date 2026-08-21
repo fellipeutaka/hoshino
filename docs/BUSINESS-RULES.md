@@ -31,7 +31,7 @@ Status lives in GitHub Issues (this repo). `**Issue**:` links to the tracker ite
 
 ### BR-004: Multi-language filter uses OR logic
 
-- **Issue**: (none yet)
+- **Issue**: #21
 - **When**: User selects more than one language filter (e.g. TypeScript + Python).
 - **Then**: Results include repos matching ANY of the selected languages, not just the last one selected.
 - **Rationale**: This is the exact gap in GitHub's native star filter — selecting a second language currently replaces the first instead of combining.
