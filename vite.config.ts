@@ -12,7 +12,9 @@ const config = defineConfig({
     cloudflare({ viteEnvironment: { name: "ssr" } }),
     tailwindcss(),
     tanstackStart(),
-    viteReact(),
+    viteReact({
+      compiler: true,
+    }),
   ],
   resolve: { tsconfigPaths: true },
 });
