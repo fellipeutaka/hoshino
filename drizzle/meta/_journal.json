@@ -8,6 +8,20 @@
       "when": 1783436515946,
       "tag": "0000_modern_gunslinger",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1787297558718,
+      "tag": "0001_late_aqueduct",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1787297703043,
+      "tag": "0002_small_warbird",
+      "breakpoints": true
     }
   ]
 }
