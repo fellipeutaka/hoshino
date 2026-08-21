@@ -48,6 +48,46 @@ describe("manual sync RPC", () => {
     expect(manualStarSync).toHaveBeenCalledWith("user-123");
   });
 
+  it("returns only the public sync count", async () => {
+    const now = new Date("2026-08-20T12:00:00.000Z");
+    getSession.mockResolvedValue({
+      session: {
+        id: "session-123",
+        createdAt: now,
+        updatedAt: now,
+        userId: "user-123",
+        expiresAt: new Date("2026-08-21T12:00:00.000Z"),
+        token: "session-token",
+        ipAddress: null,
+        userAgent: null,
+      },
+      user: {
+        id: "user-123",
+        createdAt: now,
+        updatedAt: now,
+        email: "user@example.com",
+        emailVerified: false,
+        name: "Test User",
+        image: null,
+      },
+    });
+
+    const leakingManualStarSync = vi.fn<
+      () => Promise<{ accessToken: string; count: number }>
+    >(async () => {
+      await Promise.resolve();
+      return {
+        accessToken: "oauth-secret",
+        count: 1,
+      };
+    });
+    const sync = createManualSyncProcedure(leakingManualStarSync);
+
+    await expect(
+      call(sync, undefined, { context: { headers: new Headers() } })
+    ).resolves.toStrictEqual({ count: 1 });
+  });
+
   it("rejects an unauthenticated request before syncing", async () => {
     getSession.mockResolvedValue(null);
 
