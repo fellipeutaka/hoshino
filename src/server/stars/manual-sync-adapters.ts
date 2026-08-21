@@ -57,6 +57,15 @@ export interface GithubApiClient {
   ) => Promise<GithubApiResponse>;
 }
 
+export type StarRecord = StarredRepo & {
+  id: string;
+  userId: string;
+};
+
+export interface StarRecordStore {
+  upsert: (records: readonly StarRecord[]) => Promise<void>;
+}
+
 const githubApi = createMisina({
   retry: false,
   throwHttpErrors: false,
@@ -210,49 +219,36 @@ export function createGithubStarredRepoSource(
   };
 }
 
-const starRepository: StarRepository = {
-  upsert: async (userId, repos) => {
-    if (repos.length === 0) {
-      return;
-    }
+export function createStarRepository(
+  store: StarRecordStore,
+  createId: () => string = () => crypto.randomUUID()
+): StarRepository {
+  return {
+    upsert: async (userId, repos) => {
+      if (repos.length === 0) {
+        return;
+      }
 
+      await store.upsert(
+        repos.map((repo) => createStarRecord(userId, repo, createId))
+      );
+    },
+  };
+}
+
+function createStarRecord(
+  userId: string,
+  repo: StarredRepo,
+  createId: () => string
+): StarRecord {
+  return { id: createId(), userId, ...repo };
+}
+
+const databaseStarRecordStore: StarRecordStore = {
+  upsert: async (records) => {
     await db
       .insert(star)
-      .values(
-        repos.map(
-          ({
-            githubRepoId,
-            name,
-            fullName,
-            ownerLogin,
-            description,
-            htmlUrl,
-            language,
-            isPrivate,
-            isFork,
-            isTemplate,
-            isArchived,
-            stargazersCount,
-            starredAt,
-          }) => ({
-            id: crypto.randomUUID(),
-            userId,
-            githubRepoId,
-            name,
-            fullName,
-            ownerLogin,
-            description,
-            htmlUrl,
-            language,
-            isPrivate,
-            isFork,
-            isTemplate,
-            isArchived,
-            stargazersCount,
-            starredAt,
-          })
-        )
-      )
+      .values([...records])
       .onConflictDoUpdate({
         target: [star.userId, star.githubRepoId],
         set: {
@@ -273,6 +269,8 @@ const starRepository: StarRepository = {
       });
   },
 };
+
+const starRepository = createStarRepository(databaseStarRecordStore);
 
 export const manualStarSync = createManualStarSync({
   account: githubAccountSource,
