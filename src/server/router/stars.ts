@@ -1,4 +1,5 @@
 import { and, eq, ilike, or, sql } from "drizzle-orm";
+import { createMisina } from "misina";
 import { z } from "zod";
 
 import { db } from "#/db/index.ts";
@@ -23,12 +24,18 @@ const githubStarredRepoSchema = z.object({
   }),
 });
 
+const githubApi = createMisina({
+  retry: false,
+  throwHttpErrors: false,
+  timeout: false,
+});
+
 function parseNextLink(linkHeader: string | null): string | null {
   if (!linkHeader) {
     return null;
   }
   for (const part of linkHeader.split(",")) {
-    const match = part.match(/<(?<url>[^>]+)>;\s*rel="(?<rel>[^"]+)"/u);
+    const match = /<(?<url>[^>]+)>;\s*rel="(?<rel>[^"]+)"/u.exec(part);
     if (match?.groups?.rel === "next") {
       return match.groups.url ?? null;
     }
@@ -41,9 +48,8 @@ async function fetchAllStarredRepos(accessToken: string) {
   let url: string | null = "https://api.github.com/user/starred?per_page=100";
 
   while (url) {
-    // biome-ignore lint/nursery/noAwaitInLoop: pagination — next URL is only known after the previous response
     // oxlint-disable-next-line no-await-in-loop
-    const response = await fetch(url, {
+    const response = await githubApi.get(url, {
       headers: {
         Authorization: `Bearer ${accessToken}`,
         Accept: "application/vnd.github.star+json",
@@ -51,18 +57,16 @@ async function fetchAllStarredRepos(accessToken: string) {
       },
     });
 
-    if (!response.ok) {
+    if (response.status < 200 || response.status >= 300) {
       throw new Error(
         `GitHub API request failed: ${response.status} ${response.statusText}`
       );
     }
 
-    // oxlint-disable-next-line no-await-in-loop
-    const body = await response.json();
-    const page = z.array(githubStarredRepoSchema).parse(body);
+    const page = z.array(githubStarredRepoSchema).parse(response.data);
     repos.push(...page);
 
-    url = parseNextLink(response.headers.get("link"));
+    url = parseNextLink(response.headers.link ?? null);
   }
 
   return repos;
