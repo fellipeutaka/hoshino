@@ -1,135 +1,21 @@
-import { and, eq, ilike, or, sql } from "drizzle-orm";
-import { createMisina } from "misina";
+import { and, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "#/db/index.ts";
-import { account, star } from "#/db/schema.ts";
+import { star } from "#/db/schema.ts";
 import { authorized } from "#/server/middleware/auth.ts";
+import { manualStarSync as productionManualStarSync } from "#/server/stars/manual-sync-adapters.ts";
+import type { ManualStarSync } from "#/server/stars/manual-sync.ts";
 
-const githubStarredRepoSchema = z.object({
-  starred_at: z.string(),
-  repo: z.object({
-    id: z.number(),
-    name: z.string(),
-    full_name: z.string(),
-    owner: z.object({ login: z.string() }),
-    description: z.string().nullable(),
-    html_url: z.string(),
-    language: z.string().nullable(),
-    private: z.boolean(),
-    fork: z.boolean(),
-    is_template: z.boolean().nullish(),
-    archived: z.boolean(),
-    stargazers_count: z.number(),
-  }),
-});
-
-const githubApi = createMisina({
-  retry: false,
-  throwHttpErrors: false,
-  timeout: false,
-});
-
-function parseNextLink(linkHeader: string | null): string | null {
-  if (!linkHeader) {
-    return null;
-  }
-  for (const part of linkHeader.split(",")) {
-    const match = /<(?<url>[^>]+)>;\s*rel="(?<rel>[^"]+)"/u.exec(part);
-    if (match?.groups?.rel === "next") {
-      return match.groups.url ?? null;
-    }
-  }
-  return null;
+export function createManualSyncProcedure(
+  manualStarSync: ManualStarSync = productionManualStarSync
+) {
+  return authorized.handler(
+    async ({ context }) => await manualStarSync(context.user.id)
+  );
 }
 
-async function fetchAllStarredRepos(accessToken: string) {
-  const repos: z.infer<typeof githubStarredRepoSchema>[] = [];
-  let url: string | null = "https://api.github.com/user/starred?per_page=100";
-
-  while (url) {
-    // oxlint-disable-next-line no-await-in-loop
-    const response = await githubApi.get(url, {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        Accept: "application/vnd.github.star+json",
-        "User-Agent": "hoshino",
-      },
-    });
-
-    if (response.status < 200 || response.status >= 300) {
-      throw new Error(
-        `GitHub API request failed: ${response.status} ${response.statusText}`
-      );
-    }
-
-    const page = z.array(githubStarredRepoSchema).parse(response.data);
-    repos.push(...page);
-
-    url = parseNextLink(response.headers.link ?? null);
-  }
-
-  return repos;
-}
-
-export const sync = authorized.handler(async ({ context }) => {
-  const githubAccount = await db.query.account.findFirst({
-    where: and(
-      eq(account.userId, context.user.id),
-      eq(account.providerId, "github")
-    ),
-  });
-
-  if (!githubAccount?.accessToken) {
-    throw new Error("No GitHub account connected");
-  }
-
-  const repos = await fetchAllStarredRepos(githubAccount.accessToken);
-
-  if (repos.length > 0) {
-    await db
-      .insert(star)
-      .values(
-        repos.map(({ starred_at, repo }) => ({
-          id: crypto.randomUUID(),
-          userId: context.user.id,
-          githubRepoId: repo.id,
-          name: repo.name,
-          fullName: repo.full_name,
-          ownerLogin: repo.owner.login,
-          description: repo.description,
-          htmlUrl: repo.html_url,
-          language: repo.language,
-          isPrivate: repo.private,
-          isFork: repo.fork,
-          isTemplate: repo.is_template ?? false,
-          isArchived: repo.archived,
-          stargazersCount: repo.stargazers_count,
-          starredAt: new Date(starred_at),
-        }))
-      )
-      .onConflictDoUpdate({
-        target: [star.userId, star.githubRepoId],
-        set: {
-          name: sql`excluded.name`,
-          fullName: sql`excluded.full_name`,
-          ownerLogin: sql`excluded.owner_login`,
-          description: sql`excluded.description`,
-          htmlUrl: sql`excluded.html_url`,
-          language: sql`excluded.language`,
-          isPrivate: sql`excluded.is_private`,
-          isFork: sql`excluded.is_fork`,
-          isTemplate: sql`excluded.is_template`,
-          isArchived: sql`excluded.is_archived`,
-          stargazersCount: sql`excluded.stargazers_count`,
-          starredAt: sql`excluded.starred_at`,
-          syncedAt: new Date(),
-        },
-      });
-  }
-
-  return { count: repos.length };
-});
+export const sync = createManualSyncProcedure();
 
 // FR-003: full-text search — repos by name/description, scoped to the caller's stars.
 // FR-004: owner/org filter — filter by ownerLogin.
