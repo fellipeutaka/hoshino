@@ -1,7 +1,118 @@
 import { describe, expect, it } from "vitest";
 
+import { createGithubStarredRepoSource } from "#/server/stars/manual-sync-adapters.ts";
+import type {
+  GithubApiClient,
+  GithubApiPayload,
+  GithubApiResponse,
+} from "#/server/stars/manual-sync-adapters.ts";
 import { createManualStarSync } from "#/server/stars/manual-sync.ts";
-import type { StarredRepo } from "#/server/stars/manual-sync.ts";
+import type {
+  GithubStarredRepoSource,
+  ManualStarSync,
+  StarRepository,
+  StarredRepo,
+} from "#/server/stars/manual-sync.ts";
+
+const githubStarredRepo = {
+  starred_at: "2026-08-20T12:00:00.000Z",
+  repo: {
+    id: 42,
+    name: "hoshino",
+    full_name: "fellipeutaka/hoshino",
+    owner: { login: "fellipeutaka" },
+    description: "A starred repository catalog.",
+    html_url: "https://github.com/fellipeutaka/hoshino",
+    language: "TypeScript",
+    private: false,
+    fork: false,
+    is_template: false,
+    archived: false,
+    stargazers_count: 7,
+  },
+};
+
+const secondGithubStarredRepo = {
+  ...githubStarredRepo,
+  starred_at: "2026-08-19T12:00:00.000Z",
+  repo: {
+    ...githubStarredRepo.repo,
+    id: 43,
+    name: "another-repo",
+    full_name: "fellipeutaka/another-repo",
+    html_url: "https://github.com/fellipeutaka/another-repo",
+  },
+};
+
+function createGithubResponse(
+  data: GithubApiPayload,
+  options: {
+    headers?: Record<string, string>;
+    status?: number;
+    statusText?: string;
+  } = {}
+): GithubApiResponse {
+  return {
+    data,
+    status: options.status ?? 200,
+    statusText: options.statusText ?? "OK",
+    headers: options.headers ?? {},
+  };
+}
+
+function createResponseSequence(
+  responses: readonly GithubApiResponse[],
+  requestedUrls: string[]
+): GithubApiClient["get"] {
+  return async (url) => {
+    requestedUrls.push(url);
+    const response = responses[requestedUrls.length - 1];
+
+    if (!response) {
+      throw new Error("Test response sequence was exhausted");
+    }
+
+    return await Promise.resolve(response);
+  };
+}
+
+function createTestSync(
+  github: GithubStarredRepoSource,
+  upsert: StarRepository["upsert"]
+): ManualStarSync {
+  return createManualStarSync({
+    account: {
+      getAccessToken: async () => {
+        await Promise.resolve();
+        return "server-only-token";
+      },
+    },
+    github,
+    stars: { upsert },
+  });
+}
+
+const rateLimitResponses: {
+  headers: Record<string, string>;
+  status: number;
+  statusText: string;
+}[] = [
+  {
+    headers: {},
+    status: 429,
+    statusText: "Too Many Requests",
+  },
+  {
+    headers: { "x-ratelimit-remaining": "0" },
+    status: 403,
+    statusText: "Forbidden",
+  },
+  {
+    headers: {},
+    status: 403,
+    statusText: "Forbidden",
+  },
+];
 
 const syncedRepo = {
   githubRepoId: 42,
@@ -20,9 +131,10 @@ const syncedRepo = {
 } satisfies StarredRepo;
 
 describe("Manual Star Sync", () => {
-  it("persists a complete one-page result for the authenticated user", async () => {
+  it("persists a one-page result when the next link is absent", async () => {
     const requestedUserIds: string[] = [];
     const receivedTokens: string[] = [];
+    const requestedUrls: string[] = [];
     const persisted: {
       userId: string;
       repos: readonly StarredRepo[];
@@ -36,13 +148,14 @@ describe("Manual Star Sync", () => {
           return "server-only-token";
         },
       },
-      github: {
-        list: async (accessToken) => {
-          receivedTokens.push(accessToken);
+      github: createGithubStarredRepoSource({
+        get: async (url, options) => {
+          requestedUrls.push(url);
+          receivedTokens.push(options.headers.Authorization ?? "");
           await Promise.resolve();
-          return [syncedRepo];
+          return createGithubResponse([githubStarredRepo]);
         },
-      },
+      }),
       stars: {
         upsert: async (userId, repos) => {
           persisted.push({ userId, repos });
@@ -54,7 +167,10 @@ describe("Manual Star Sync", () => {
     await expect(sync("user-123")).resolves.toStrictEqual({ count: 1 });
 
     expect(requestedUserIds).toStrictEqual(["user-123"]);
-    expect(receivedTokens).toStrictEqual(["server-only-token"]);
+    expect(receivedTokens).toStrictEqual(["Bearer server-only-token"]);
+    expect(requestedUrls).toStrictEqual([
+      "https://api.github.com/user/starred?per_page=100",
+    ]);
     expect(persisted).toStrictEqual([
       {
         userId: "user-123",
@@ -63,32 +179,221 @@ describe("Manual Star Sync", () => {
     ]);
   });
 
+  it("follows the next link and persists every page through the public operation", async () => {
+    const requestedUrls: string[] = [];
+    const persisted: {
+      userId: string;
+      repos: readonly StarredRepo[];
+    }[] = [];
+    const responses: GithubApiResponse[] = [
+      createGithubResponse([githubStarredRepo], {
+        headers: {
+          link: '<https://api.github.com/user/starred?page=2&per_page=100>; rel="next"',
+        },
+      }),
+      createGithubResponse([secondGithubStarredRepo]),
+    ];
+
+    const sync = createTestSync(
+      createGithubStarredRepoSource({
+        get: createResponseSequence(responses, requestedUrls),
+      }),
+      async (userId, repos) => {
+        persisted.push({ userId, repos });
+        await Promise.resolve();
+      }
+    );
+
+    await expect(sync("user-123")).resolves.toStrictEqual({ count: 2 });
+
+    expect(requestedUrls).toStrictEqual([
+      "https://api.github.com/user/starred?per_page=100",
+      "https://api.github.com/user/starred?page=2&per_page=100",
+    ]);
+    expect(persisted).toStrictEqual([
+      {
+        userId: "user-123",
+        repos: [
+          syncedRepo,
+          {
+            ...syncedRepo,
+            githubRepoId: 43,
+            name: "another-repo",
+            fullName: "fellipeutaka/another-repo",
+            htmlUrl: "https://github.com/fellipeutaka/another-repo",
+            starredAt: new Date("2026-08-19T12:00:00.000Z"),
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("rejects a malformed page before persisting any page", async () => {
+    const persistedCatalog: StarredRepo[] = [syncedRepo];
+    const readCatalog = () => [...persistedCatalog];
+    let persistenceCalls = 0;
+    const requestedUrls: string[] = [];
+    const responses: GithubApiResponse[] = [
+      createGithubResponse([githubStarredRepo], {
+        headers: {
+          link: '<https://api.github.com/user/starred?page=2&per_page=100>; rel="next"',
+        },
+      }),
+      createGithubResponse({ malformed: true }),
+    ];
+
+    const sync = createTestSync(
+      createGithubStarredRepoSource({
+        get: createResponseSequence(responses, requestedUrls),
+      }),
+      async (_userId, repos) => {
+        persistenceCalls += 1;
+        persistedCatalog.splice(0, persistedCatalog.length, ...repos);
+        await Promise.resolve();
+      }
+    );
+
+    await expect(sync("user-123")).rejects.toThrow(
+      "GitHub API returned malformed starred repository page"
+    );
+
+    expect(requestedUrls).toHaveLength(2);
+    expect(persistenceCalls).toBe(0);
+    expect(readCatalog()).toStrictEqual([syncedRepo]);
+  });
+
+  it("leaves the previous catalog untouched when a later page request fails", async () => {
+    const persistedCatalog: StarredRepo[] = [syncedRepo];
+    const readCatalog = () => [...persistedCatalog];
+    let persistenceCalls = 0;
+    const requestedUrls: string[] = [];
+
+    const sync = createTestSync(
+      createGithubStarredRepoSource({
+        get: async (url) => {
+          requestedUrls.push(url);
+
+          if (requestedUrls.length === 2) {
+            throw new Error("GitHub connection lost");
+          }
+
+          await Promise.resolve();
+          return createGithubResponse([githubStarredRepo], {
+            headers: {
+              link: '<https://api.github.com/user/starred?page=2&per_page=100>; rel="next"',
+            },
+          });
+        },
+      }),
+      async (_userId, repos) => {
+        persistenceCalls += 1;
+        persistedCatalog.splice(0, persistedCatalog.length, ...repos);
+        await Promise.resolve();
+      }
+    );
+
+    await expect(sync("user-123")).rejects.toThrow("GitHub connection lost");
+
+    expect(requestedUrls).toHaveLength(2);
+    expect(persistenceCalls).toBe(0);
+    expect(readCatalog()).toStrictEqual([syncedRepo]);
+  });
+
+  it("rejects a non-success response without persisting or retrying", async () => {
+    let requestCount = 0;
+    let persistenceCalls = 0;
+    const requestedUrls: string[] = [];
+    const responses: GithubApiResponse[] = [
+      createGithubResponse([githubStarredRepo], {
+        headers: {
+          link: '<https://api.github.com/user/starred?page=2&per_page=100>; rel="next"',
+        },
+      }),
+      createGithubResponse(
+        { message: "upstream failure" },
+        {
+          status: 500,
+          statusText: "Internal Server Error",
+        }
+      ),
+    ];
+
+    const sync = createTestSync(
+      createGithubStarredRepoSource({
+        get: async (url) => {
+          requestedUrls.push(url);
+          requestCount += 1;
+          await Promise.resolve();
+          const response = responses[requestCount - 1];
+
+          if (!response) {
+            throw new Error("Test response sequence was exhausted");
+          }
+
+          return response;
+        },
+      }),
+      async () => {
+        persistenceCalls += 1;
+        await Promise.resolve();
+      }
+    );
+
+    await expect(sync("user-123")).rejects.toThrow(
+      "GitHub API request failed: 500 Internal Server Error"
+    );
+
+    expect(requestCount).toBe(2);
+    expect(requestedUrls).toHaveLength(2);
+    expect(persistenceCalls).toBe(0);
+  });
+
+  it.each(rateLimitResponses)(
+    "rejects a rate-limit response ($status) without a success count",
+    async ({ headers, status, statusText }) => {
+      let persistenceCalls = 0;
+
+      const sync = createTestSync(
+        createGithubStarredRepoSource({
+          get: async () => {
+            await Promise.resolve();
+            return createGithubResponse(
+              { message: "API rate limit exceeded" },
+              { headers, status, statusText }
+            );
+          },
+        }),
+        async () => {
+          persistenceCalls += 1;
+          await Promise.resolve();
+        }
+      );
+
+      await expect(sync("user-123")).rejects.toThrow(
+        "GitHub API rate limit exceeded"
+      );
+      expect(persistenceCalls).toBe(0);
+    }
+  );
+
   it("completes an empty result with a zero count", async () => {
     const persisted: {
       userId: string;
       repos: readonly StarredRepo[];
     }[] = [];
 
-    const sync = createManualStarSync({
-      account: {
-        getAccessToken: async () => {
+    const sync = createTestSync(
+      createGithubStarredRepoSource({
+        get: async () => {
           await Promise.resolve();
-          return "server-only-token";
+          return createGithubResponse([]);
         },
-      },
-      github: {
-        list: async () => {
-          await Promise.resolve();
-          return [];
-        },
-      },
-      stars: {
-        upsert: async (userId, repos) => {
-          persisted.push({ userId, repos });
-          await Promise.resolve();
-        },
-      },
-    });
+      }),
+      async (userId, repos) => {
+        persisted.push({ userId, repos });
+        await Promise.resolve();
+      }
+    );
 
     await expect(sync("user-123")).resolves.toStrictEqual({ count: 0 });
     expect(persisted).toStrictEqual([{ userId: "user-123", repos: [] }]);

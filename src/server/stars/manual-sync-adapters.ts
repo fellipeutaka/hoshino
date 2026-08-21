@@ -31,11 +31,42 @@ const githubStarredRepoSchema = z.object({
   }),
 });
 
+const githubErrorSchema = z.object({
+  message: z.string(),
+});
+
+export interface GithubApiResponse {
+  data: GithubApiPayload;
+  status: number;
+  statusText: string;
+  headers: Record<string, string>;
+}
+
+export type GithubApiPayload =
+  | null
+  | boolean
+  | number
+  | string
+  | GithubApiPayload[]
+  | { [key: string]: GithubApiPayload };
+
+export interface GithubApiClient {
+  get: (
+    url: string,
+    options: { headers: Record<string, string> }
+  ) => Promise<GithubApiResponse>;
+}
+
 const githubApi = createMisina({
   retry: false,
   throwHttpErrors: false,
   timeout: false,
 });
+
+const productionGithubApiClient: GithubApiClient = {
+  get: async (url, options) =>
+    await githubApi.get<GithubApiPayload>(url, options),
+};
 
 function parseNextLink(linkHeader: string | null): string | null {
   if (!linkHeader) {
@@ -50,13 +81,66 @@ function parseNextLink(linkHeader: string | null): string | null {
   return null;
 }
 
-async function fetchAllStarredRepos(accessToken: string) {
+function getHeader(
+  headers: Record<string, string>,
+  name: string
+): string | null {
+  const header = Object.entries(headers).find(
+    ([headerName]) => headerName.toLowerCase() === name.toLowerCase()
+  );
+  return header?.[1] ?? null;
+}
+
+function hasRateLimitMessage(data: GithubApiPayload): boolean {
+  const result = githubErrorSchema.safeParse(data);
+
+  if (!result.success) {
+    return false;
+  }
+
+  const { message } = result.data;
+  return /rate limit/iu.test(message);
+}
+
+function isRateLimitResponse(response: GithubApiResponse): boolean {
+  if (response.status === 429) {
+    return true;
+  }
+
+  if (response.status !== 403) {
+    return false;
+  }
+
+  return (
+    getHeader(response.headers, "x-ratelimit-remaining") === "0" ||
+    hasRateLimitMessage(response.data)
+  );
+}
+
+function parseGithubStarredRepoPage(
+  data: GithubApiPayload
+): z.infer<typeof githubStarredRepoSchema>[] {
+  const result = z.array(githubStarredRepoSchema).safeParse(data);
+
+  if (!result.success) {
+    throw new Error("GitHub API returned malformed starred repository page", {
+      cause: result.error,
+    });
+  }
+
+  return result.data;
+}
+
+async function fetchAllStarredRepos(
+  githubApiClient: GithubApiClient,
+  accessToken: string
+) {
   const repos: z.infer<typeof githubStarredRepoSchema>[] = [];
   let url: string | null = "https://api.github.com/user/starred?per_page=100";
 
   while (url) {
     // oxlint-disable-next-line no-await-in-loop
-    const response = await githubApi.get(url, {
+    const response = await githubApiClient.get(url, {
       headers: {
         Authorization: `Bearer ${accessToken}`,
         Accept: "application/vnd.github.star+json",
@@ -64,16 +148,20 @@ async function fetchAllStarredRepos(accessToken: string) {
       },
     });
 
+    if (isRateLimitResponse(response)) {
+      throw new Error("GitHub API rate limit exceeded");
+    }
+
     if (response.status < 200 || response.status >= 300) {
       throw new Error(
         `GitHub API request failed: ${response.status} ${response.statusText}`
       );
     }
 
-    const page = z.array(githubStarredRepoSchema).parse(response.data);
+    const page = parseGithubStarredRepoPage(response.data);
     repos.push(...page);
 
-    url = parseNextLink(response.headers.link ?? null);
+    url = parseNextLink(getHeader(response.headers, "link"));
   }
 
   return repos;
@@ -111,12 +199,16 @@ const githubAccountSource: GithubAccountSource = {
   },
 };
 
-const githubStarredRepoSource: GithubStarredRepoSource = {
-  list: async (accessToken) => {
-    const repos = await fetchAllStarredRepos(accessToken);
-    return repos.map(translateGithubStarredRepo);
-  },
-};
+export function createGithubStarredRepoSource(
+  githubApiClient: GithubApiClient = productionGithubApiClient
+): GithubStarredRepoSource {
+  return {
+    list: async (accessToken) => {
+      const repos = await fetchAllStarredRepos(githubApiClient, accessToken);
+      return repos.map(translateGithubStarredRepo);
+    },
+  };
+}
 
 const starRepository: StarRepository = {
   upsert: async (userId, repos) => {
@@ -184,6 +276,6 @@ const starRepository: StarRepository = {
 
 export const manualStarSync = createManualStarSync({
   account: githubAccountSource,
-  github: githubStarredRepoSource,
+  github: createGithubStarredRepoSource(),
   stars: starRepository,
 });
