@@ -10,9 +10,10 @@ import type { ManualStarSync } from "#/server/stars/manual-sync.ts";
 export function createManualSyncProcedure(
   manualStarSync: ManualStarSync = productionManualStarSync
 ) {
-  return authorized.handler(
-    async ({ context }) => await manualStarSync(context.user.id)
-  );
+  return authorized.handler(async ({ context }) => {
+    const { count } = await manualStarSync(context.user.id);
+    return { count };
+  });
 }
 
 export const sync = createManualSyncProcedure();
