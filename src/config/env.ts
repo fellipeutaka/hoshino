@@ -88,3 +88,5 @@ export const env = createEnv({
     ...clientRuntimeEnv(client),
   },
 });
+
+export type Env = typeof env;
