@@ -57,11 +57,11 @@ export function LanguageFilter({
         </ComboboxChips>
         <ComboboxContent anchor={anchor}>
           <ComboboxList>
-            {options.map((language) => (
+            {(language: string) => (
               <ComboboxItem key={language} value={language}>
                 {language}
               </ComboboxItem>
-            ))}
+            )}
           </ComboboxList>
           <ComboboxEmpty>No languages match that search.</ComboboxEmpty>
         </ComboboxContent>

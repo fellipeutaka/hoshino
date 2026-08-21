@@ -144,14 +144,14 @@ export function StarList() {
                 showClear
               />
               <ComboboxContent>
+                <ComboboxEmpty>No owners match that search.</ComboboxEmpty>
                 <ComboboxList>
-                  {owners.map((owner) => (
+                  {(owner: string) => (
                     <ComboboxItem key={owner} value={owner}>
                       {owner}
                     </ComboboxItem>
-                  ))}
+                  )}
                 </ComboboxList>
-                <ComboboxEmpty>No owners match that search.</ComboboxEmpty>
               </ComboboxContent>
             </Combobox>
           </div>
