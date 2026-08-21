@@ -14,7 +14,7 @@ services:
       timeout: 5s
       retries: 5
     volumes:
-      - hoshino_db-data:/var/lib/postgresql/data
+      - hoshino_db-data:/var/lib/postgresql
 
   neon-proxy:
     image: ghcr.io/timowilhelm/local-neon-http-proxy:main
