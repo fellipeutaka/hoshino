@@ -10,7 +10,7 @@
     "generate-routes": "tsr generate",
     "build": "dotenvx run -- vite build",
     "preview": "dotenvx run -- vite preview",
-    "test": "dotenvx run -- vitest run",
+    "test": "vitest run",
     "type-check": "tsc --noEmit",
     "deploy": "pnpm run build && wrangler deploy",
     "db:generate": "dotenvx run -- drizzle-kit generate",
