@@ -8,8 +8,8 @@ import {
   ComboboxItem,
   ComboboxList,
   ComboboxValue,
-  useComboboxAnchor,
 } from "#/components/ui/combobox.tsx";
+import { useComboboxAnchor } from "#/hooks/use-combobox-anchor.ts";
 
 interface LanguageFilterProps {
   options: string[];
