@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { createGithubStarredRepoSource } from "#/server/stars/manual-sync-adapters.ts";
 import type {
@@ -18,6 +19,7 @@ const githubStarredRepo = {
   starred_at: "2026-08-20T12:00:00.000Z",
   repo: {
     id: 42,
+    node_id: "MDEwOlJlcG9zaXRvcnk0Mg==",
     name: "hoshino",
     full_name: "fellipeutaka/hoshino",
     owner: { login: "fellipeutaka" },
@@ -28,6 +30,7 @@ const githubStarredRepo = {
     fork: false,
     is_template: false,
     archived: false,
+    mirror_url: null,
     stargazers_count: 7,
   },
 };
@@ -38,6 +41,7 @@ const secondGithubStarredRepo = {
   repo: {
     ...githubStarredRepo.repo,
     id: 43,
+    node_id: "MDEwOlJlcG9zaXRvcnk0Mw==",
     name: "another-repo",
     full_name: "fellipeutaka/another-repo",
     html_url: "https://github.com/fellipeutaka/another-repo",
@@ -126,9 +130,16 @@ const syncedRepo = {
   isFork: false,
   isTemplate: false,
   isArchived: false,
+  isMirror: false,
+  isSponsorable: null,
   stargazersCount: 7,
   starredAt: new Date("2026-08-20T12:00:00.000Z"),
 } satisfies StarredRepo;
+
+const githubGraphqlRequestSchema = z.object({
+  query: z.string(),
+  variables: z.object({ ids: z.array(z.string()) }),
+});
 
 describe("Manual Star Sync", () => {
   it("persists a one-page result when the next link is absent", async () => {
@@ -164,7 +175,10 @@ describe("Manual Star Sync", () => {
       },
     });
 
-    await expect(sync("user-123")).resolves.toStrictEqual({ count: 1 });
+    await expect(sync("user-123")).resolves.toStrictEqual({
+      count: 1,
+      partial: true,
+    });
 
     expect(requestedUserIds).toStrictEqual(["user-123"]);
     expect(receivedTokens).toStrictEqual(["Bearer server-only-token"]);
@@ -177,6 +191,118 @@ describe("Manual Star Sync", () => {
         repos: [syncedRepo],
       },
     ]);
+  });
+
+  it("enriches sponsorship eligibility through the GitHub GraphQL API", async () => {
+    const requestedBodies: GithubApiPayload[] = [];
+    const source = createGithubStarredRepoSource({
+      get: async () => {
+        await Promise.resolve();
+        return createGithubResponse([githubStarredRepo]);
+      },
+      post: async (url, body) => {
+        requestedBodies.push(body);
+        expect(url).toBe("https://api.github.com/graphql");
+        await Promise.resolve();
+        return createGithubResponse({
+          data: {
+            nodes: [
+              {
+                id: "MDEwOlJlcG9zaXRvcnk0Mg==",
+                hasSponsorshipsEnabled: true,
+              },
+            ],
+          },
+        });
+      },
+    });
+
+    await expect(source.list("server-only-token")).resolves.toStrictEqual({
+      partial: false,
+      repos: [
+        {
+          ...syncedRepo,
+          isSponsorable: true,
+        },
+      ],
+    });
+    expect(requestedBodies).toHaveLength(1);
+    const [requestBody] = requestedBodies;
+    const parsedRequestBody = githubGraphqlRequestSchema.safeParse(requestBody);
+    if (!parsedRequestBody.success) {
+      throw new Error("Expected a GraphQL request object");
+    }
+    expect(parsedRequestBody.data.variables.ids).toStrictEqual([
+      "MDEwOlJlcG9zaXRvcnk0Mg==",
+    ]);
+    expect(parsedRequestBody.data.query).toContain(
+      "RepositorySponsorshipEligibility"
+    );
+  });
+
+  it("preserves repositories with unknown sponsorship data when enrichment fails", async () => {
+    const source = createGithubStarredRepoSource({
+      get: async () => {
+        await Promise.resolve();
+        return createGithubResponse([githubStarredRepo]);
+      },
+      post: async () => {
+        await Promise.resolve();
+        return createGithubResponse(
+          { message: "GraphQL unavailable" },
+          { status: 503, statusText: "Service Unavailable" }
+        );
+      },
+    });
+
+    await expect(source.list("server-only-token")).resolves.toStrictEqual({
+      partial: true,
+      repos: [syncedRepo],
+    });
+  });
+
+  it("preserves unknown optional repository attributes", async () => {
+    const source = createGithubStarredRepoSource({
+      get: async () => {
+        await Promise.resolve();
+        const {
+          is_template: _isTemplate,
+          mirror_url: _mirrorUrl,
+          ...repoWithoutOptionalAttributes
+        } = githubStarredRepo.repo;
+        return createGithubResponse([
+          {
+            ...githubStarredRepo,
+            repo: repoWithoutOptionalAttributes,
+          },
+        ]);
+      },
+      post: async () => {
+        await Promise.resolve();
+        return createGithubResponse({
+          data: {
+            nodes: [
+              {
+                id: githubStarredRepo.repo.node_id,
+                hasSponsorshipsEnabled: false,
+              },
+            ],
+          },
+        });
+      },
+    });
+
+    await expect(source.list("server-only-token")).resolves.toStrictEqual({
+      partial: true,
+      repos: [
+        {
+          ...syncedRepo,
+          isTemplate: null,
+          isMirror: null,
+          isSponsorable: false,
+        },
+      ],
+    });
   });
 
   it("follows the next link and persists every page through the public operation", async () => {
@@ -204,7 +330,10 @@ describe("Manual Star Sync", () => {
       }
     );
 
-    await expect(sync("user-123")).resolves.toStrictEqual({ count: 2 });
+    await expect(sync("user-123")).resolves.toStrictEqual({
+      count: 2,
+      partial: true,
+    });
 
     expect(requestedUrls).toStrictEqual([
       "https://api.github.com/user/starred?per_page=100",
@@ -395,7 +524,10 @@ describe("Manual Star Sync", () => {
       }
     );
 
-    await expect(sync("user-123")).resolves.toStrictEqual({ count: 0 });
+    await expect(sync("user-123")).resolves.toStrictEqual({
+      count: 0,
+      partial: false,
+    });
     expect(persisted).toStrictEqual([{ userId: "user-123", repos: [] }]);
   });
 });

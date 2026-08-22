@@ -32,13 +32,13 @@ Status lives in GitHub Issues (this repo). `**Issue**:` links to the tracker ite
 
 #### FR-005: Multi-language filter
 
-- **Issue**: (none yet)
+- **Issue**: #21
 - **Description**: Filter by primary language, selecting multiple languages at once (e.g. TypeScript + Python), combined with OR logic. Native GitHub UI only allows one language at a time.
 
 #### FR-006: Repo attribute filters
 
 - **Issue**: (none yet)
-- **Description**: Filter by visibility/type: public, private, forks, sources, templates, mirrors, can-be-sponsored — mirroring GitHub's own popover filters, but combinable with owner/org and multi-language filters.
+- **Description**: Filter by visibility/type: public, private, forks, sources, templates, archived repositories, mirrors, can-be-sponsored — mirroring GitHub's own popover filters, but combinable with owner/org and multi-language filters.
 
 #### FR-007: User categorization (tags/lists)
 

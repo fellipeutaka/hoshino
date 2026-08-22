@@ -12,7 +12,7 @@ describe("manual sync RPC", () => {
   beforeEach(() => {
     getSession.mockReset();
     manualStarSync.mockReset();
-    manualStarSync.mockResolvedValue({ count: 1 });
+    manualStarSync.mockResolvedValue({ count: 1, partial: false });
   });
 
   it("passes the authenticated user to the Manual Star Sync operation", async () => {
@@ -43,7 +43,7 @@ describe("manual sync RPC", () => {
 
     await expect(
       call(sync, undefined, { context: { headers: new Headers() } })
-    ).resolves.toStrictEqual({ count: 1 });
+    ).resolves.toStrictEqual({ count: 1, partial: false });
 
     expect(manualStarSync).toHaveBeenCalledWith("user-123");
   });
@@ -73,19 +73,20 @@ describe("manual sync RPC", () => {
     });
 
     const leakingManualStarSync = vi.fn<
-      () => Promise<{ accessToken: string; count: number }>
+      () => Promise<{ accessToken: string; count: number; partial: boolean }>
     >(async () => {
       await Promise.resolve();
       return {
         accessToken: "oauth-secret",
         count: 1,
+        partial: false,
       };
     });
     const sync = createManualSyncProcedure(leakingManualStarSync);
 
     await expect(
       call(sync, undefined, { context: { headers: new Headers() } })
-    ).resolves.toStrictEqual({ count: 1 });
+    ).resolves.toStrictEqual({ count: 1, partial: false });
   });
 
   it("rejects an unauthenticated request before syncing", async () => {

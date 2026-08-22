@@ -1,4 +1,4 @@
-import { and, eq, ilike, or } from "drizzle-orm";
+import { and, eq, ilike, inArray, or } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "#/db/index.ts";
@@ -11,39 +11,99 @@ export function createManualSyncProcedure(
   manualStarSync: ManualStarSync = productionManualStarSync
 ) {
   return authorized.handler(async ({ context }) => {
-    const { count } = await manualStarSync(context.user.id);
-    return { count };
+    const { count, partial } = await manualStarSync(context.user.id);
+    return { count, partial };
   });
 }
 
 export const sync = createManualSyncProcedure();
 
+const starsListInputSchema = z.object({
+  search: z.string().trim().optional(),
+  ownerLogin: z.string().trim().optional(),
+  languages: z
+    .array(z.string().trim())
+    .transform((languages) => [...new Set(languages)].filter(Boolean))
+    .optional(),
+  // FR-006: filter by repository attributes. Undefined leaves a filter inactive.
+  isPrivate: z.boolean().optional(),
+  isFork: z.boolean().optional(),
+  isSource: z.boolean().optional(),
+  isTemplate: z.boolean().optional(),
+  isArchived: z.boolean().optional(),
+  isMirror: z.boolean().optional(),
+  isSponsorable: z.boolean().optional(),
+});
+
+type StarRow = typeof star.$inferSelect;
+
+interface ListStarsInput {
+  userId: string;
+  search?: string;
+  ownerLogin?: string;
+  languages?: string[];
+  isPrivate?: boolean;
+  isFork?: boolean;
+  isSource?: boolean;
+  isTemplate?: boolean;
+  isArchived?: boolean;
+  isMirror?: boolean;
+  isSponsorable?: boolean;
+}
+
+type ListStars = (input: ListStarsInput) => Promise<StarRow[]>;
+
+const listStarsFromDatabase: ListStars = async ({
+  userId,
+  search,
+  ownerLogin,
+  languages,
+  isPrivate,
+  isFork,
+  isSource,
+  isTemplate,
+  isArchived,
+  isMirror,
+  isSponsorable,
+}) => {
+  const searchTerm = search ? `%${search}%` : null;
+
+  return await db.query.star.findMany({
+    where: and(
+      eq(star.userId, userId),
+      searchTerm
+        ? or(ilike(star.name, searchTerm), ilike(star.description, searchTerm))
+        : undefined,
+      ownerLogin ? eq(star.ownerLogin, ownerLogin) : undefined,
+      languages?.length ? inArray(star.language, languages) : undefined,
+      isPrivate === undefined ? undefined : eq(star.isPrivate, isPrivate),
+      isFork === undefined ? undefined : eq(star.isFork, isFork),
+      isSource === undefined ? undefined : eq(star.isFork, !isSource),
+      isTemplate === undefined ? undefined : eq(star.isTemplate, isTemplate),
+      isArchived === undefined ? undefined : eq(star.isArchived, isArchived),
+      isMirror === undefined ? undefined : eq(star.isMirror, isMirror),
+      isSponsorable === undefined
+        ? undefined
+        : eq(star.isSponsorable, isSponsorable)
+    ),
+    orderBy: (fields, { desc }) => desc(fields.starredAt),
+  });
+};
+
 // FR-003: full-text search — repos by name/description, scoped to the caller's stars.
 // FR-004: owner/org filter — filter by ownerLogin.
-export const list = authorized
-  .input(
-    z.object({
-      search: z.string().trim().optional(),
-      ownerLogin: z.string().trim().optional(),
-    })
-  )
-  .handler(async ({ context, input }) => {
-    const searchTerm = input.search ? `%${input.search}%` : null;
+export function createListProcedure(
+  listStars: ListStars = listStarsFromDatabase
+) {
+  return authorized
+    .input(starsListInputSchema)
+    .handler(
+      async ({ context, input }) =>
+        await listStars({ userId: context.user.id, ...input })
+    );
+}
 
-    return await db.query.star.findMany({
-      where: and(
-        eq(star.userId, context.user.id),
-        searchTerm
-          ? or(
-              ilike(star.name, searchTerm),
-              ilike(star.description, searchTerm)
-            )
-          : undefined,
-        input.ownerLogin ? eq(star.ownerLogin, input.ownerLogin) : undefined
-      ),
-      orderBy: (fields, { desc }) => desc(fields.starredAt),
-    });
-  });
+export const list = createListProcedure();
 
 export default {
   sync,

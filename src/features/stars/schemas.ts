@@ -4,4 +4,33 @@ export const starsListInputSchema = z.object({
   search: z.string().trim().optional(),
   // FR-004: filter by repo owner/organization
   ownerLogin: z.string().trim().optional(),
+  // FR-005 / BR-004: filter by one or more primary languages.
+  languages: z
+    .array(z.string().trim())
+    .transform((languages) => [...new Set(languages)].filter(Boolean))
+    .optional(),
+  // FR-006: filter by repository attributes. Undefined leaves a filter inactive.
+  isPrivate: z.boolean().optional(),
+  isFork: z.boolean().optional(),
+  isSource: z.boolean().optional(),
+  isTemplate: z.boolean().optional(),
+  isArchived: z.boolean().optional(),
+  isMirror: z.boolean().optional(),
+  isSponsorable: z.boolean().optional(),
 });
+
+export const repositoryAttributeKeys = [
+  "isPrivate",
+  "isFork",
+  "isSource",
+  "isTemplate",
+  "isArchived",
+  "isMirror",
+  "isSponsorable",
+] as const;
+
+export type RepositoryAttributeKey = (typeof repositoryAttributeKeys)[number];
+
+export type RepositoryAttributeFilters = Partial<
+  Record<RepositoryAttributeKey, boolean>
+>;
