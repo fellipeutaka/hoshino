@@ -38,7 +38,7 @@ Status lives in GitHub Issues (this repo). `**Issue**:` links to the tracker ite
 #### FR-006: Repo attribute filters
 
 - **Issue**: (none yet)
-- **Description**: Filter by visibility/type: public, private, forks, sources, templates, mirrors, can-be-sponsored — mirroring GitHub's own popover filters, but combinable with owner/org and multi-language filters.
+- **Description**: Filter by visibility/type: public, private, forks, sources, templates, archived repositories, mirrors, can-be-sponsored — mirroring GitHub's own popover filters, but combinable with owner/org and multi-language filters.
 
 #### FR-007: User categorization (tags/lists)
 

@@ -16,6 +16,8 @@ const originalRepo = {
   isFork: false,
   isTemplate: false,
   isArchived: false,
+  isMirror: false,
+  isSponsorable: null,
   stargazersCount: 7,
   starredAt: new Date("2026-08-20T12:00:00.000Z"),
 } satisfies StarredRepo;
@@ -85,6 +87,8 @@ describe("Star repository", () => {
         isFork: false,
         isTemplate: false,
         isArchived: false,
+        isMirror: false,
+        isSponsorable: null,
         stargazersCount: 12,
         starredAt: new Date("2026-08-20T12:00:00.000Z"),
       },

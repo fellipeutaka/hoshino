@@ -11,8 +11,8 @@ export function createManualSyncProcedure(
   manualStarSync: ManualStarSync = productionManualStarSync
 ) {
   return authorized.handler(async ({ context }) => {
-    const { count } = await manualStarSync(context.user.id);
-    return { count };
+    const { count, partial } = await manualStarSync(context.user.id);
+    return { count, partial };
   });
 }
 
@@ -25,6 +25,14 @@ const starsListInputSchema = z.object({
     .array(z.string().trim())
     .transform((languages) => [...new Set(languages)].filter(Boolean))
     .optional(),
+  // FR-006: filter by repository attributes. Undefined leaves a filter inactive.
+  isPrivate: z.boolean().optional(),
+  isFork: z.boolean().optional(),
+  isSource: z.boolean().optional(),
+  isTemplate: z.boolean().optional(),
+  isArchived: z.boolean().optional(),
+  isMirror: z.boolean().optional(),
+  isSponsorable: z.boolean().optional(),
 });
 
 type StarRow = typeof star.$inferSelect;
@@ -34,6 +42,13 @@ interface ListStarsInput {
   search?: string;
   ownerLogin?: string;
   languages?: string[];
+  isPrivate?: boolean;
+  isFork?: boolean;
+  isSource?: boolean;
+  isTemplate?: boolean;
+  isArchived?: boolean;
+  isMirror?: boolean;
+  isSponsorable?: boolean;
 }
 
 type ListStars = (input: ListStarsInput) => Promise<StarRow[]>;
@@ -43,6 +58,13 @@ const listStarsFromDatabase: ListStars = async ({
   search,
   ownerLogin,
   languages,
+  isPrivate,
+  isFork,
+  isSource,
+  isTemplate,
+  isArchived,
+  isMirror,
+  isSponsorable,
 }) => {
   const searchTerm = search ? `%${search}%` : null;
 
@@ -53,7 +75,16 @@ const listStarsFromDatabase: ListStars = async ({
         ? or(ilike(star.name, searchTerm), ilike(star.description, searchTerm))
         : undefined,
       ownerLogin ? eq(star.ownerLogin, ownerLogin) : undefined,
-      languages?.length ? inArray(star.language, languages) : undefined
+      languages?.length ? inArray(star.language, languages) : undefined,
+      isPrivate === undefined ? undefined : eq(star.isPrivate, isPrivate),
+      isFork === undefined ? undefined : eq(star.isFork, isFork),
+      isSource === undefined ? undefined : eq(star.isFork, !isSource),
+      isTemplate === undefined ? undefined : eq(star.isTemplate, isTemplate),
+      isArchived === undefined ? undefined : eq(star.isArchived, isArchived),
+      isMirror === undefined ? undefined : eq(star.isMirror, isMirror),
+      isSponsorable === undefined
+        ? undefined
+        : eq(star.isSponsorable, isSponsorable)
     ),
     orderBy: (fields, { desc }) => desc(fields.starredAt),
   });

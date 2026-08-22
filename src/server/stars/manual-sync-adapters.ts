@@ -8,6 +8,7 @@ import { account, star } from "#/db/schema.ts";
 import { createManualStarSync } from "./manual-sync.ts";
 import type {
   GithubAccountSource,
+  GithubStarredRepoList,
   GithubStarredRepoSource,
   StarRepository,
   StarredRepo,
@@ -17,6 +18,7 @@ const githubStarredRepoSchema = z.object({
   starred_at: z.string(),
   repo: z.object({
     id: z.number(),
+    node_id: z.string(),
     name: z.string(),
     full_name: z.string(),
     owner: z.object({ login: z.string() }),
@@ -27,8 +29,26 @@ const githubStarredRepoSchema = z.object({
     fork: z.boolean(),
     is_template: z.boolean().nullish(),
     archived: z.boolean(),
+    mirror_url: z.string().nullish(),
     stargazers_count: z.number(),
   }),
+});
+
+const githubGraphqlResponseSchema = z.object({
+  data: z
+    .object({
+      nodes: z.array(
+        z
+          .object({
+            id: z.string(),
+            hasSponsorshipsEnabled: z.boolean(),
+          })
+          .nullable()
+      ),
+    })
+    .nullable()
+    .optional(),
+  errors: z.array(z.object({ message: z.string() })).optional(),
 });
 
 const githubErrorSchema = z.object({
@@ -55,6 +75,11 @@ export interface GithubApiClient {
     url: string,
     options: { headers: Record<string, string> }
   ) => Promise<GithubApiResponse>;
+  post?: (
+    url: string,
+    body: GithubApiPayload,
+    options: { headers: Record<string, string> }
+  ) => Promise<GithubApiResponse>;
 }
 
 export type StarRecord = StarredRepo & {
@@ -75,7 +100,22 @@ const githubApi = createMisina({
 const productionGithubApiClient: GithubApiClient = {
   get: async (url, options) =>
     await githubApi.get<GithubApiPayload>(url, options),
+  post: async (url, body, options) =>
+    await githubApi.post<GithubApiPayload>(url, body, options),
 };
+
+const sponsorshipQuery = `
+  query RepositorySponsorshipEligibility($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on Repository {
+        id
+        hasSponsorshipsEnabled
+      }
+    }
+  }
+`;
+
+const sponsorshipBatchSize = 100;
 
 function parseNextLink(linkHeader: string | null): string | null {
   if (!linkHeader) {
@@ -177,7 +217,8 @@ async function fetchAllStarredRepos(
 }
 
 function translateGithubStarredRepo(
-  starredRepo: z.infer<typeof githubStarredRepoSchema>
+  starredRepo: z.infer<typeof githubStarredRepoSchema>,
+  sponsorshipEligibility: Map<string, boolean>
 ): StarredRepo {
   const { starred_at: starredAt, repo } = starredRepo;
 
@@ -191,11 +232,127 @@ function translateGithubStarredRepo(
     language: repo.language,
     isPrivate: repo.private,
     isFork: repo.fork,
-    isTemplate: repo.is_template ?? false,
+    isTemplate: repo.is_template ?? null,
     isArchived: repo.archived,
+    isMirror: repo.mirror_url === undefined ? null : repo.mirror_url !== null,
+    isSponsorable: sponsorshipEligibility.get(repo.node_id) ?? null,
     stargazersCount: repo.stargazers_count,
     starredAt: new Date(starredAt),
   };
+}
+
+function hasUnknownRestAttributes(
+  starredRepo: z.infer<typeof githubStarredRepoSchema>
+): boolean {
+  const { repo } = starredRepo;
+
+  return (
+    repo.is_template === null ||
+    repo.is_template === undefined ||
+    repo.mirror_url === undefined
+  );
+}
+
+async function fetchSponsorshipBatch(
+  githubApiClient: GithubApiClient,
+  accessToken: string,
+  nodeIds: readonly string[]
+): Promise<{ eligibility: Map<string, boolean>; partial: boolean }> {
+  const eligibility = new Map<string, boolean>();
+
+  try {
+    if (!githubApiClient.post) {
+      return { eligibility, partial: true };
+    }
+
+    const response = await githubApiClient.post(
+      "https://api.github.com/graphql",
+      {
+        query: sponsorshipQuery,
+        variables: { ids: [...nodeIds] },
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          Accept: "application/vnd.github+json",
+          "Content-Type": "application/json",
+          "User-Agent": "hoshino",
+        },
+      }
+    );
+
+    if (response.status < 200 || response.status >= 300) {
+      return { eligibility, partial: true };
+    }
+
+    const parsed = githubGraphqlResponseSchema.safeParse(response.data);
+
+    if (!parsed.success || !parsed.data.data) {
+      return { eligibility, partial: true };
+    }
+
+    for (const node of parsed.data.data.nodes) {
+      if (node) {
+        eligibility.set(node.id, node.hasSponsorshipsEnabled);
+      }
+    }
+
+    const hasMissingNodes = nodeIds.some((nodeId) => !eligibility.has(nodeId));
+
+    return {
+      eligibility,
+      partial: hasMissingNodes || Boolean(parsed.data.errors?.length),
+    };
+  } catch {
+    return { eligibility, partial: true };
+  }
+}
+
+async function fetchSponsorshipEligibility(
+  githubApiClient: GithubApiClient,
+  accessToken: string,
+  starredRepos: readonly z.infer<typeof githubStarredRepoSchema>[]
+): Promise<{ eligibility: Map<string, boolean>; partial: boolean }> {
+  const eligibility = new Map<string, boolean>();
+  let partial = false;
+
+  if (starredRepos.length === 0) {
+    return { eligibility, partial };
+  }
+
+  if (!githubApiClient.post) {
+    return { eligibility, partial: true };
+  }
+
+  const nodeIdBatches: string[][] = [];
+  for (
+    let offset = 0;
+    offset < starredRepos.length;
+    offset += sponsorshipBatchSize
+  ) {
+    nodeIdBatches.push(
+      starredRepos
+        .slice(offset, offset + sponsorshipBatchSize)
+        .map(({ repo }) => repo.node_id)
+    );
+  }
+
+  const batches = await Promise.all(
+    nodeIdBatches.map(
+      async (nodeIds) =>
+        await fetchSponsorshipBatch(githubApiClient, accessToken, nodeIds)
+    )
+  );
+
+  for (const batch of batches) {
+    for (const [nodeId, isSponsorable] of batch.eligibility) {
+      eligibility.set(nodeId, isSponsorable);
+    }
+
+    partial ||= batch.partial;
+  }
+
+  return { eligibility, partial };
 }
 
 const githubAccountSource: GithubAccountSource = {
@@ -212,9 +369,21 @@ export function createGithubStarredRepoSource(
   githubApiClient: GithubApiClient = productionGithubApiClient
 ): GithubStarredRepoSource {
   return {
-    list: async (accessToken) => {
+    list: async (accessToken): Promise<GithubStarredRepoList> => {
       const repos = await fetchAllStarredRepos(githubApiClient, accessToken);
-      return repos.map(translateGithubStarredRepo);
+      const { eligibility, partial } = await fetchSponsorshipEligibility(
+        githubApiClient,
+        accessToken,
+        repos
+      );
+      const hasUnknownAttributes = repos.some(hasUnknownRestAttributes);
+
+      return {
+        repos: repos.map((repo) =>
+          translateGithubStarredRepo(repo, eligibility)
+        ),
+        partial: partial || hasUnknownAttributes,
+      };
     },
   };
 }
@@ -262,6 +431,8 @@ const databaseStarRecordStore: StarRecordStore = {
           isFork: sql`excluded.is_fork`,
           isTemplate: sql`excluded.is_template`,
           isArchived: sql`excluded.is_archived`,
+          isMirror: sql`excluded.is_mirror`,
+          isSponsorable: sql`excluded.is_sponsorable`,
           stargazersCount: sql`excluded.stargazers_count`,
           starredAt: sql`excluded.starred_at`,
           syncedAt: new Date(),

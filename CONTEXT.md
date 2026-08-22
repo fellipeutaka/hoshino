@@ -13,3 +13,29 @@ Hoshino is a personal library for organizing GitHub repositories that a user has
 **Language filter**: A filter over primary-language labels selected by the user. With multiple selections, a starred repository matches when its primary language is any selected label; a repository without a primary language does not match an active language filter. _Avoid_: language search, language tag
 
 **Filter selection**: The set of active criteria used to narrow a user's starred repositories. An empty language selection imposes no language criterion; language criteria combine with other filter groups. _Avoid_: filter state, query parameters
+
+**Attribute filter**: A criterion over one repository attribute. An attribute filter can be inactive, require matching repositories, or require non-matching repositories; active attribute filters combine with other filter groups.
+
+**Unknown repository attribute**: An attribute whose value is unavailable for a starred repository. An unknown value does not match an active attribute filter.
+
+**Sync snapshot**: The latest set of repository facts Hoshino knows from a manual sync. Filters use this snapshot until another sync updates it.
+
+**Partial sync**: A manual sync that preserves a repository's known facts while leaving some attributes unknown because enrichment failed.
+
+## Repository attributes
+
+**Repository attribute**: A GitHub-provided fact about a starred repository used to narrow the library: visibility, fork status, template status, archival status, source or mirror classification, or sponsorship eligibility.
+
+**Repository visibility**: Whether a starred repository is public or private.
+
+**Fork repository**: A starred repository GitHub identifies as a fork of another repository.
+
+**Source repository**: A starred repository GitHub does not identify as a fork. In Hoshino, source and fork are complementary classifications.
+
+**Template repository**: A repository GitHub makes available as a template for creating other repositories.
+
+**Archived repository**: A repository GitHub identifies as archived.
+
+**Mirror repository**: A repository GitHub identifies as a mirror of another repository.
+
+**Sponsorable repository**: A repository GitHub identifies as eligible to receive sponsorship. _Avoid_: sponsored repository

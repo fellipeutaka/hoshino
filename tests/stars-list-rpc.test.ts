@@ -12,6 +12,13 @@ interface ListStarsInput {
   search?: string;
   ownerLogin?: string;
   languages?: string[];
+  isPrivate?: boolean;
+  isFork?: boolean;
+  isSource?: boolean;
+  isTemplate?: boolean;
+  isArchived?: boolean;
+  isMirror?: boolean;
+  isSponsorable?: boolean;
 }
 
 const getSession = vi.spyOn(auth.api, "getSession");
@@ -38,6 +45,8 @@ function createStar(
     isFork: false,
     isTemplate: false,
     isArchived: false,
+    isMirror: false,
+    isSponsorable: false,
     stargazersCount: 1,
     starredAt: now,
     syncedAt: now,
@@ -146,5 +155,39 @@ describe("stars list RPC", () => {
 
     expect(result.map(({ id }) => id)).toContain(`${userId}-no-language`);
     expect(listStars).toHaveBeenCalledWith({ userId, languages: [] });
+  });
+
+  it("passes repository attribute filters to the list operation", async () => {
+    const listStars = vi.fn<(input: ListStarsInput) => Promise<StarRow[]>>(
+      async () => await Promise.resolve([])
+    );
+    const procedure = createListProcedure(listStars);
+
+    await expect(
+      call(
+        procedure,
+        {
+          isPrivate: true,
+          isFork: false,
+          isSource: true,
+          isTemplate: false,
+          isArchived: true,
+          isMirror: true,
+          isSponsorable: false,
+        },
+        authenticatedContext
+      )
+    ).resolves.toStrictEqual([]);
+
+    expect(listStars).toHaveBeenCalledWith({
+      userId,
+      isPrivate: true,
+      isFork: false,
+      isSource: true,
+      isTemplate: false,
+      isArchived: true,
+      isMirror: true,
+      isSponsorable: false,
+    });
   });
 });
