@@ -9,8 +9,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { RepositoryTagControl } from "#/features/tags/components/repository-tag-control.tsx";
-import type { RepositoryTagControlProps } from "#/features/tags/components/repository-tag-control.tsx";
+import { RepositoryTagControl } from "#/features/stars/components/repository-tag-control.tsx";
+import type { RepositoryTagControlProps } from "#/features/stars/components/repository-tag-control.tsx";
 
 const noop = async () => {
   await Promise.resolve();

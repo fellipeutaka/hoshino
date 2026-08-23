@@ -1,21 +1,17 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { RepositoryTagControl } from "./repository-tag-control.tsx";
+import type { RepositoryTag } from "./repository-tag-control.tsx";
 
-import {
-  userTagAssignMutationOptions,
-  userTagUnassignMutationOptions,
-} from "#/features/tags/queries.ts";
-import type { UserTag } from "#/features/tags/schemas.ts";
-
-import { RepositoryTagControl } from "../../tags/components/repository-tag-control.tsx";
-
-interface StarRepositoryCardProps {
+export interface StarRepositoryCardProps {
   githubRepoId: number;
   fullName: string;
   htmlUrl: string;
   description: string | null;
-  assignedTags: readonly UserTag[];
-  availableTags: readonly UserTag[];
+  assignedTags: readonly RepositoryTag[];
+  availableTags: readonly RepositoryTag[];
+  isPending?: boolean;
+  error?: Error | null;
+  onAssign: (tagId: string) => Promise<void>;
+  onRemove: (tagId: string) => Promise<void>;
 }
 
 export function StarRepositoryCard({
@@ -25,46 +21,11 @@ export function StarRepositoryCard({
   description,
   assignedTags,
   availableTags,
+  isPending = false,
+  error = null,
+  onAssign,
+  onRemove,
 }: StarRepositoryCardProps) {
-  const queryClient = useQueryClient();
-  const assignMutation = useMutation(userTagAssignMutationOptions());
-  const unassignMutation = useMutation(userTagUnassignMutationOptions());
-  const [actionError, setActionError] = useState<Error | null>(null);
-
-  async function refreshRepositoryLists() {
-    await queryClient.invalidateQueries();
-  }
-
-  async function assignTag(tagId: string) {
-    setActionError(null);
-
-    try {
-      await assignMutation.mutateAsync({ githubRepoId, tagId });
-      await refreshRepositoryLists();
-    } catch (error) {
-      setActionError(
-        error instanceof Error
-          ? error
-          : new Error("The repository tag action could not be completed.")
-      );
-    }
-  }
-
-  async function removeTag(tagId: string) {
-    setActionError(null);
-
-    try {
-      await unassignMutation.mutateAsync({ githubRepoId, tagId });
-      await refreshRepositoryLists();
-    } catch (error) {
-      setActionError(
-        error instanceof Error
-          ? error
-          : new Error("The repository tag action could not be completed.")
-      );
-    }
-  }
-
   return (
     <li className="border-border bg-card flex w-full list-none flex-wrap items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -86,11 +47,11 @@ export function StarRepositoryCard({
         <RepositoryTagControl
           assignedTags={assignedTags}
           availableTags={availableTags}
-          error={actionError}
+          error={error}
           githubRepoId={githubRepoId}
-          isPending={assignMutation.isPending || unassignMutation.isPending}
-          onAssign={assignTag}
-          onRemove={removeTag}
+          isPending={isPending}
+          onAssign={onAssign}
+          onRemove={onRemove}
           repositoryName={fullName}
         />
       </div>

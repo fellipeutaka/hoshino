@@ -45,7 +45,7 @@ import { userTagsQueryOptions } from "#/features/tags/queries.ts";
 
 import { AttributeFilters } from "./attribute-filters.tsx";
 import { LanguageFilter } from "./language-filter.tsx";
-import { StarRepositoryCard } from "./star-repository-card.tsx";
+import { StarRepositoryCardContainer } from "./star-repository-card-container.tsx";
 
 export function StarList() {
   const [search, setSearch] = useState("");
@@ -248,7 +248,7 @@ export function StarList() {
       {query.data && query.data.length > 0 && (
         <ItemGroup aria-label="Starred repositories">
           {query.data.map((star) => (
-            <StarRepositoryCard
+            <StarRepositoryCardContainer
               assignedTags={star.tags}
               availableTags={tagsQuery.data ?? []}
               description={star.description}

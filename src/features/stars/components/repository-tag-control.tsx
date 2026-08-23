@@ -3,13 +3,16 @@ import type { ChangeEvent } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
 
-import type { UserTag } from "../schemas.ts";
+export interface RepositoryTag {
+  id: string;
+  name: string;
+}
 
 export interface RepositoryTagControlProps {
   githubRepoId: number;
   repositoryName: string;
-  availableTags: readonly UserTag[];
-  assignedTags: readonly UserTag[];
+  availableTags: readonly RepositoryTag[];
+  assignedTags: readonly RepositoryTag[];
   isPending?: boolean;
   error?: Error | null;
   onAssign: (tagId: string) => Promise<void>;
