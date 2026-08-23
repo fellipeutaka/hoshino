@@ -1,4 +1,4 @@
-import { and, eq, ilike, inArray, or } from "drizzle-orm";
+import { and, eq, exists, ilike, inArray, notExists, or } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "#/db/index.ts";
@@ -27,6 +27,11 @@ const starsListInputSchema = z.object({
     .array(z.string().trim())
     .transform((languages) => [...new Set(languages)].filter(Boolean))
     .optional(),
+  tagIds: z
+    .array(z.string().trim())
+    .transform((tagIds) => [...new Set(tagIds)].filter(Boolean))
+    .optional(),
+  includeUntagged: z.boolean().optional(),
   // FR-006: filter by repository attributes. Undefined leaves a filter inactive.
   isPrivate: z.boolean().optional(),
   isFork: z.boolean().optional(),
@@ -48,6 +53,8 @@ interface ListStarsInput {
   search?: string;
   ownerLogin?: string;
   languages?: string[];
+  tagIds?: string[];
+  includeUntagged?: boolean;
   isPrivate?: boolean;
   isFork?: boolean;
   isSource?: boolean;
@@ -64,6 +71,8 @@ const listStarsFromDatabase: ListStars = async ({
   search,
   ownerLogin,
   languages,
+  tagIds,
+  includeUntagged,
   isPrivate,
   isFork,
   isSource,
@@ -73,6 +82,35 @@ const listStarsFromDatabase: ListStars = async ({
   isSponsorable,
 }) => {
   const searchTerm = search ? `%${search}%` : null;
+  const tagFilter =
+    tagIds?.length || includeUntagged
+      ? or(
+          tagIds?.length
+            ? exists(
+                db
+                  .select({ starId: starTag.starId })
+                  .from(starTag)
+                  .where(
+                    and(
+                      eq(starTag.starId, star.id),
+                      eq(starTag.userId, userId),
+                      inArray(starTag.tagId, tagIds)
+                    )
+                  )
+              )
+            : undefined,
+          includeUntagged
+            ? notExists(
+                db
+                  .select({ starId: starTag.starId })
+                  .from(starTag)
+                  .where(
+                    and(eq(starTag.starId, star.id), eq(starTag.userId, userId))
+                  )
+              )
+            : undefined
+        )
+      : undefined;
 
   const stars = await db.query.star.findMany({
     where: and(
@@ -82,6 +120,7 @@ const listStarsFromDatabase: ListStars = async ({
         : undefined,
       ownerLogin ? eq(star.ownerLogin, ownerLogin) : undefined,
       languages?.length ? inArray(star.language, languages) : undefined,
+      tagFilter,
       isPrivate === undefined ? undefined : eq(star.isPrivate, isPrivate),
       isFork === undefined ? undefined : eq(star.isFork, isFork),
       isSource === undefined ? undefined : eq(star.isFork, !isSource),

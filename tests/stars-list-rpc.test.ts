@@ -10,6 +10,8 @@ interface ListStarsInput {
   search?: string;
   ownerLogin?: string;
   languages?: string[];
+  tagIds?: string[];
+  includeUntagged?: boolean;
   isPrivate?: boolean;
   isFork?: boolean;
   isSource?: boolean;
@@ -58,6 +60,20 @@ const repositories: StarListItem[] = [
   createStar(`${userId}-go`, userId, "Go"),
   createStar(`${userId}-no-language`, userId, null),
   createStar(`${otherUserId}-typescript`, otherUserId, "TypeScript"),
+];
+
+const personalTag = { id: "tag-personal", name: "Personal" };
+const laterTag = { id: "tag-later", name: "Later" };
+const taggedRepositories: StarListItem[] = [
+  { ...repositories[0], tags: [personalTag] },
+  { ...repositories[1], tags: [laterTag] },
+  {
+    ...repositories[2],
+    isArchived: true,
+    ownerLogin: "other-owner",
+    tags: [personalTag, laterTag],
+  },
+  { ...repositories[3], tags: [] },
 ];
 
 const authenticatedContext = {
@@ -204,4 +220,132 @@ describe("stars list RPC", () => {
       call(procedure, {}, authenticatedContext)
     ).resolves.toStrictEqual([taggedRepository]);
   });
+
+  const tagFilterCases = [
+    {
+      name: "one selected tag",
+      input: { tagIds: [" tag-personal ", "tag-personal"] },
+      expectedInput: { tagIds: ["tag-personal"] },
+      expectedIds: [`${userId}-typescript`, `${userId}-go`],
+    },
+    {
+      name: "several selected tags with OR semantics",
+      input: { tagIds: ["tag-personal", "tag-later"] },
+      expectedInput: { tagIds: ["tag-personal", "tag-later"] },
+      expectedIds: [`${userId}-typescript`, `${userId}-python`, `${userId}-go`],
+    },
+    {
+      name: "combines the tag group with the owner filter",
+      input: { ownerLogin: "acme", tagIds: ["tag-personal"] },
+      expectedInput: { ownerLogin: "acme", tagIds: ["tag-personal"] },
+      expectedIds: [`${userId}-typescript`],
+    },
+    {
+      name: "combines the tag group with a repository attribute filter",
+      input: { isArchived: true, tagIds: ["tag-personal"] },
+      expectedInput: { isArchived: true, tagIds: ["tag-personal"] },
+      expectedIds: [`${userId}-go`],
+    },
+    {
+      name: "only untagged repositories",
+      input: { includeUntagged: true },
+      expectedInput: { includeUntagged: true },
+      expectedIds: [`${userId}-no-language`],
+    },
+    {
+      name: "tags and untagged repositories as one OR group",
+      input: { tagIds: ["tag-personal"], includeUntagged: true },
+      expectedInput: { tagIds: ["tag-personal"], includeUntagged: true },
+      expectedIds: [
+        `${userId}-typescript`,
+        `${userId}-go`,
+        `${userId}-no-language`,
+      ],
+    },
+    {
+      name: "an empty tag selection",
+      input: { tagIds: [], includeUntagged: false },
+      expectedInput: { tagIds: [], includeUntagged: false },
+      expectedIds: [
+        `${userId}-typescript`,
+        `${userId}-python`,
+        `${userId}-go`,
+        `${userId}-no-language`,
+      ],
+    },
+    {
+      name: "combines the tag group with other filter groups",
+      input: {
+        search: "typescript",
+        languages: ["TypeScript"],
+        tagIds: ["tag-personal", "tag-later"],
+      },
+      expectedInput: {
+        search: "typescript",
+        languages: ["TypeScript"],
+        tagIds: ["tag-personal", "tag-later"],
+      },
+      expectedIds: [`${userId}-typescript`],
+    },
+  ] satisfies {
+    name: string;
+    input: Omit<ListStarsInput, "userId">;
+    expectedInput: Omit<ListStarsInput, "userId">;
+    expectedIds: string[];
+  }[];
+
+  it.each(tagFilterCases)(
+    "applies the $name selection at the authenticated list seam",
+    async ({ input, expectedInput, expectedIds }) => {
+      const listStars = vi.fn<
+        (input: ListStarsInput) => Promise<StarListItem[]>
+      >(
+        async ({
+          userId: requestedUserId,
+          search,
+          ownerLogin,
+          languages,
+          tagIds,
+          includeUntagged,
+          isArchived,
+        }) => {
+          await Promise.resolve();
+
+          return taggedRepositories.filter((repository) => {
+            const matchesTagGroup =
+              (!tagIds?.length && !includeUntagged) ||
+              Boolean(
+                tagIds?.some((tagId) =>
+                  repository.tags.some((tag) => tag.id === tagId)
+                )
+              ) ||
+              Boolean(includeUntagged && repository.tags.length === 0);
+
+            return (
+              repository.userId === requestedUserId &&
+              (!search ||
+                repository.name.includes(search) ||
+                repository.description?.includes(search)) &&
+              (!ownerLogin || repository.ownerLogin === ownerLogin) &&
+              (!languages?.length ||
+                (repository.language !== null &&
+                  languages.includes(repository.language))) &&
+              (isArchived === undefined ||
+                repository.isArchived === isArchived) &&
+              matchesTagGroup
+            );
+          });
+        }
+      );
+      const procedure = createListProcedure(listStars);
+
+      const result = await call(procedure, input, authenticatedContext);
+
+      expect(result.map(({ id }) => id)).toStrictEqual(expectedIds);
+      expect(listStars).toHaveBeenCalledWith({
+        userId,
+        ...expectedInput,
+      });
+    }
+  );
 });
