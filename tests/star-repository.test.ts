@@ -38,31 +38,34 @@ function createTestRepository() {
 
   const repository = createStarRepository(
     {
-      upsert: async (rows) => {
-        upsertCalls += 1;
+      reconcile: async (userId, rows, complete) => {
+        if (rows.length > 0) {
+          upsertCalls += 1;
 
-        for (const row of rows) {
-          const key = `${row.userId}:${row.githubRepoId}`;
-          const current = records.get(key);
+          for (const row of rows) {
+            const key = `${row.userId}:${row.githubRepoId}`;
+            const current = records.get(key);
 
-          records.set(
-            key,
-            current ? { ...current, ...row, id: current.id } : row
-          );
+            records.set(
+              key,
+              current ? { ...current, ...row, id: current.id } : row
+            );
+          }
         }
 
-        await Promise.resolve();
-      },
-      markMissingAsUnstarred: async (userId, githubRepoIds) => {
-        markMissingCalls += 1;
-        const returnedIds = new Set(githubRepoIds);
+        if (complete) {
+          markMissingCalls += 1;
+          const returnedIds = new Set(
+            rows.map(({ githubRepoId }) => githubRepoId)
+          );
 
-        for (const [key, record] of records) {
-          if (
-            record.userId === userId &&
-            !returnedIds.has(record.githubRepoId)
-          ) {
-            records.set(key, { ...record, isStarred: false });
+          for (const [key, record] of records) {
+            if (
+              record.userId === userId &&
+              !returnedIds.has(record.githubRepoId)
+            ) {
+              records.set(key, { ...record, isStarred: false });
+            }
           }
         }
 
@@ -153,7 +156,7 @@ describe("Star repository", () => {
     ]);
   });
 
-  it("does not remove a user's existing rows for an empty sync", async () => {
+  it("preserves active rows for an empty partial sync", async () => {
     const { markMissingCalls, records, repository, upsertCalls } =
       createTestRepository();
 
