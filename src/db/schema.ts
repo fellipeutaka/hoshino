@@ -5,6 +5,7 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -122,10 +123,52 @@ export const star = pgTable(
   ]
 );
 
+export const userTag = pgTable(
+  "user_tag",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    normalizedName: text("normalized_name").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("user_tag_userId_idx").on(table.userId),
+    uniqueIndex("user_tag_userId_normalizedName_idx").on(
+      table.userId,
+      table.normalizedName
+    ),
+  ]
+);
+
+export const starTag = pgTable(
+  "star_tag",
+  {
+    starId: text("star_id")
+      .notNull()
+      .references(() => star.id, { onDelete: "cascade" }),
+    tagId: text("tag_id")
+      .notNull()
+      .references(() => userTag.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.starId, table.tagId] }),
+    index("star_tag_tagId_idx").on(table.tagId),
+  ]
+);
+
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),
   stars: many(star),
+  tags: many(userTag),
 }));
 
 export const sessionRelations = relations(session, ({ one }) => ({
@@ -142,9 +185,29 @@ export const accountRelations = relations(account, ({ one }) => ({
   }),
 }));
 
-export const starRelations = relations(star, ({ one }) => ({
+export const starRelations = relations(star, ({ one, many }) => ({
   user: one(user, {
     fields: [star.userId],
     references: [user.id],
+  }),
+  tagAssignments: many(starTag),
+}));
+
+export const userTagRelations = relations(userTag, ({ one, many }) => ({
+  user: one(user, {
+    fields: [userTag.userId],
+    references: [user.id],
+  }),
+  assignments: many(starTag),
+}));
+
+export const starTagRelations = relations(starTag, ({ one }) => ({
+  star: one(star, {
+    fields: [starTag.starId],
+    references: [star.id],
+  }),
+  tag: one(userTag, {
+    fields: [starTag.tagId],
+    references: [userTag.id],
   }),
 }));
