@@ -40,6 +40,7 @@ import {
 } from "#/components/ui/item.tsx";
 import { starsListQueryOptions } from "#/features/stars/queries.ts";
 import type { RepositoryAttributeFilters } from "#/features/stars/schemas.ts";
+import { TagManagementContainer } from "#/features/tags/components/tag-management-container.tsx";
 
 import { AttributeFilters } from "./attribute-filters.tsx";
 import { LanguageFilter } from "./language-filter.tsx";
@@ -177,6 +178,8 @@ export function StarList() {
             onValueChange={setAttributeFilters}
             value={attributeFilters}
           />
+
+          <TagManagementContainer />
         </div>
       </div>
 
