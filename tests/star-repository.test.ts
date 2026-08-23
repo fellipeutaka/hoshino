@@ -31,6 +31,7 @@ const secondRepo = {
 } satisfies StarredRepo;
 
 function createTestRepository() {
+  const assignments = new Map<string, string[]>();
   const records = new Map<string, StarRecord>();
   let upsertCalls = 0;
   let markMissingCalls = 0;
@@ -80,6 +81,7 @@ function createTestRepository() {
   );
 
   return {
+    assignments,
     records,
     repository,
     markMissingCalls: () => markMissingCalls,
@@ -193,10 +195,14 @@ describe("Star repository", () => {
   });
 
   it("reactivates the same repository identity after it is re-starred", async () => {
-    const { records, repository } = createTestRepository();
+    const { assignments, records, repository } = createTestRepository();
 
     await repository.reconcile("user-a", [originalRepo], false);
+    assignments.set("star-1", ["tag-personal"]);
     await repository.reconcile("user-a", [], true);
+
+    expect(assignments.get("star-1")).toStrictEqual(["tag-personal"]);
+
     await repository.reconcile(
       "user-a",
       [
@@ -221,5 +227,6 @@ describe("Star repository", () => {
         ownerLogin: "new-owner",
       })
     );
+    expect(assignments.get("star-1")).toStrictEqual(["tag-personal"]);
   });
 });

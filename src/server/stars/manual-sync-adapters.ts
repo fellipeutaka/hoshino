@@ -418,23 +418,26 @@ function createStarRecord(
 
 const databaseStarRecordStore: StarRecordStore = {
   reconcile: async (userId, records, complete) => {
-    const upsertQuery = createUpsertStarsQuery(records);
-    const markMissingQuery = createMarkMissingStarsQuery(
-      userId,
-      records.map(({ githubRepoId }) => githubRepoId)
-    );
-
     if (records.length > 0 && complete) {
-      await db.batch([upsertQuery, markMissingQuery]);
+      await db.batch([
+        createUpsertStarsQuery(records),
+        createMarkMissingStarsQuery(
+          userId,
+          records.map(({ githubRepoId }) => githubRepoId)
+        ),
+      ]);
       return;
     }
 
     if (records.length > 0) {
-      await upsertQuery;
+      await createUpsertStarsQuery(records);
     }
 
     if (complete) {
-      await markMissingQuery;
+      await createMarkMissingStarsQuery(
+        userId,
+        records.map(({ githubRepoId }) => githubRepoId)
+      );
     }
   },
 };
