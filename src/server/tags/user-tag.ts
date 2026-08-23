@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, DrizzleQueryError, eq } from "drizzle-orm";
 
 import { db } from "#/db/index.ts";
 import { userTag } from "#/db/schema.ts";
@@ -27,12 +27,21 @@ export function normalizeUserTagName(name: string): string {
   return name.trim().toLowerCase();
 }
 
-interface DatabaseError extends Error {
-  code?: string;
-}
+export function isUniqueConstraintViolation(error: Error): boolean {
+  let currentError: Error | undefined = error;
 
-function isUniqueConstraintViolation(error: Error): error is DatabaseError {
-  return "code" in error && error.code === "23505";
+  while (currentError) {
+    if ("code" in currentError && currentError.code === "23505") {
+      return true;
+    }
+
+    currentError =
+      currentError instanceof DrizzleQueryError
+        ? currentError.cause
+        : undefined;
+  }
+
+  return false;
 }
 
 export const databaseUserTagStore: UserTagStore = {
