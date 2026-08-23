@@ -2,6 +2,7 @@ import { relations } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  foreignKey,
   index,
   integer,
   pgTable,
@@ -116,6 +117,7 @@ export const star = pgTable(
     syncedAt: timestamp("synced_at").defaultNow().notNull(),
   },
   (table) => [
+    uniqueIndex("star_id_userId_idx").on(table.id, table.userId),
     uniqueIndex("star_userId_githubRepoId_idx").on(
       table.userId,
       table.githubRepoId
@@ -140,6 +142,7 @@ export const userTag = pgTable(
   },
   (table) => [
     index("user_tag_userId_idx").on(table.userId),
+    uniqueIndex("user_tag_id_userId_idx").on(table.id, table.userId),
     uniqueIndex("user_tag_userId_normalizedName_idx").on(
       table.userId,
       table.normalizedName
@@ -150,17 +153,26 @@ export const userTag = pgTable(
 export const starTag = pgTable(
   "star_tag",
   {
-    starId: text("star_id")
+    userId: text("user_id")
       .notNull()
-      .references(() => star.id, { onDelete: "cascade" }),
-    tagId: text("tag_id")
-      .notNull()
-      .references(() => userTag.id, { onDelete: "cascade" }),
+      .references(() => user.id, { onDelete: "cascade" }),
+    starId: text("star_id").notNull(),
+    tagId: text("tag_id").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.starId, table.tagId] }),
     index("star_tag_tagId_idx").on(table.tagId),
+    foreignKey({
+      name: "star_tag_star_owner_fk",
+      columns: [table.starId, table.userId],
+      foreignColumns: [star.id, star.userId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "star_tag_tag_owner_fk",
+      columns: [table.tagId, table.userId],
+      foreignColumns: [userTag.id, userTag.userId],
+    }).onDelete("cascade"),
   ]
 );
 
