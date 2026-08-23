@@ -5,6 +5,17 @@ import { userTag } from "#/db/schema.ts";
 
 export type UserTagRecord = typeof userTag.$inferSelect;
 
+export interface UserTagSummary {
+  id: string;
+  name: string;
+}
+
+export function toUserTagSummary(
+  tag: Pick<UserTagRecord, "id" | "name">
+): UserTagSummary {
+  return { id: tag.id, name: tag.name };
+}
+
 export interface UserTagStore {
   list: (userId: string) => Promise<UserTagRecord[]>;
   create: (userId: string, name: string) => Promise<UserTagRecord>;

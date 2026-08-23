@@ -6,6 +6,7 @@ import { star } from "#/db/schema.ts";
 import { authorized } from "#/server/middleware/auth.ts";
 import { manualStarSync as productionManualStarSync } from "#/server/stars/manual-sync-adapters.ts";
 import type { ManualStarSync } from "#/server/stars/manual-sync.ts";
+import type { UserTagSummary } from "#/server/tags/user-tag.ts";
 
 export function createManualSyncProcedure(
   manualStarSync: ManualStarSync = productionManualStarSync
@@ -37,6 +38,10 @@ const starsListInputSchema = z.object({
 
 type StarRow = typeof star.$inferSelect;
 
+export interface StarListItem extends StarRow {
+  tags: UserTagSummary[];
+}
+
 interface ListStarsInput {
   userId: string;
   search?: string;
@@ -51,7 +56,7 @@ interface ListStarsInput {
   isSponsorable?: boolean;
 }
 
-type ListStars = (input: ListStarsInput) => Promise<StarRow[]>;
+type ListStars = (input: ListStarsInput) => Promise<StarListItem[]>;
 
 const listStarsFromDatabase: ListStars = async ({
   userId,
@@ -68,7 +73,7 @@ const listStarsFromDatabase: ListStars = async ({
 }) => {
   const searchTerm = search ? `%${search}%` : null;
 
-  return await db.query.star.findMany({
+  const stars = await db.query.star.findMany({
     where: and(
       eq(star.userId, userId),
       searchTerm
@@ -86,8 +91,20 @@ const listStarsFromDatabase: ListStars = async ({
         ? undefined
         : eq(star.isSponsorable, isSponsorable)
     ),
+    with: {
+      tagAssignments: {
+        with: {
+          tag: true,
+        },
+      },
+    },
     orderBy: (fields, { desc }) => desc(fields.starredAt),
   });
+
+  return stars.map(({ tagAssignments, ...starRow }) => ({
+    ...starRow,
+    tags: tagAssignments.map(({ tag }) => ({ id: tag.id, name: tag.name })),
+  }));
 };
 
 // FR-003: full-text search — repos by name/description, scoped to the caller's stars.

@@ -1,11 +1,9 @@
 import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { star } from "#/db/schema.ts";
 import { auth } from "#/lib/auth.ts";
 import { createListProcedure } from "#/server/router/stars.ts";
-
-type StarRow = typeof star.$inferSelect;
+import type { StarListItem } from "#/server/router/stars.ts";
 
 interface ListStarsInput {
   userId: string;
@@ -30,7 +28,7 @@ function createStar(
   id: string,
   repositoryUserId: string,
   language: string | null
-): StarRow {
+): StarListItem {
   return {
     id,
     userId: repositoryUserId,
@@ -50,10 +48,11 @@ function createStar(
     stargazersCount: 1,
     starredAt: now,
     syncedAt: now,
+    tags: [],
   };
 }
 
-const repositories = [
+const repositories: StarListItem[] = [
   createStar(`${userId}-typescript`, userId, "TypeScript"),
   createStar(`${userId}-python`, userId, "Python"),
   createStar(`${userId}-go`, userId, "Go"),
@@ -92,7 +91,7 @@ describe("stars list RPC", () => {
   });
 
   it("returns the authenticated user's repositories matching any selected language", async () => {
-    const listStars = vi.fn<(input: ListStarsInput) => Promise<StarRow[]>>(
+    const listStars = vi.fn<(input: ListStarsInput) => Promise<StarListItem[]>>(
       async ({ userId: requestedUserId, search, ownerLogin, languages }) => {
         await Promise.resolve();
         return repositories.filter(
@@ -133,7 +132,7 @@ describe("stars list RPC", () => {
   });
 
   it("leaves the language constraint inactive for an empty selection", async () => {
-    const listStars = vi.fn<(input: ListStarsInput) => Promise<StarRow[]>>(
+    const listStars = vi.fn<(input: ListStarsInput) => Promise<StarListItem[]>>(
       async ({ userId: requestedUserId, languages }) => {
         await Promise.resolve();
         return repositories.filter(
@@ -158,7 +157,7 @@ describe("stars list RPC", () => {
   });
 
   it("passes repository attribute filters to the list operation", async () => {
-    const listStars = vi.fn<(input: ListStarsInput) => Promise<StarRow[]>>(
+    const listStars = vi.fn<(input: ListStarsInput) => Promise<StarListItem[]>>(
       async () => await Promise.resolve([])
     );
     const procedure = createListProcedure(listStars);
@@ -189,5 +188,20 @@ describe("stars list RPC", () => {
       isMirror: true,
       isSponsorable: false,
     });
+  });
+
+  it("returns assigned tags with each repository", async () => {
+    const taggedRepository = {
+      ...repositories[0],
+      tags: [{ id: "tag-1", name: "Personal" }],
+    } satisfies StarListItem;
+    const listStars = vi.fn<(input: ListStarsInput) => Promise<StarListItem[]>>(
+      async () => await Promise.resolve([taggedRepository])
+    );
+    const procedure = createListProcedure(listStars);
+
+    await expect(
+      call(procedure, {}, authenticatedContext)
+    ).resolves.toStrictEqual([taggedRepository]);
   });
 });
