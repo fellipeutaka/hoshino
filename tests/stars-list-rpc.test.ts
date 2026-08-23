@@ -49,6 +49,7 @@ function createStar(
     isSponsorable: false,
     stargazersCount: 1,
     starredAt: now,
+    isStarred: true,
     syncedAt: now,
     tags: [],
   };

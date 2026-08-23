@@ -114,6 +114,7 @@ export const star = pgTable(
     isSponsorable: boolean("is_sponsorable"),
     stargazersCount: integer("stargazers_count").notNull(),
     starredAt: timestamp("starred_at").notNull(),
+    isStarred: boolean("is_starred").default(true).notNull(),
     syncedAt: timestamp("synced_at").defaultNow().notNull(),
   },
   (table) => [

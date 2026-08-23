@@ -82,7 +82,7 @@ function createResponseSequence(
 
 function createTestSync(
   github: GithubStarredRepoSource,
-  upsert: StarRepository["upsert"]
+  reconcile: StarRepository["reconcile"]
 ): ManualStarSync {
   return createManualStarSync({
     account: {
@@ -92,7 +92,7 @@ function createTestSync(
       },
     },
     github,
-    stars: { upsert },
+    stars: { reconcile },
   });
 }
 
@@ -149,6 +149,7 @@ describe("Manual Star Sync", () => {
     const persisted: {
       userId: string;
       repos: readonly StarredRepo[];
+      complete: boolean;
     }[] = [];
 
     const sync = createManualStarSync({
@@ -168,8 +169,8 @@ describe("Manual Star Sync", () => {
         },
       }),
       stars: {
-        upsert: async (userId, repos) => {
-          persisted.push({ userId, repos });
+        reconcile: async (userId, repos, complete) => {
+          persisted.push({ userId, repos, complete });
           await Promise.resolve();
         },
       },
@@ -189,7 +190,40 @@ describe("Manual Star Sync", () => {
       {
         userId: "user-123",
         repos: [syncedRepo],
+        complete: false,
       },
+    ]);
+  });
+
+  it("marks a complete snapshot for repository reconciliation", async () => {
+    const reconciled: {
+      userId: string;
+      repos: readonly StarredRepo[];
+      complete: boolean;
+    }[] = [];
+    const sync = createManualStarSync({
+      account: {
+        getAccessToken: async () => await Promise.resolve("server-only-token"),
+      },
+      github: {
+        list: async () =>
+          await Promise.resolve({ repos: [syncedRepo], partial: false }),
+      },
+      stars: {
+        reconcile: async (userId, repos, complete) => {
+          reconciled.push({ userId, repos, complete });
+          await Promise.resolve();
+        },
+      },
+    });
+
+    await expect(sync("user-123")).resolves.toStrictEqual({
+      count: 1,
+      partial: false,
+    });
+
+    expect(reconciled).toStrictEqual([
+      { userId: "user-123", repos: [syncedRepo], complete: true },
     ]);
   });
 

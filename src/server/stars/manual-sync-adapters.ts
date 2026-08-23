@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, notInArray, sql } from "drizzle-orm";
 import { createMisina } from "misina";
 import { z } from "zod";
 
@@ -84,10 +84,15 @@ export interface GithubApiClient {
 
 export type StarRecord = StarredRepo & {
   id: string;
+  isStarred: boolean;
   userId: string;
 };
 
 export interface StarRecordStore {
+  markMissingAsUnstarred: (
+    userId: string,
+    githubRepoIds: readonly number[]
+  ) => Promise<void>;
   upsert: (records: readonly StarRecord[]) => Promise<void>;
 }
 
@@ -393,14 +398,19 @@ export function createStarRepository(
   createId: () => string = () => crypto.randomUUID()
 ): StarRepository {
   return {
-    upsert: async (userId, repos) => {
-      if (repos.length === 0) {
-        return;
+    reconcile: async (userId, repos, complete) => {
+      if (repos.length > 0) {
+        await store.upsert(
+          repos.map((repo) => createStarRecord(userId, repo, createId))
+        );
       }
 
-      await store.upsert(
-        repos.map((repo) => createStarRecord(userId, repo, createId))
-      );
+      if (complete) {
+        await store.markMissingAsUnstarred(
+          userId,
+          repos.map(({ githubRepoId }) => githubRepoId)
+        );
+      }
     },
   };
 }
@@ -410,7 +420,7 @@ function createStarRecord(
   repo: StarredRepo,
   createId: () => string
 ): StarRecord {
-  return { id: createId(), userId, ...repo };
+  return { id: createId(), isStarred: true, userId, ...repo };
 }
 
 const databaseStarRecordStore: StarRecordStore = {
@@ -435,9 +445,22 @@ const databaseStarRecordStore: StarRecordStore = {
           isSponsorable: sql`excluded.is_sponsorable`,
           stargazersCount: sql`excluded.stargazers_count`,
           starredAt: sql`excluded.starred_at`,
+          isStarred: sql`excluded.is_starred`,
           syncedAt: new Date(),
         },
       });
+  },
+  markMissingAsUnstarred: async (userId, githubRepoIds) => {
+    await db
+      .update(star)
+      .set({ isStarred: false })
+      .where(
+        and(
+          eq(star.userId, userId),
+          eq(star.isStarred, true),
+          notInArray(star.githubRepoId, [...githubRepoIds])
+        )
+      );
   },
 };
 
