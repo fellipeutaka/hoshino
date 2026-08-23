@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { starsListQueryOptions } from "#/features/stars/queries.ts";
 import {
   userTagCreateMutationOptions,
   userTagDeleteMutationOptions,
@@ -17,7 +18,14 @@ export function TagManagementContainer() {
   const deleteTagMutation = useMutation(userTagDeleteMutationOptions());
 
   async function refreshTags() {
-    await queryClient.invalidateQueries();
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: starsListQueryOptions({}).queryKey,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: userTagsQueryOptions().queryKey,
+      }),
+    ]);
   }
 
   async function createTag(name: string) {

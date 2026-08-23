@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { starsListQueryOptions } from "#/features/stars/queries.ts";
 import {
   userTagAssignMutationOptions,
   userTagUnassignMutationOptions,
@@ -25,7 +26,9 @@ export function StarRepositoryCardContainer(props: StarRepositoryCardData) {
 
     try {
       await action();
-      await queryClient.invalidateQueries();
+      await queryClient.invalidateQueries({
+        queryKey: starsListQueryOptions({}).queryKey,
+      });
     } catch (caughtError) {
       setActionError(
         caughtError instanceof Error

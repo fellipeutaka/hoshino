@@ -6,6 +6,7 @@ import { star, starTag } from "#/db/schema.ts";
 import { authorized } from "#/server/middleware/auth.ts";
 import { manualStarSync as productionManualStarSync } from "#/server/stars/manual-sync-adapters.ts";
 import type { ManualStarSync } from "#/server/stars/manual-sync.ts";
+import { toUserTagSummary } from "#/server/tags/user-tag.ts";
 import type { UserTagSummary } from "#/server/tags/user-tag.ts";
 
 export function createManualSyncProcedure(
@@ -104,7 +105,7 @@ const listStarsFromDatabase: ListStars = async ({
 
   return stars.map(({ tagAssignments, ...starRow }) => ({
     ...starRow,
-    tags: tagAssignments.map(({ tag }) => ({ id: tag.id, name: tag.name })),
+    tags: tagAssignments.map(({ tag }) => toUserTagSummary(tag)),
   }));
 };
 
