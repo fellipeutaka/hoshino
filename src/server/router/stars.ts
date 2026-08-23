@@ -2,7 +2,7 @@ import { and, eq, ilike, inArray, or } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "#/db/index.ts";
-import { star } from "#/db/schema.ts";
+import { star, starTag } from "#/db/schema.ts";
 import { authorized } from "#/server/middleware/auth.ts";
 import { manualStarSync as productionManualStarSync } from "#/server/stars/manual-sync-adapters.ts";
 import type { ManualStarSync } from "#/server/stars/manual-sync.ts";
@@ -93,6 +93,7 @@ const listStarsFromDatabase: ListStars = async ({
     ),
     with: {
       tagAssignments: {
+        where: eq(starTag.userId, userId),
         with: {
           tag: true,
         },

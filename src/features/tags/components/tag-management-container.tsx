@@ -17,9 +17,7 @@ export function TagManagementContainer() {
   const deleteTagMutation = useMutation(userTagDeleteMutationOptions());
 
   async function refreshTags() {
-    await queryClient.invalidateQueries({
-      queryKey: userTagsQueryOptions().queryKey,
-    });
+    await queryClient.invalidateQueries();
   }
 
   async function createTag(name: string) {
