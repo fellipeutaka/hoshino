@@ -15,3 +15,11 @@ export function userTagRenameMutationOptions() {
 export function userTagDeleteMutationOptions() {
   return orpc.tags.delete.mutationOptions();
 }
+
+export function userTagAssignMutationOptions() {
+  return orpc.tags.assign.mutationOptions();
+}
+
+export function userTagUnassignMutationOptions() {
+  return orpc.tags.unassign.mutationOptions();
+}
