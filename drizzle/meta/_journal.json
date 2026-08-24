@@ -43,6 +43,13 @@
       "when": 1787507049777,
       "tag": "0005_salty_tarantula",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1787516237578,
+      "tag": "0006_quick_sugar_man",
+      "breakpoints": true
     }
   ]
 }

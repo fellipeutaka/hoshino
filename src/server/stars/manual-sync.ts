@@ -30,7 +30,11 @@ export interface GithubStarredRepoList {
 }
 
 export interface StarRepository {
-  upsert: (userId: string, repos: readonly StarredRepo[]) => Promise<void>;
+  reconcile: (
+    userId: string,
+    repos: readonly StarredRepo[],
+    complete: boolean
+  ) => Promise<void>;
 }
 
 export interface ManualStarSyncDependencies {
@@ -59,7 +63,7 @@ export function createManualStarSync({
     }
 
     const { repos, partial } = await github.list(accessToken);
-    await stars.upsert(userId, repos);
+    await stars.reconcile(userId, repos, !partial);
 
     return { count: repos.length, partial };
   };

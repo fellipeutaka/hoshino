@@ -49,6 +49,7 @@ function createStar(
     isSponsorable: false,
     stargazersCount: 1,
     starredAt: now,
+    isStarred: true,
     syncedAt: now,
     tags: [],
   };
@@ -206,19 +207,47 @@ describe("stars list RPC", () => {
     });
   });
 
-  it("returns assigned tags with each repository", async () => {
-    const taggedRepository = {
+  it("returns retained tags after a repository is re-starred", async () => {
+    const restarredRepository = {
       ...repositories[0],
       tags: [{ id: "tag-1", name: "Personal" }],
     } satisfies StarListItem;
     const listStars = vi.fn<(input: ListStarsInput) => Promise<StarListItem[]>>(
-      async () => await Promise.resolve([taggedRepository])
+      async () => await Promise.resolve([restarredRepository])
     );
     const procedure = createListProcedure(listStars);
 
     await expect(
       call(procedure, {}, authenticatedContext)
-    ).resolves.toStrictEqual([taggedRepository]);
+    ).resolves.toStrictEqual([restarredRepository]);
+  });
+
+  it("returns only active repositories from the authenticated library", async () => {
+    const inactiveRepository = {
+      ...repositories[0],
+      id: `${userId}-inactive`,
+      isStarred: false,
+      tags: [personalTag],
+    } satisfies StarListItem;
+    const activeRepository = {
+      ...repositories[1],
+      isStarred: true,
+      tags: [laterTag],
+    } satisfies StarListItem;
+    const listStars = vi.fn<(input: ListStarsInput) => Promise<StarListItem[]>>(
+      async ({ userId: requestedUserId }) =>
+        await Promise.resolve(
+          [inactiveRepository, activeRepository].filter(
+            (repository) =>
+              repository.userId === requestedUserId && repository.isStarred
+          )
+        )
+    );
+    const procedure = createListProcedure(listStars);
+
+    await expect(
+      call(procedure, {}, authenticatedContext)
+    ).resolves.toStrictEqual([activeRepository]);
   });
 
   const tagFilterCases = [

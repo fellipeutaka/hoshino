@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, notInArray, sql } from "drizzle-orm";
 import { createMisina } from "misina";
 import { z } from "zod";
 
@@ -84,11 +84,16 @@ export interface GithubApiClient {
 
 export type StarRecord = StarredRepo & {
   id: string;
+  isStarred: boolean;
   userId: string;
 };
 
 export interface StarRecordStore {
-  upsert: (records: readonly StarRecord[]) => Promise<void>;
+  reconcile: (
+    userId: string,
+    records: readonly StarRecord[],
+    complete: boolean
+  ) => Promise<void>;
 }
 
 const githubApi = createMisina({
@@ -393,13 +398,11 @@ export function createStarRepository(
   createId: () => string = () => crypto.randomUUID()
 ): StarRepository {
   return {
-    upsert: async (userId, repos) => {
-      if (repos.length === 0) {
-        return;
-      }
-
-      await store.upsert(
-        repos.map((repo) => createStarRecord(userId, repo, createId))
+    reconcile: async (userId, repos, complete) => {
+      await store.reconcile(
+        userId,
+        repos.map((repo) => createStarRecord(userId, repo, createId)),
+        complete
       );
     },
   };
@@ -410,36 +413,77 @@ function createStarRecord(
   repo: StarredRepo,
   createId: () => string
 ): StarRecord {
-  return { id: createId(), userId, ...repo };
+  return { id: createId(), isStarred: true, userId, ...repo };
 }
 
 const databaseStarRecordStore: StarRecordStore = {
-  upsert: async (records) => {
-    await db
-      .insert(star)
-      .values([...records])
-      .onConflictDoUpdate({
-        target: [star.userId, star.githubRepoId],
-        set: {
-          name: sql`excluded.name`,
-          fullName: sql`excluded.full_name`,
-          ownerLogin: sql`excluded.owner_login`,
-          description: sql`excluded.description`,
-          htmlUrl: sql`excluded.html_url`,
-          language: sql`excluded.language`,
-          isPrivate: sql`excluded.is_private`,
-          isFork: sql`excluded.is_fork`,
-          isTemplate: sql`excluded.is_template`,
-          isArchived: sql`excluded.is_archived`,
-          isMirror: sql`excluded.is_mirror`,
-          isSponsorable: sql`excluded.is_sponsorable`,
-          stargazersCount: sql`excluded.stargazers_count`,
-          starredAt: sql`excluded.starred_at`,
-          syncedAt: new Date(),
-        },
-      });
+  reconcile: async (userId, records, complete) => {
+    if (records.length > 0 && complete) {
+      await db.batch([
+        createUpsertStarsQuery(records),
+        createMarkMissingStarsQuery(
+          userId,
+          records.map(({ githubRepoId }) => githubRepoId)
+        ),
+      ]);
+      return;
+    }
+
+    if (records.length > 0) {
+      await createUpsertStarsQuery(records);
+    }
+
+    if (complete) {
+      await createMarkMissingStarsQuery(
+        userId,
+        records.map(({ githubRepoId }) => githubRepoId)
+      );
+    }
   },
 };
+
+function createUpsertStarsQuery(records: readonly StarRecord[]) {
+  return db
+    .insert(star)
+    .values([...records])
+    .onConflictDoUpdate({
+      target: [star.userId, star.githubRepoId],
+      set: {
+        name: sql`excluded.name`,
+        fullName: sql`excluded.full_name`,
+        ownerLogin: sql`excluded.owner_login`,
+        description: sql`excluded.description`,
+        htmlUrl: sql`excluded.html_url`,
+        language: sql`excluded.language`,
+        isPrivate: sql`excluded.is_private`,
+        isFork: sql`excluded.is_fork`,
+        isTemplate: sql`excluded.is_template`,
+        isArchived: sql`excluded.is_archived`,
+        isMirror: sql`excluded.is_mirror`,
+        isSponsorable: sql`excluded.is_sponsorable`,
+        stargazersCount: sql`excluded.stargazers_count`,
+        starredAt: sql`excluded.starred_at`,
+        isStarred: sql`excluded.is_starred`,
+        syncedAt: new Date(),
+      },
+    });
+}
+
+function createMarkMissingStarsQuery(
+  userId: string,
+  githubRepoIds: readonly number[]
+) {
+  return db
+    .update(star)
+    .set({ isStarred: false })
+    .where(
+      and(
+        eq(star.userId, userId),
+        eq(star.isStarred, true),
+        notInArray(star.githubRepoId, [...githubRepoIds])
+      )
+    );
+}
 
 const starRepository = createStarRepository(databaseStarRecordStore);
 
