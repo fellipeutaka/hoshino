@@ -9,6 +9,12 @@ export const starsListInputSchema = z.object({
     .array(z.string().trim())
     .transform((languages) => [...new Set(languages)].filter(Boolean))
     .optional(),
+  // FR-007.3: selected tags and untagged repositories form one OR group.
+  tagIds: z
+    .array(z.string().trim())
+    .transform((tagIds) => [...new Set(tagIds)].filter(Boolean))
+    .optional(),
+  includeUntagged: z.boolean().optional(),
   // FR-006: filter by repository attributes. Undefined leaves a filter inactive.
   isPrivate: z.boolean().optional(),
   isFork: z.boolean().optional(),

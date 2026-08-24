@@ -46,13 +46,56 @@ import { userTagsQueryOptions } from "#/features/tags/queries.ts";
 import { AttributeFilters } from "./attribute-filters.tsx";
 import { LanguageFilter } from "./language-filter.tsx";
 import { StarRepositoryCardContainer } from "./star-repository-card-container.tsx";
+import { TagFilter } from "./tag-filter.tsx";
+import type { TagFilterValue } from "./tag-filter.tsx";
+
+interface StarListFilters {
+  search: string;
+  ownerLogin: string;
+  languages: string[];
+  attributeFilters: RepositoryAttributeFilters;
+  tagFilter: TagFilterValue;
+}
+
+const initialStarListFilters: StarListFilters = {
+  search: "",
+  ownerLogin: "",
+  languages: [],
+  attributeFilters: {},
+  tagFilter: { tagIds: [], includeUntagged: false },
+};
+
+function toStarsListInput(filters: StarListFilters) {
+  return {
+    search: filters.search || undefined,
+    ownerLogin: filters.ownerLogin || undefined,
+    languages: filters.languages.length > 0 ? filters.languages : undefined,
+    tagIds:
+      filters.tagFilter.tagIds.length > 0
+        ? filters.tagFilter.tagIds
+        : undefined,
+    includeUntagged: filters.tagFilter.includeUntagged || undefined,
+    ...filters.attributeFilters,
+  };
+}
+
+function hasActiveFilters(filters: StarListFilters) {
+  const hasAttributeFilters = Object.values(filters.attributeFilters).some(
+    (value) => value !== undefined
+  );
+
+  return (
+    [filters.search.trim(), filters.ownerLogin, ...filters.languages].some(
+      Boolean
+    ) ||
+    hasAttributeFilters ||
+    filters.tagFilter.tagIds.length > 0 ||
+    filters.tagFilter.includeUntagged
+  );
+}
 
 export function StarList() {
-  const [search, setSearch] = useState("");
-  const [ownerLogin, setOwnerLogin] = useState("");
-  const [languages, setLanguages] = useState<string[]>([]);
-  const [attributeFilters, setAttributeFilters] =
-    useState<RepositoryAttributeFilters>({});
+  const [filters, setFilters] = useState(initialStarListFilters);
   const tagsQuery = useQuery(userTagsQueryOptions());
 
   // Unfiltered list used to derive filter options (so options don't disappear
@@ -70,27 +113,16 @@ export function StarList() {
         ),
       ].toSorted()
     : [];
-  const query = useQuery(
-    starsListQueryOptions({
-      search: search || undefined,
-      ownerLogin: ownerLogin || undefined,
-      languages: languages.length > 0 ? languages : undefined,
-      ...attributeFilters,
-    })
-  );
+  const query = useQuery(starsListQueryOptions(toStarsListInput(filters)));
 
-  const hasAttributeFilters = Object.values(attributeFilters).some(
-    (value) => value !== undefined
-  );
-  const hasFilters =
-    [search.trim(), ownerLogin, ...languages].some(Boolean) ||
-    hasAttributeFilters;
+  const hasFilters = hasActiveFilters(filters);
+
+  function updateFilters(patch: Partial<StarListFilters>) {
+    setFilters((currentFilters) => ({ ...currentFilters, ...patch }));
+  }
 
   function clearFilters() {
-    setSearch("");
-    setOwnerLogin("");
-    setLanguages([]);
-    setAttributeFilters({});
+    setFilters(initialStarListFilters);
   }
 
   return (
@@ -132,11 +164,11 @@ export function StarList() {
               <InputGroupInput
                 id="star-search"
                 onChange={(event) => {
-                  setSearch(event.target.value);
+                  updateFilters({ search: event.target.value });
                 }}
                 placeholder="Search starred repositories…"
                 type="search"
-                value={search}
+                value={filters.search}
               />
             </InputGroup>
           </div>
@@ -148,9 +180,9 @@ export function StarList() {
             <Combobox
               items={owners}
               onValueChange={(value) => {
-                setOwnerLogin(value ?? "");
+                updateFilters({ ownerLogin: value ?? "" });
               }}
-              value={ownerLogin || null}
+              value={filters.ownerLogin || null}
             >
               <ComboboxInput
                 aria-label="Filter by owner or organization"
@@ -172,14 +204,26 @@ export function StarList() {
           </div>
 
           <LanguageFilter
-            onValueChange={setLanguages}
+            onValueChange={(languages) => {
+              updateFilters({ languages });
+            }}
             options={languageOptions}
-            value={languages}
+            value={filters.languages}
           />
 
           <AttributeFilters
-            onValueChange={setAttributeFilters}
-            value={attributeFilters}
+            onValueChange={(attributeFilters) => {
+              updateFilters({ attributeFilters });
+            }}
+            value={filters.attributeFilters}
+          />
+
+          <TagFilter
+            onValueChange={(tagFilter) => {
+              updateFilters({ tagFilter });
+            }}
+            options={tagsQuery.data ?? []}
+            value={filters.tagFilter}
           />
 
           <TagManagementContainer />
@@ -223,7 +267,7 @@ export function StarList() {
             </EmptyTitle>
             <EmptyDescription>
               {hasFilters
-                ? "Try a different search, owner, language, or repository attribute filter."
+                ? "Try a different search, owner, language, tag, or repository attribute filter."
                 : "Sync your GitHub stars to populate your personal index."}
             </EmptyDescription>
           </EmptyHeader>
