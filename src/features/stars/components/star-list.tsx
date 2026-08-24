@@ -41,9 +41,11 @@ import {
 import { starsListQueryOptions } from "#/features/stars/queries.ts";
 import type { RepositoryAttributeFilters } from "#/features/stars/schemas.ts";
 import { TagManagementContainer } from "#/features/tags/components/tag-management-container.tsx";
+import { userTagsQueryOptions } from "#/features/tags/queries.ts";
 
 import { AttributeFilters } from "./attribute-filters.tsx";
 import { LanguageFilter } from "./language-filter.tsx";
+import { StarRepositoryCardContainer } from "./star-repository-card-container.tsx";
 
 export function StarList() {
   const [search, setSearch] = useState("");
@@ -51,6 +53,7 @@ export function StarList() {
   const [languages, setLanguages] = useState<string[]>([]);
   const [attributeFilters, setAttributeFilters] =
     useState<RepositoryAttributeFilters>({});
+  const tagsQuery = useQuery(userTagsQueryOptions());
 
   // Unfiltered list used to derive filter options (so options don't disappear
   // while another filter is active).
@@ -245,18 +248,15 @@ export function StarList() {
       {query.data && query.data.length > 0 && (
         <ItemGroup aria-label="Starred repositories">
           {query.data.map((star) => (
-            <Item key={star.id} render={<li />} variant="outline">
-              <ItemContent>
-                <ItemTitle>
-                  <a href={star.htmlUrl} rel="noreferrer" target="_blank">
-                    {star.fullName}
-                  </a>
-                </ItemTitle>
-                {star.description && (
-                  <ItemDescription>{star.description}</ItemDescription>
-                )}
-              </ItemContent>
-            </Item>
+            <StarRepositoryCardContainer
+              assignedTags={star.tags}
+              availableTags={tagsQuery.data ?? []}
+              description={star.description}
+              fullName={star.fullName}
+              githubRepoId={star.githubRepoId}
+              htmlUrl={star.htmlUrl}
+              key={star.id}
+            />
           ))}
         </ItemGroup>
       )}

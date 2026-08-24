@@ -110,6 +110,26 @@ describe("tag assignment RPC", () => {
     expect(store.remove).toHaveBeenCalledWith(userId, 42, "tag-personal");
   });
 
+  it("passes one tag identity through assignments for several repositories", async () => {
+    const store = createStore();
+    store.assign.mockResolvedValue(createTag("tag-personal", "Personal"));
+    const assign = createAssignProcedure(store);
+
+    await call(
+      assign,
+      { githubRepoId: 42, tagId: "tag-personal" },
+      authenticatedContext
+    );
+    await call(
+      assign,
+      { githubRepoId: 84, tagId: "tag-personal" },
+      authenticatedContext
+    );
+
+    expect(store.assign).toHaveBeenNthCalledWith(1, userId, 42, "tag-personal");
+    expect(store.assign).toHaveBeenNthCalledWith(2, userId, 84, "tag-personal");
+  });
+
   it("does not reveal assignments that are not owned by the caller", async () => {
     const store = createStore();
     const assign = createAssignProcedure(store);
