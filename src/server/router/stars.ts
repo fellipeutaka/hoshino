@@ -115,6 +115,7 @@ const listStarsFromDatabase: ListStars = async ({
   const stars = await db.query.star.findMany({
     where: and(
       eq(star.userId, userId),
+      eq(star.isStarred, true),
       searchTerm
         ? or(ilike(star.name, searchTerm), ilike(star.description, searchTerm))
         : undefined,

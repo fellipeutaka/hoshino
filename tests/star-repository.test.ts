@@ -22,24 +22,52 @@ const originalRepo = {
   starredAt: new Date("2026-08-20T12:00:00.000Z"),
 } satisfies StarredRepo;
 
+const secondRepo = {
+  ...originalRepo,
+  githubRepoId: 43,
+  name: "another-repo",
+  fullName: "fellipeutaka/another-repo",
+  htmlUrl: "https://github.com/fellipeutaka/another-repo",
+} satisfies StarredRepo;
+
 function createTestRepository() {
+  const assignments = new Map<string, string[]>();
   const records = new Map<string, StarRecord>();
   let upsertCalls = 0;
+  let markMissingCalls = 0;
   let nextId = 1;
 
   const repository = createStarRepository(
     {
-      upsert: async (rows) => {
-        upsertCalls += 1;
+      reconcile: async (userId, rows, complete) => {
+        if (rows.length > 0) {
+          upsertCalls += 1;
 
-        for (const row of rows) {
-          const key = `${row.userId}:${row.githubRepoId}`;
-          const current = records.get(key);
+          for (const row of rows) {
+            const key = `${row.userId}:${row.githubRepoId}`;
+            const current = records.get(key);
 
-          records.set(
-            key,
-            current ? { ...current, ...row, id: current.id } : row
+            records.set(
+              key,
+              current ? { ...current, ...row, id: current.id } : row
+            );
+          }
+        }
+
+        if (complete) {
+          markMissingCalls += 1;
+          const returnedIds = new Set(
+            rows.map(({ githubRepoId }) => githubRepoId)
           );
+
+          for (const [key, record] of records) {
+            if (
+              record.userId === userId &&
+              !returnedIds.has(record.githubRepoId)
+            ) {
+              records.set(key, { ...record, isStarred: false });
+            }
+          }
         }
 
         await Promise.resolve();
@@ -52,30 +80,41 @@ function createTestRepository() {
     }
   );
 
-  return { records, repository, upsertCalls: () => upsertCalls };
+  return {
+    assignments,
+    records,
+    repository,
+    markMissingCalls: () => markMissingCalls,
+    upsertCalls: () => upsertCalls,
+  };
 }
 
 describe("Star repository", () => {
   it("updates one user's repository row with current GitHub metadata", async () => {
     const { records, repository } = createTestRepository();
 
-    await repository.upsert("user-a", [originalRepo]);
-    await repository.upsert("user-a", [
-      {
-        ...originalRepo,
-        name: "renamed-hoshino",
-        fullName: "fellipeutaka/renamed-hoshino",
-        description: "The refreshed description.",
-        language: "Rust",
-        isPrivate: true,
-        stargazersCount: 12,
-      },
-    ]);
+    await repository.reconcile("user-a", [originalRepo], false);
+    await repository.reconcile(
+      "user-a",
+      [
+        {
+          ...originalRepo,
+          name: "renamed-hoshino",
+          fullName: "fellipeutaka/renamed-hoshino",
+          description: "The refreshed description.",
+          language: "Rust",
+          isPrivate: true,
+          stargazersCount: 12,
+        },
+      ],
+      false
+    );
 
     expect([...records.values()]).toStrictEqual([
       {
         id: "star-1",
         userId: "user-a",
+        isStarred: true,
         githubRepoId: 42,
         name: "renamed-hoshino",
         fullName: "fellipeutaka/renamed-hoshino",
@@ -98,10 +137,12 @@ describe("Star repository", () => {
   it("keeps the same repository id isolated for different users", async () => {
     const { records, repository } = createTestRepository();
 
-    await repository.upsert("user-a", [originalRepo]);
-    await repository.upsert("user-b", [
-      { ...originalRepo, description: "User B's catalog copy." },
-    ]);
+    await repository.reconcile("user-a", [originalRepo], false);
+    await repository.reconcile(
+      "user-b",
+      [{ ...originalRepo, description: "User B's catalog copy." }],
+      false
+    );
 
     expect([...records.values()]).toStrictEqual([
       expect.objectContaining({
@@ -117,20 +158,75 @@ describe("Star repository", () => {
     ]);
   });
 
-  it("does not remove a user's existing rows for an empty sync", async () => {
-    const { records, repository, upsertCalls } = createTestRepository();
+  it("preserves active rows for an empty partial sync", async () => {
+    const { markMissingCalls, records, repository, upsertCalls } =
+      createTestRepository();
 
-    await repository.upsert("user-a", [originalRepo]);
-    await repository.upsert("user-a", []);
+    await repository.reconcile("user-a", [originalRepo], false);
+    await repository.reconcile("user-a", [], false);
 
     expect([...records.values()]).toHaveLength(1);
     expect(upsertCalls()).toBe(1);
+    expect(markMissingCalls()).toBe(0);
     expect(records.get("user-a:42")).toStrictEqual(
       expect.objectContaining({
         id: "star-1",
         userId: "user-a",
         githubRepoId: 42,
+        isStarred: true,
       })
     );
+  });
+
+  it("marks missing repositories inactive after a complete snapshot", async () => {
+    const { markMissingCalls, records, repository } = createTestRepository();
+
+    await repository.reconcile("user-a", [originalRepo, secondRepo], false);
+    await repository.reconcile("user-a", [originalRepo], true);
+
+    expect(markMissingCalls()).toBe(1);
+    expect(records).toHaveLength(2);
+    expect(records.get("user-a:42")).toStrictEqual(
+      expect.objectContaining({ isStarred: true })
+    );
+    expect(records.get("user-a:43")).toStrictEqual(
+      expect.objectContaining({ isStarred: false })
+    );
+  });
+
+  it("reactivates the same repository identity after it is re-starred", async () => {
+    const { assignments, records, repository } = createTestRepository();
+
+    await repository.reconcile("user-a", [originalRepo], false);
+    assignments.set("star-1", ["tag-personal"]);
+    await repository.reconcile("user-a", [], true);
+
+    expect(assignments.get("star-1")).toStrictEqual(["tag-personal"]);
+
+    await repository.reconcile(
+      "user-a",
+      [
+        {
+          ...originalRepo,
+          name: "renamed-hoshino",
+          fullName: "new-owner/renamed-hoshino",
+          ownerLogin: "new-owner",
+          htmlUrl: "https://github.com/new-owner/renamed-hoshino",
+        },
+      ],
+      true
+    );
+
+    expect(records).toHaveLength(1);
+    expect(records.get("user-a:42")).toStrictEqual(
+      expect.objectContaining({
+        id: "star-1",
+        githubRepoId: 42,
+        isStarred: true,
+        name: "renamed-hoshino",
+        ownerLogin: "new-owner",
+      })
+    );
+    expect(assignments.get("star-1")).toStrictEqual(["tag-personal"]);
   });
 });
