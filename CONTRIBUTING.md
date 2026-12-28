@@ -2,7 +2,7 @@
 
 ## Propose a change
 
-**Keep security concerns private.** If GitHub offers **Report a vulnerability** on this repository's Security tab, use it. Otherwise, ask the maintainers for a private reporting channel without disclosing the issue. Keep details out of public issues, comments and pull requests. Redact tokens, cookies, OAuth callbacks and private repository data from any report.
+**Keep security concerns private.** Follow the [security policy](SECURITY.md#report-a-vulnerability) to report a vulnerability through GitHub. If **Report a vulnerability** is unavailable, keep the details private until reporting is enabled. Redact credentials and private repository data even in private reports.
 
 For bugs and feature proposals, search [open and closed issues](https://github.com/fellipeutaka/hoshino/issues?q=is%3Aissue). If you find a match, add any new information there. Otherwise, open an issue describing the problem and your proposed outcome. For bugs, include steps to reproduce, what you expected and what happened.
 
