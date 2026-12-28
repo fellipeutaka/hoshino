@@ -33,12 +33,14 @@ function OwnerAvatar({ login }: { login: string }) {
 
 interface OwnerFilterProps {
   options: string[];
+  showAvatars?: boolean;
   value: string;
   onValueChange: (value: string) => void;
 }
 
 export function OwnerFilter({
   options,
+  showAvatars = true,
   value,
   onValueChange,
 }: OwnerFilterProps) {
@@ -63,7 +65,7 @@ export function OwnerFilter({
           placeholder="All owners"
           showClear
         >
-          {value && (
+          {showAvatars && value && (
             <InputGroupAddon>
               <OwnerAvatar login={value} />
             </InputGroupAddon>
@@ -75,7 +77,7 @@ export function OwnerFilter({
             <Virtualizer<string> estimatedItemHeight={28} scrollElement={null}>
               {(owner, index) => (
                 <ComboboxItem index={index} key={owner} value={owner}>
-                  <OwnerAvatar login={owner} />
+                  {showAvatars && <OwnerAvatar login={owner} />}
                   <span className="truncate">{owner}</span>
                 </ComboboxItem>
               )}

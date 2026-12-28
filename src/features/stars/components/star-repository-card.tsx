@@ -1,4 +1,5 @@
 import { StarIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { Item, ItemContent, ItemDescription } from "#/components/ui/item.tsx";
 
@@ -37,6 +38,40 @@ export function StarRepositoryCard({
   ...tagControlProps
 }: StarRepositoryCardProps) {
   return (
+    <RepositoryItem
+      fullName={fullName}
+      htmlUrl={htmlUrl}
+      description={description}
+      language={language}
+      stargazersCount={stargazersCount}
+      githubCreatedAt={githubCreatedAt}
+      starredAt={starredAt}
+    >
+      <RepositoryTagControl {...tagControlProps} repositoryName={fullName} />
+    </RepositoryItem>
+  );
+}
+
+export function RepositoryItem({
+  fullName,
+  htmlUrl,
+  description,
+  language,
+  stargazersCount,
+  githubCreatedAt,
+  starredAt,
+  children,
+}: {
+  fullName: string;
+  htmlUrl: string;
+  description: string | null;
+  language: string | null;
+  stargazersCount?: number;
+  githubCreatedAt?: Date | null;
+  starredAt?: Date;
+  children: ReactNode;
+}) {
+  return (
     <Item className="bg-card list-none" render={<li />} variant="outline">
       <ItemContent className="min-w-0">
         <a
@@ -53,13 +88,15 @@ export function StarRepositoryCard({
           </ItemDescription>
         )}
         <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums">
-          <span className="inline-flex items-center gap-1">
-            <StarIcon aria-hidden="true" className="size-3.5" />
-            {starCount.format(stargazersCount)}
-            <span className="sr-only">
-              {stargazersCount === 1 ? " star" : " stars"}
+          {stargazersCount !== undefined && (
+            <span className="inline-flex items-center gap-1">
+              <StarIcon aria-hidden="true" className="size-3.5" />
+              {starCount.format(stargazersCount)}
+              <span className="sr-only">
+                {stargazersCount === 1 ? " star" : " stars"}
+              </span>
             </span>
-          </span>
+          )}
           {language && (
             <span className="inline-flex items-center gap-1">
               <LanguageIcon language={language} />
@@ -74,14 +111,16 @@ export function StarRepositoryCard({
               </time>
             </span>
           )}
-          <span>
-            Starred{" "}
-            <time dateTime={starredAt.toISOString()}>
-              {repositoryDate.format(starredAt)}
-            </time>
-          </span>
+          {starredAt && (
+            <span>
+              Starred{" "}
+              <time dateTime={starredAt.toISOString()}>
+                {repositoryDate.format(starredAt)}
+              </time>
+            </span>
+          )}
         </div>
-        <RepositoryTagControl {...tagControlProps} repositoryName={fullName} />
+        {children}
       </ItemContent>
     </Item>
   );

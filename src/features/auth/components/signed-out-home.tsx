@@ -1,4 +1,23 @@
+import { useRef, useState } from "react";
+
+import { Button } from "#/components/ui/button.tsx";
+import { DemoLibrary } from "#/features/stars/components/demo-library.tsx";
+
 export function SignedOutHome() {
+  const [demoOpen, setDemoOpen] = useState(false);
+  const restoreFocus = useRef(false);
+
+  if (demoOpen) {
+    return (
+      <DemoLibrary
+        onLeave={() => {
+          restoreFocus.current = true;
+          setDemoOpen(false);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="flex flex-col gap-8">
       <div className="grid gap-6 md:grid-cols-2 md:gap-12">
@@ -18,6 +37,22 @@ export function SignedOutHome() {
           <p>
             Add a private tag like “Try next” to projects you want to revisit.
           </p>
+          <Button
+            className="min-h-11"
+            onClick={() => {
+              setDemoOpen(true);
+            }}
+            ref={(button) => {
+              if (button && restoreFocus.current) {
+                restoreFocus.current = false;
+                button.focus();
+              }
+            }}
+            type="button"
+            variant="outline"
+          >
+            Try the demo
+          </Button>
         </section>
         <section className="space-y-3">
           <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">

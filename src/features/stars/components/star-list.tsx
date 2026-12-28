@@ -1,27 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-  CircleAlertIcon,
-  FilterXIcon,
-  LoaderCircleIcon,
-  SearchIcon,
-  SearchXIcon,
-} from "lucide-react";
+import { CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "#/components/ui/empty.tsx";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "#/components/ui/input-group.tsx";
 import {
   Item,
   ItemContent,
@@ -29,43 +10,22 @@ import {
   ItemGroup,
   ItemMedia,
 } from "#/components/ui/item.tsx";
+import { initialStarListFilters } from "#/features/stars/lib/star-list-filters.ts";
+import type { StarListFilters } from "#/features/stars/lib/star-list-filters.ts";
 import { activeTagFilter } from "#/features/stars/lib/tag-filter.ts";
-import type { TagFilterValue } from "#/features/stars/lib/tag-filter.ts";
 import {
   starsFacetsQueryOptions,
   starsListQueryOptions,
 } from "#/features/stars/queries.ts";
-import type {
-  RepositoryAttributeFilters,
-  StarSortValue,
-} from "#/features/stars/schemas.ts";
+import type { StarSortValue } from "#/features/stars/schemas.ts";
 import { TagManagementContainer } from "#/features/tags/components/tag-management-container.tsx";
 import { userTagsQueryOptions } from "#/features/tags/queries.ts";
 
-import { AttributeFilters } from "./attribute-filters.tsx";
-import { LanguageFilter } from "./language-filter.tsx";
 import { LibraryExport } from "./library-export.tsx";
-import { OwnerFilter } from "./owner-filter.tsx";
+import { EmptyStarList, StarFilters } from "./star-filters.tsx";
 import { StarPagination } from "./star-pagination.tsx";
 import { StarRepositoryCardContainer } from "./star-repository-card-container.tsx";
 import { StarSort } from "./star-sort.tsx";
-import { TagFilter } from "./tag-filter.tsx";
-
-interface StarListFilters {
-  search: string;
-  ownerLogin: string;
-  languages: string[];
-  attributeFilters: RepositoryAttributeFilters;
-  tagFilter: TagFilterValue;
-}
-
-const initialStarListFilters: StarListFilters = {
-  search: "",
-  ownerLogin: "",
-  languages: [],
-  attributeFilters: {},
-  tagFilter: { tagIds: [], includeUntagged: false },
-};
 
 function toStarsListInput(filters: StarListFilters) {
   return {
@@ -261,69 +221,16 @@ export function StarList() {
         )}
       </div>
 
-      <div className="border-border bg-card flex flex-col gap-4 rounded-xl border p-4 shadow-sm sm:p-5">
-        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(14rem,0.35fr)]">
-          <form
-            className="flex min-w-0 flex-col gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              focusResults();
-            }}
-          >
-            <label className="text-sm font-medium" htmlFor="star-search">
-              Search
-            </label>
-            <InputGroup>
-              <InputGroupAddon>
-                <SearchIcon aria-hidden="true" />
-              </InputGroupAddon>
-              <InputGroupInput
-                enterKeyHint="search"
-                id="star-search"
-                onChange={(event) => {
-                  updateFilters({ search: event.target.value });
-                }}
-                placeholder="Search starred repositories…"
-                type="search"
-                value={filters.search}
-              />
-            </InputGroup>
-          </form>
-
-          <OwnerFilter
-            onValueChange={(ownerLogin) => {
-              updateFilters({ ownerLogin });
-            }}
-            options={owners}
-            value={filters.ownerLogin}
-          />
-
-          <LanguageFilter
-            onValueChange={(languages) => {
-              updateFilters({ languages });
-            }}
-            options={languageOptions}
-            value={filters.languages}
-          />
-
-          <AttributeFilters
-            onValueChange={(attributeFilters) => {
-              updateFilters({ attributeFilters });
-            }}
-            value={filters.attributeFilters}
-          />
-
-          <TagFilter
-            onValueChange={(tagFilter) => {
-              updateFilters({ tagFilter });
-            }}
-            options={tags ?? []}
-            value={filters.tagFilter}
-          />
-
-          <TagManagementContainer newTagInputRef={newTagInputRef} />
-        </div>
-      </div>
+      <StarFilters
+        filters={filters}
+        updateFilters={updateFilters}
+        owners={owners}
+        languageOptions={languageOptions}
+        tags={tags ?? []}
+        focusResults={focusResults}
+      >
+        <TagManagementContainer newTagInputRef={newTagInputRef} />
+      </StarFilters>
 
       {facets.isError && (
         <div className="flex flex-wrap items-center gap-2 text-sm" role="alert">
@@ -390,38 +297,15 @@ export function StarList() {
       )}
 
       {data?.total === 0 && (
-        <Empty className="border-border bg-card border py-10">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <SearchXIcon aria-hidden="true" />
-            </EmptyMedia>
-            <EmptyTitle>
-              {hasFilters
-                ? "No matching repositories"
-                : "No starred repositories yet"}
-            </EmptyTitle>
-            <EmptyDescription>
-              {hasFilters
-                ? "Try a different search, owner, language, tag, or repository attribute filter."
-                : "Sync your GitHub stars to populate your personal index."}
-            </EmptyDescription>
-          </EmptyHeader>
-          {hasFilters && (
-            <EmptyContent>
-              <Button
-                onClick={() => {
+        <EmptyStarList
+          onClear={
+            hasFilters
+              ? () => {
                   updateFilters(initialStarListFilters);
-                }}
-                size="sm"
-                type="button"
-                variant="outline"
-              >
-                <FilterXIcon aria-hidden="true" data-icon="inline-start" />
-                Clear filters
-              </Button>
-            </EmptyContent>
-          )}
-        </Empty>
+                }
+              : undefined
+          }
+        />
       )}
 
       {data && data.items.length > 0 && (

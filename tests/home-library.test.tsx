@@ -14,6 +14,7 @@ import {
   fireEvent,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -161,6 +162,79 @@ describe("home library", () => {
     session.mockReset();
     sync.mockReset();
     tags.mockReset();
+  });
+
+  it("replaces a filtered demo with only the signed-in account's repositories and tags", async () => {
+    session.mockResolvedValueOnce(Response.json(null));
+    const client = new QueryClient();
+    renderRoute("/", Route, {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Try the demo" })
+    );
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "deno" },
+    });
+
+    await screen.findByRole("link", { name: "denoland/deno" });
+
+    session.mockResolvedValueOnce(Response.json({ redirect: false }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign in with GitHub" })
+    );
+    await waitFor(() => {
+      const input = session.mock.calls.at(-1)?.[0];
+
+      expect(
+        input instanceof Request ? input.url : input?.toString()
+      ).toContain("/api/auth/sign-in/social");
+    });
+
+    const personal = { id: "1", name: "Ada only" };
+    tags.mockResolvedValue([personal]);
+    list.mockResolvedValue({
+      items: [
+        {
+          id: "1",
+          userId: "Ada",
+          githubRepoId: 1,
+          fullName: "ada/private",
+          ownerLogin: "ada",
+          name: "private",
+          description: null,
+          htmlUrl: "https://github.com/ada/private",
+          isStarred: true,
+          isPrivate: true,
+          isArchived: false,
+          isFork: false,
+          isTemplate: null,
+          isMirror: null,
+          isSponsorable: null,
+          language: null,
+          stargazersCount: 1,
+          githubCreatedAt: null,
+          starredAt: new Date(0),
+          syncedAt: new Date(0),
+          tags: [personal],
+        },
+      ],
+      total: 1,
+      pageSize: 25,
+    });
+    session.mockResolvedValueOnce(signedIn("Ada"));
+    fireEvent(document, new Event("visibilitychange"));
+
+    const ownRepo = await screen.findByRole("link", { name: "ada/private" });
+    const library = screen.getByRole("list", { name: "Starred repositories" });
+    await screen.findByDisplayValue("Ada only");
+
+    expect(screen.getByRole<HTMLInputElement>("searchbox").value).toBe("");
+    expect(screen.queryByText("Try next")).toBeNull();
+    expect(within(library).getAllByRole("link")).toStrictEqual([ownRepo]);
+    expect(sync).not.toHaveBeenCalled();
   });
 
   it("keeps search focused while typing and moves to the results on keyboard submission", async () => {
