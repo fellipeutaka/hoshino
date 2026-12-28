@@ -40,6 +40,8 @@ If you prefer not to use Tailwind CSS:
 
 ## Deploy to Cloudflare Workers
 
+Before upgrading an existing database through migration `0007`, follow the [GitHub OAuth rollout](docs/github-oauth-rollout.md). Pause traffic before clearing old credentials.
+
 This project uses the Cloudflare Vite plugin (configured in `vite.config.ts`) and `wrangler.jsonc`:
 
 1. Install Wrangler: `npm install -g wrangler`
