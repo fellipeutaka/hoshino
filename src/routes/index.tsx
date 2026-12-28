@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Activity } from "react";
 
-import { buttonVariants } from "#/components/ui/button.tsx";
+import { Button, buttonVariants } from "#/components/ui/button.tsx";
 import { Separator } from "#/components/ui/separator.tsx";
 import { AuthButton } from "#/features/auth/components/auth-button.tsx";
 import { DeleteAccount } from "#/features/auth/components/delete-account.tsx";
@@ -12,10 +13,10 @@ import { starsSyncMutationOptions } from "#/features/stars/queries.ts";
 export const Route = createFileRoute("/")({ component: Home });
 
 function Home() {
-  const { user, sessionId, isPending } = useSession();
+  const { user, sessionId, isPending, retry } = useSession();
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-12 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
+    <main className="mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-6xl flex-col gap-12 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
       <header className="border-border flex flex-col gap-6 border-b pb-6 md:flex-row md:items-end md:justify-between">
         <div className="flex max-w-2xl flex-col gap-3">
           <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">
@@ -31,7 +32,7 @@ function Home() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <a
             aria-label="Hoshino source repository on GitHub"
             className={buttonVariants({
@@ -45,7 +46,7 @@ function Home() {
             GitHub
           </a>
           {!isPending && <AuthButton user={user} />}
-          {user && (
+          {!isPending && user && (
             <>
               <Separator
                 className="hidden h-5 md:block"
@@ -57,8 +58,26 @@ function Home() {
         </div>
       </header>
 
-      {user && <StarList key={user.id} />}
-      {user && sessionId && (
+      {!isPending && retry && (
+        <div className="flex flex-wrap items-center gap-2 text-sm" role="alert">
+          Could not check your session. Check your connection and try again.
+          <Button
+            onClick={() => {
+              void retry();
+            }}
+            type="button"
+            variant="outline"
+          >
+            Retry session check
+          </Button>
+        </div>
+      )}
+      {user && (
+        <Activity mode={isPending ? "hidden" : "visible"}>
+          <StarList key={user.id} />
+        </Activity>
+      )}
+      {!isPending && user && sessionId && (
         <footer className="text-muted-foreground flex justify-end border-t pt-4">
           <DeleteAccount
             key={sessionId}

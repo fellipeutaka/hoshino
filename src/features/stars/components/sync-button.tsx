@@ -1,7 +1,7 @@
 import { isDefinedError } from "@orpc/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RefreshCwIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -39,6 +39,15 @@ export function SyncButton({
 }: {
   options: ReturnType<typeof starsSyncMutationOptions>;
 }) {
+  const toastId = useId();
+
+  useEffect(
+    () => () => {
+      toast.close(toastId);
+    },
+    [toastId]
+  );
+
   const queryClient = useQueryClient();
   const mutation = useMutation({ ...options, retry: false });
 
@@ -79,6 +88,7 @@ export function SyncButton({
               }
 
               toast.add({
+                id: toastId,
                 description: error.message,
                 title: "Sync could not be completed.",
                 type: "error",
@@ -89,6 +99,7 @@ export function SyncButton({
                 "Some repository attributes could not be refreshed.";
 
               toast.add({
+                id: toastId,
                 description: data.partial
                   ? `${data.count} starred repos are up to date. ${partialMessage}`
                   : `${data.count} starred repos are now up to date.`,

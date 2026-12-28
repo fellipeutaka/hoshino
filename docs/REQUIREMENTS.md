@@ -67,6 +67,8 @@ Track progress in the linked GitHub issues. For a requirement marked `(none yet)
 
 Hoshino must launch in standalone mode at `/` and use the current session. The launch URL must contain no user data.
 
+[Issue #68](https://github.com/fellipeutaka/hoshino/issues/68) covers [mobile installation, browser fallback and validation](mobile.md). Hoshino requires a connection and checks the session on return before showing the library. Sync remains manual.
+
 ## Non-Functional Requirements
 
 #### NFR-001: Session cache

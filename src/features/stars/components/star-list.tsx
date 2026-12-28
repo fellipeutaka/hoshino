@@ -164,16 +164,20 @@ export function StarList() {
     languages: languageOptions = [],
   } = facets.data ?? {};
 
-  const resultsRef = useRef<HTMLDivElement>(null);
+  const resultsRef = useRef<HTMLParagraphElement>(null);
   const [sort, setSort] = useState<StarSortValue>("starred");
 
   const { query, data, page, pageCount, setPage, missingCreationDates } =
     useStarPage(filters, sort);
 
-  function changePage(nextPage: number) {
-    setPage(nextPage);
+  function focusResults() {
     resultsRef.current?.focus({ preventScroll: true });
     resultsRef.current?.scrollIntoView({ behavior: "instant" });
+  }
+
+  function changePage(nextPage: number) {
+    setPage(nextPage);
+    focusResults();
   }
 
   const hasFilters = hasActiveFilters(filters);
@@ -213,7 +217,13 @@ export function StarList() {
 
       <div className="border-border bg-card flex flex-col gap-4 rounded-xl border p-4 shadow-sm sm:p-5">
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(14rem,0.35fr)]">
-          <div className="flex min-w-0 flex-col gap-2">
+          <form
+            className="flex min-w-0 flex-col gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              focusResults();
+            }}
+          >
             <label className="text-sm font-medium" htmlFor="star-search">
               Search
             </label>
@@ -222,6 +232,7 @@ export function StarList() {
                 <SearchIcon aria-hidden="true" />
               </InputGroupAddon>
               <InputGroupInput
+                enterKeyHint="search"
                 id="star-search"
                 onChange={(event) => {
                   updateFilters({ search: event.target.value });
@@ -231,7 +242,7 @@ export function StarList() {
                 value={filters.search}
               />
             </InputGroup>
-          </div>
+          </form>
 
           <OwnerFilter
             onValueChange={(ownerLogin) => {
@@ -284,14 +295,12 @@ export function StarList() {
         </div>
       )}
 
-      <div
-        className="flex scroll-mt-4 flex-wrap items-center justify-between gap-3 outline-none"
-        ref={resultsRef}
-        tabIndex={-1}
-      >
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p
           aria-live="polite"
-          className="text-muted-foreground text-sm tabular-nums"
+          className="text-muted-foreground focus-visible:ring-ring scroll-mt-4 rounded-sm text-sm tabular-nums focus-visible:ring-2"
+          ref={resultsRef}
+          tabIndex={-1}
         >
           {data && resultSummary(page, data)}
         </p>
