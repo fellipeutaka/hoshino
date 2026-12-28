@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { StarIcon } from "lucide-react";
 
 import { Separator } from "#/components/ui/separator.tsx";
 import { AuthButton } from "#/features/auth/components/auth-button.tsx";
@@ -18,7 +17,10 @@ function Home() {
       <header className="border-border flex flex-col gap-6 border-b pb-6 md:flex-row md:items-end md:justify-between">
         <div className="flex max-w-2xl flex-col gap-3">
           <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-            <StarIcon aria-hidden="true" className="text-primary size-7" />
+            <span
+              aria-hidden="true"
+              className="bg-primary size-7 shrink-0 mask-[url(/favicon.svg)]"
+            />
             Hoshino
           </h1>
           <p className="text-muted-foreground max-w-prose">
