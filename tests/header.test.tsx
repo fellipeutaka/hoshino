@@ -3,6 +3,12 @@
 import { createORPCClient } from "@orpc/client";
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createRouter,
+  createRootRoute,
+  createMemoryHistory,
+  RouterContextProvider,
+} from "@tanstack/react-router";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -41,13 +47,20 @@ function sourceLink() {
   return link;
 }
 
+function expectPrivacyLink() {
+  const link = screen.getByRole("link", { name: "Privacy policy" });
+
+  expect(link.closest("header")).not.toBeNull();
+  expect(link.getAttribute("href")).toBe("/privacy");
+}
+
 describe("home route header", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
   });
 
-  it("keeps the source link focused while loading, when signed in and after sign-out", async () => {
+  it("keeps the source link focused and privacy policy available across session changes", async () => {
     request
       .mockResolvedValueOnce(
         Response.json({
@@ -66,9 +79,16 @@ describe("home route header", () => {
       defaultOptions: { queries: { enabled: false } },
     });
 
+    const router = createRouter({
+      routeTree: createRootRoute(),
+      history: createMemoryHistory(),
+    });
+
     render(
       <QueryClientProvider client={client}>
-        {createElement(Route.options.component)}
+        <RouterContextProvider router={router}>
+          {createElement(Route.options.component)}
+        </RouterContextProvider>
       </QueryClientProvider>
     );
 
@@ -76,9 +96,13 @@ describe("home route header", () => {
 
     expect(document.activeElement).toBe(sourceLink());
 
+    expectPrivacyLink();
+
     await screen.findByRole("button", { name: "Sign out (Ada)" });
 
     expect(document.activeElement).toBe(sourceLink());
+
+    expectPrivacyLink();
 
     await act(async () => {
       await authClient.signOut();
@@ -87,5 +111,7 @@ describe("home route header", () => {
     await screen.findByRole("button", { name: "Sign in with GitHub" });
 
     expect(document.activeElement).toBe(sourceLink());
+
+    expectPrivacyLink();
   });
 });
