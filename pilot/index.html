@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en" data-mode="MODE">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hoshino · GitHub access pilot</title>
+  <style>
+    :root {
+      font: 16px/1.55 system-ui;
+      color: #202636;
+      background: #f7f8fa;
+    }
+    body {
+      max-width: 52rem;
+      margin: auto;
+      padding: 3vw;
+    }
+    section,
+    article {
+      background: white;
+      border: 1px solid #dce2eb;
+      border-radius: 12px;
+      padding: 1rem;
+      margin: 1rem 0;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0 0 0.65rem;
+    }
+    h2 {
+      font-size: 1.1rem;
+    }
+    input,
+    button,
+    select {
+      font: inherit;
+      padding: 0.4rem 0.7rem;
+      border: 1px solid #b3bfce;
+      border-radius: 7px;
+      max-width: 95%;
+      margin: 0.2rem;
+    }
+    button {
+      background: #223f83;
+      color: white;
+      cursor: pointer;
+    }
+    form {
+      display: inline;
+    }
+    [data-mode="app"] .oauth,
+    [data-mode="oauth"] .app {
+      display: none;
+    }
+    #notice {
+      color: #903e00;
+    }
+    small {
+      display: block;
+      color: #475269;
+    }
+  </style>
+  <header>HOSHINO · LOCAL DEVELOPMENT</header>
+  <h1>Starred repositories</h1>
+  <p class="oauth">
+    Sign in for public stars with profile and email access only.
+  </p>
+  <p class="app">
+    Read-only GitHub App trial. Starring, email addresses and repository
+    metadata are readable. Private coverage depends on your access and
+    <a href="https://github.com/settings/installations"
+      >installation selection</a
+    >.
+  </p>
+  <p>
+    Use consenting test accounts only. This local pilot verifies your primary
+    email, stores your GitHub ID, encrypted tokens, star metadata and tags.
+    Hidden assignments remain until you erase the local pilot database.
+  </p>
+  <form action="/login" method="post">
+    <button>Sign in or reconnect with GitHub</button>
+  </form>
+  <button hidden id="logout">Sign out</button>
+  <p role="status" id="notice"></p>
+  <main hidden>
+    <section>
+      <h2 id="identity"></h2>
+      <p class="oauth">
+        Optional private access requires GitHub’s <b>repo</b> permission. It can
+        read and write code and manage repository resources within your rights.
+        Organization restrictions may limit coverage. Hoshino only reads
+        identity, starred repository metadata and sponsorship eligibility. It
+        never changes repositories or stars.
+      </p>
+      <p class="app">
+        Enable private stars to check the repositories available through your
+        installations. No repository write permissions are requested.
+      </p>
+      <p>
+        Private results expire 15 minutes after verification. Sync is always
+        manual.
+      </p>
+      <form action="/enable" method="post">
+        <button id="enable">Enable private stars</button>
+      </form>
+      <button id="disable">Disable private stars</button>
+      <small
+        >Disabling hides private results locally and attempts to revoke one
+        token. Removing the whole authorization in
+        <a href="https://github.com/settings/applications">GitHub settings</a>
+        also revokes public tokens. Reconnect afterward.</small
+      >
+    </section>
+    <button id="sync">Sync stars</button>
+    <input
+      id="search"
+      type="search"
+      placeholder="Search repositories"
+      aria-label="Search repositories"
+    />
+    <select id="language" aria-label="Language"></select>
+    <select id="tag" aria-label="Tag"></select>
+    <p id="count"></p>
+    <div id="rows"></div>
+  </main>
+  <script nonce="NONCE">
+    const $ = (id) => document.getElementById(id);
+    if (new URLSearchParams(location.search).has("authorization")) {
+      $("notice").textContent =
+        "Authorization canceled or unverified. Check your account and permissions before trying again.";
+      history.replaceState(null, "", "/");
+    }
+    const channel = new BroadcastChannel("hoshino-pilot");
+    let generation = 0,
+      expiry;
+    function clearLibrary() {
+      generation++;
+      clearTimeout(expiry);
+      for (const id of ["rows", "language", "tag", "count", "identity"])
+        $(id).replaceChildren();
+      $("search").value = "";
+      document.querySelector("main").hidden = true;
+      $("logout").hidden = true;
+    }
+    function filters(id, values, title) {
+      const select = $(id),
+        previous = select.value;
+      select.replaceChildren(
+        new Option(title, ""),
+        ...values.map((item) => new Option(item, item))
+      );
+      if (values.includes(previous)) select.value = previous;
+    }
+    async function load() {
+      const request = ++generation;
+      const query = new URLSearchParams({ q: $("search").value });
+      for (const id of ["language", "tag"])
+        if ($(id).value) query.set(id, $(id).value);
+      const response = await fetch("/library?" + query, { cache: "no-store" });
+      const data = await response.json();
+      if (request !== generation) return;
+      if (!response.ok) {
+        clearLibrary();
+        return;
+      }
+      document.querySelector("main").hidden = false;
+      $("logout").hidden = false;
+      $("identity").textContent =
+        "GitHub #" +
+        data.githubId +
+        (data.privateEnabled ? " · Private enabled" : " · Public only");
+      $("enable").textContent = data.privateEnabled
+        ? "Reconnect private access"
+        : "Enable private stars";
+      $("disable").hidden = !data.privateEnabled;
+      filters("language", data.languages, "All languages");
+      filters("tag", data.tags, "All tags");
+      $("count").textContent = data.count + " repositories";
+      $("rows").replaceChildren();
+      for (const row of data.stars) {
+        const card = document.createElement("article"),
+          title = document.createElement("h2"),
+          info = document.createElement("small"),
+          tags = document.createElement("input"),
+          save = document.createElement("button");
+        title.textContent = row.name;
+        info.textContent = [
+          row.private ? "Private" : "Public",
+          row.language,
+          row.starredAt,
+          "Sponsorable " + (row.sponsorable ?? "unknown"),
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        tags.setAttribute("aria-label", "Comma-separated tags for " + row.name);
+        tags.placeholder = "Tags, separated by commas";
+        tags.value = row.tags.join(", ");
+        save.textContent = "Save tags";
+        save.onclick = () =>
+          action("tags", {
+            id: row.id,
+            tags: tags.value
+              .split(",")
+              .map((t) => t.trim())
+              .filter(Boolean),
+          });
+        card.append(title, info, tags, save);
+        $("rows").append(card);
+      }
+      clearTimeout(expiry);
+      if (data.evidenceUntil > Date.now())
+        expiry = setTimeout(refresh, data.evidenceUntil - Date.now());
+      else if (data.stars.some((row) => row.private)) refresh();
+    }
+    function refresh() {
+      clearLibrary();
+      load().catch(clearLibrary);
+    }
+    async function action(name, body = {}) {
+      if (["disable", "logout"].includes(name)) {
+        clearLibrary();
+        channel.postMessage("clear");
+      }
+      try {
+        const response = await fetch("/" + name, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = response.status === 204 ? {} : await response.json();
+        $("notice").textContent =
+          data.message ??
+          (data.revoked === false
+            ? "Disabled locally. Remote revocation unconfirmed. Review GitHub settings."
+            : data.partial
+              ? "Partial sync. Some sponsorship results are unknown."
+              : "Done.");
+      } catch {
+        $("notice").textContent = "Connection interrupted. Check your library.";
+      }
+      channel.postMessage("reload");
+      refresh();
+    }
+    for (const id of ["logout", "disable", "sync"])
+      $(id).onclick = () => action(id);
+    for (const id of ["search", "language", "tag"])
+      $(id).oninput = () => load().catch(clearLibrary);
+    channel.onmessage = (e) =>
+      e.data === "clear" ? clearLibrary() : refresh();
+    addEventListener("pagehide", clearLibrary);
+    addEventListener("pageshow", refresh);
+    document.onvisibilitychange = () =>
+      document.hidden ? clearLibrary() : refresh();
+  </script>
+</html>
