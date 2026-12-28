@@ -134,12 +134,20 @@ void test("a returning browser can navigate with an old host-only cookie", async
   await assertLegacyResponse(response, 302);
 });
 
+function assertNoStore(response: WorkerResponse) {
+  assert.match(
+    response.headers.get("cache-control") ?? "",
+    /(?:^|,)\s*no-store\s*(?:,|$)/iu
+  );
+}
+
 async function assertSignedOut(app: Miniflare, cookie = "") {
   const session = await app.dispatchFetch(`${canonical}/api/auth/get-session`, {
     headers: { cookie },
     redirect: "manual",
   });
 
+  assertNoStore(session);
   assert.equal(session.status, 200);
   assert.equal(await session.json(), null);
 }
@@ -168,7 +176,7 @@ for (const { prefix, authStatus, rpcStatus } of [
   { prefix: "/API", authStatus: 404, rpcStatus: 404 },
   { prefix: "/%61pi", authStatus: 404, rpcStatus: 404 },
 ]) {
-  void test(`${prefix} responses discourage indexing and preserve session checks`, async (t) => {
+  void test(`${prefix} responses prevent storage, discourage indexing and preserve session checks`, async (t) => {
     const app = await startWorker(canonical, t);
     const { cookie } = await signIn(app, canonical);
 
@@ -191,6 +199,7 @@ for (const { prefix, authStatus, rpcStatus } of [
       });
 
       assert.equal(response.status, status, path);
+      assertNoStore(response);
       assert.equal(response.headers.get("x-robots-tag"), "noindex", path);
       await response.body?.cancel();
     }
@@ -236,6 +245,7 @@ async function pageHead(app: Miniflare, url: string, cookie = "") {
   });
 
   assert.equal(page.status, 200);
+  assertNoStore(page);
   assert.match(page.headers.get("content-type") ?? "", /^text\/html\b/u);
   assert.doesNotMatch(page.headers.get("x-robots-tag") ?? "", /noindex|none/iu);
 
@@ -539,6 +549,7 @@ async function githubCallback(
   );
 
   assert.equal(response.status, 200);
+  assertNoStore(response);
   const { url } = z.object({ url: z.url() }).parse(await response.json());
   const { searchParams } = new URL(url);
   const callback = `${origin}/api/auth/callback/github`;
@@ -549,10 +560,14 @@ async function githubCallback(
 
   const query = new URLSearchParams({ state, ...result });
 
-  return await app.dispatchFetch(`${callback}?${query}`, {
+  const redirect = await app.dispatchFetch(`${callback}?${query}`, {
     headers: { cookie: cookies(response) },
     redirect: "manual",
   });
+
+  assertNoStore(redirect);
+
+  return redirect;
 }
 
 for (const origin of [legacy, "http://localhost:3000", canonical]) {
@@ -596,6 +611,8 @@ async function signIn(app: Miniflare, origin: string) {
         body: await request.text(),
         redirect: "manual",
       });
+
+      assertNoStore(response);
 
       return new Response(await response.text(), {
         status: response.status,
@@ -647,6 +664,7 @@ void test("a returning GitHub user keeps their tagged library on the new host", 
     body: "{}",
   });
 
+  assertNoStore(logout);
   assert.equal(logout.status, 200);
   await assertSignedOut(app, cookie);
   await assert.rejects(rpc.stars.list({}), { status: 401 });
