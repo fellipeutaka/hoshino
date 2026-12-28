@@ -90,3 +90,11 @@ After the [custom domain cutover](custom-domain.md) ([#56](https://github.com/fe
 
 - **Issue**: [#43](https://github.com/fellipeutaka/hoshino/issues/43)
 - **Description**: Use one Cloudflare D1 database per environment through Drizzle. Local development and tests use isolated local databases. Preserve account ownership, encrypted credentials, repository identities, sync snapshots and tags during transfer. Verify the target before reopening traffic and retain a rollback path.
+
+#### NFR-005: Public metadata and indexing
+
+[Issue #59](https://github.com/fellipeutaka/hoshino/issues/59)
+
+Keep the home page and social preview crawlable. The server-rendered home must explain how to search, tag and combine filters for GitHub stars. Its canonical link, Open Graph metadata and large-image Twitter card must use the configured public origin, even when visitors use an alias or reload the route. Exclude session data, library details and filter values from metadata.
+
+Disallow API crawling in `robots.txt` and send `X-Robots-Tag: noindex` on authentication, RPC and library export responses for every path spelling the router accepts. Continue to enforce authentication for private data.

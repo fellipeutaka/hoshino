@@ -13,7 +13,14 @@ import { starsSyncMutationOptions } from "#/features/stars/queries.ts";
 
 const publicOrigin = createIsomorphicFn()
   .server(() => new URL(env.BETTER_AUTH_URL).origin)
-  .client(() => window.location.origin);
+  .client(() => {
+    // A loader refresh can run on an alias of the server-rendered home.
+    const canonical = document.head.querySelector<HTMLLinkElement>(
+      'link[rel="canonical"]'
+    );
+
+    return new URL(canonical?.href ?? window.location.href).origin;
+  });
 
 export const Route = createFileRoute("/")({
   component: Home,
