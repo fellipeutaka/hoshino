@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Hoshino · Optional private stars</title>
+<style>
+  * { box-sizing:border-box }
+  body { color:#202724; background:#f7f8f6; font:15px/1.45 system-ui,sans-serif; margin:0 auto; max-width:1050px; padding:24px }
+  h1,h2,p,dl { margin:0 }
+  h1 { font-size:clamp(26px,4vw,36px); letter-spacing:-.04em }
+  h2 { margin:20px 0 8px; font-size:18px }
+  small,dt { font-size:13px; color:#53635d }
+  small { letter-spacing:.06em; text-transform:uppercase }
+  section { border-radius:14px; border:1px solid #dbe2dc; background:white; padding:15px 18px; margin-top:14px }
+  dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(205px,1fr)); gap:13px }
+  dd { margin:1px 0 0; font-weight:550 }
+  .row { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0 }
+  button { font:inherit; font-size:14px; color:inherit; background:white; border:1px solid #cbd6cf; border-radius:8px; padding:7px 11px; cursor:pointer }
+  button:enabled:hover,button:focus-visible { outline:2px solid #13634d; outline-offset:1px }
+  button:disabled { opacity:.55; cursor:default }
+  button[aria-pressed=true],#steps button:enabled { color:white; background:#13634d; border-color:#13634d }
+  #notice { background:#e7f4ed; color:#105540; margin-top:13px; padding:10px 12px; border-radius:8px }
+  #tip,footer { color:#485751; margin:10px 0 }
+  footer { font-size:13px }
+  @media(max-width:640px) { body { padding:14px } dl { grid-template-columns:1fr 1fr } }
+</style>
+<main>
+  <small>Hoshino · Throwaway logic prototype · Offline</small>
+  <h1>Can private stars stay optional?</h1>
+  <p>Try a public sign-in, grant private access and turn it off again. Can the same library keep its tags while hiding private stars immediately, even if GitHub still has an old permission on file?</p>
+  <section aria-label="Current library">
+    <dl id="facts"></dl>
+    <p id="notice" role="status"></p>
+  </section>
+  <h2>Try any action</h2>
+  <div id="actions"></div>
+  <h2>Guided walkthroughs</h2>
+  <nav id="tabs" class="row" aria-label="Choose a walkthrough"></nav>
+  <p id="tip"></p>
+  <div id="steps" class="row"></div>
+  <footer>Each walkthrough starts over. Free play leaves the walkthrough. Everything is fictional and resets on reload. No network, credentials or storage. “Allow private” simulates granting <strong>repo</strong>, which permits reading and writing public and private code. Hoshino only needs to read starred repository details.</footer>
+</main>
+<script>
+// Proposed policy. A library already belongs to GitHub user 123. No real tokens.
+const initial = () => ({
+  signedIn:false, publicKey:false, privateKey:false, remote:"No known broad permission",
+  pending:"", revision:0, sync:null, snapshot:0, hidden:true, tagged:false,
+  sponsorship:"No sync yet", note:"Sign in to open the existing library for GitHub #123."
+})
+function change(previous, action) {
+  const s = {...previous}
+  const say = note => ({...s, note})
+  const stop = () => {
+    s.revision++
+    s.pending = ""
+    s.privateKey = false
+    s.hidden = true
+  }
+  const cleanup = "Full revocation needed"
+  if (action === "reset") return initial()
+  if (action === "legacy") {
+    return {...initial(), signedIn:true, snapshot:1, tagged:true, remote:cleanup,
+      sponsorship:"Known", revision:1,
+      note:"Migration found an older broad credential. It is isolated from sync. Private rows and tag links are hidden until verified again."}
+  }
+  if (action === "logout") {
+    stop()
+    s.signedIn = false
+    s.publicKey = false
+    if (s.remote === "Private permission granted") s.remote = cleanup
+    return say("Session ended. This does not revoke permissions at GitHub. Old callbacks and sync results cannot reopen the library.")
+  }
+  if (action === "login") {
+    if (s.privateKey) return say("Turn off private stars first to simulate a downgrade. Public login cannot revoke an old grant.")
+    if (s.pending) return say("Finish or cancel the current request first.")
+    if (s.remote === cleanup) return say("Resolve the old authorization before reconnecting. Review it in GitHub settings if necessary.")
+    s.pending = "public"
+    return say("Request only read:user and user:email. GitHub may already know this app.")
+  }
+  if (["allow","short","deny","other","bad"].includes(action)) {
+    if (!s.pending) return say("Ignored. No matching request is open, or this reply has already been used.")
+    if (action === "bad") return say("Rejected before exchanging the code. The reply belongs to another request.")
+    const privateRequest = s.pending === "private"
+    s.pending = ""
+    if (action === "deny") return say("Cancelled. The previous connection and tags remain unchanged.")
+    if (action === "other") return say("GitHub #456 returned with the same email. Reject and discard that credential. Never replace #123 or revoke its grant for this mismatch.")
+    if (!privateRequest && action === "allow") {
+      stop()
+      s.publicKey = false
+      s.remote = cleanup
+      return say("Unexpected repo access on public sign-in. Quarantine it, stop sync and remove the old grant before retrying.")
+    }
+    if (privateRequest && action === "short") return say("GitHub did not grant repo. Keep using the original public connection.")
+    if (privateRequest) {
+      s.revision++
+      s.privateKey = true
+      s.remote = "Private permission granted"
+      return say("GitHub #123 and repo verified. Private rows stay hidden until a manual sync returns them.")
+    }
+    s.signedIn = true
+    s.publicKey = true
+    s.revision++
+    return say("Verified GitHub #123 with profile and email access. Signing in does not sync stars.")
+  }
+  if (s.sync && s.sync.revision !== s.revision && ["both","missing","failed","partial"].includes(action)) {
+    s.sync = null
+    return say("Discarded a late result from an older connection. No writes or cache changes.")
+  }
+  if (!s.signedIn && !(s.remote === cleanup && ["revoke","timeout"].includes(action))) return say("Sign in as GitHub #123 first.")
+  if (action === "enable") {
+    if (!s.publicKey || s.privateKey || s.pending || s.remote === cleanup) return say("Start from a verified public connection with no other request open.")
+    s.pending = "private"
+    return say("The separate repo permission allows code writes too. Decline to keep public sync only.")
+  }
+  if (action === "off") {
+    if (!s.privateKey && s.pending !== "private") return say("No private connection is active or pending.")
+    if (s.privateKey) s.remote = cleanup
+    stop()
+    return say("Stopped private access and hid private data now. An old sync cannot restore it. Check the remaining GitHub authorization separately.")
+  }
+  if (action === "timeout") {
+    if (s.remote !== cleanup) return say("There is no pending cleanup.")
+    return say("No confirmation from GitHub. Keep private access blocked. Retry or revoke Hoshino in GitHub settings.")
+  }
+  if (action === "revoke" || action === "invalid") {
+    if (action === "invalid" && !s.publicKey && !s.privateKey) return say("There is no active credential to check.")
+    if (action === "invalid" && s.privateKey) s.remote = cleanup
+    stop()
+    s.publicKey = false
+    if (action === "revoke") s.remote = "Old authorization removed"
+    return say(action === "revoke" ? "GitHub confirms the entire app authorization was removed, including the public token. Reconnect with the same ID." : "The active token failed verification. Pause sync, hide private data and reconnect. One failed token does not prove all grants are gone.")
+  }
+  if (action === "tag") {
+    if (s.hidden || !s.privateKey) return say("Blocked. Hidden repositories cannot be tagged or looked up.")
+    s.tagged = !s.tagged
+    return say(s.tagged ? "Assigned Reading to the private star." : "Removed the assignment.")
+  }
+  if (action === "sync") {
+    if (!s.publicKey || s.sync) return say("Reconnect first or finish the active sync.")
+    s.sync = {revision:s.revision, privateMode:s.privateKey}
+    return say("Started a manual sync. Choose how GitHub responds.")
+  }
+  if (!s.sync) return say("Start a manual sync first.")
+  const job = s.sync
+  s.sync = null
+  if (action === "failed") return say("Page two failed. The saved snapshot and tag links are unchanged.")
+  s.snapshot++
+  s.hidden = !job.privateMode || action === "missing"
+  s.sponsorship = action === "partial" ? "Unknown · partial sync" : "Known"
+  if (action === "partial") return say("Saved the visible stars. Missing sponsorship data affects only that filter.")
+  if (action === "missing") return say("Only the public star came back. Hide any missing private star without inferring an unstar or deleting tags.")
+  if (s.hidden) return say("A private row arrived unexpectedly. Discard it before sponsorship lookup, counting and storage. Only the public star is visible.")
+  return say("Both stars were verified for #123. Any saved tag assignment is visible again.")
+}
+</script>
+<script>
+const labels = {
+  login:"Sign in / reconnect",enable:"Request private stars",short:"Allow profile and email only",allow:"Allow private (repo)",deny:"Decline",other:"Return as #456",bad:"Return with wrong state",
+  sync:"Start manual sync",both:"Return both stars",missing:"Return public only",partial:"Sponsorship unavailable",failed:"Page two fails",tag:"Toggle private tag",
+  off:"Turn off private stars",timeout:"Revocation times out",revoke:"Confirm full revocation",invalid:"Token rejected",logout:"Sign out",legacy:"Load old broad grant",reset:"Reset"
+}
+const publicStart = ["login","short"]
+const privateStart = [...publicStart,"enable","allow","sync","both","tag"]
+const guides = [
+  ["Public first","The public connection drops unexpected private rows. Private access requires a separate decision and a new manual sync.",[...publicStart,"sync","both","enable","allow","sync","both","tag"]],
+  ["Decline","Try declining, then grant too little. The public connection still works.",[...publicStart,"enable","deny","enable","short","sync","missing"]],
+  ["Wrong account","A reply from another request or a matching email cannot change the library. Try replaying a reply.",[...publicStart,"enable","bad","other","allow","tag"]],
+  ["Turn off","Watch private data disappear before GitHub confirms revocation. A late result and a tag change must be blocked.",[...privateStart,"sync","off","both","tag","timeout","revoke",...publicStart,"sync","missing"]],
+  ["Old permission","A previous broad token may survive a change of defaults. Remove the old grant, reconnect and restore the assignment only after fresh evidence.",["legacy","sync","timeout","revoke",...privateStart.slice(0,-1)]],
+  ["Scope surprise","A public request receives more permission than expected. Never use that credential for a public sync.",["login","allow","sync","revoke",...publicStart,"sync","missing"]],
+  ["Lost visibility","Separate failed pagination, missing private access and unavailable sponsorship. Watch the assignment return.",[...privateStart,"sync","failed","sync","missing","tag","sync","partial"]],
+  ["Revoked token","A bad token blocks private reads. Full revocation also retires the public token. Keep the same library.",[...privateStart,"invalid","revoke",...publicStart,"sync","missing"]],
+  ["Signed out","Leave during authorization. A delayed approval cannot re-enable private access.",[...publicStart,"enable","logout","allow","sync"]]
+]
+const el = id => document.getElementById(id)
+let state = initial(), guide = 0, step = 0
+function button(label, fn) {
+  const b = document.createElement("button")
+  b.textContent = label
+  b.onclick = fn
+  return b
+}
+function render() {
+  const s = state, visible = s.signedIn && s.privateKey && !s.hidden
+  const fields = [
+    ["Library owner","GitHub #123 · " + (s.signedIn ? "signed in" : "signed out")],
+    ["Public connection",s.publicKey ? "Profile and email" : "Disconnected"],
+    ["Private connection",s.privateKey ? "Enabled · repo" : "Off"],
+    ["GitHub authorization",s.remote],
+    ["Awaiting approval",s.pending === "private" ? "Private · repo" : s.pending ? "Public · profile and email" : "None"],
+    ["Manual sync",s.sync ? (s.sync.privateMode ? "Private + public" : "Public") + " · version " + s.sync.revision : "Idle"],
+    ["Connection / snapshot","Version " + s.revision + " / " + s.snapshot],
+    ["Visible stars",!s.signedIn ? "Library closed" : visible ? "2 · public and private" : s.snapshot ? "1 · public only" : "0 · no sync yet"],
+    ["Private tag assignment",!s.tagged ? "None" : visible ? "Reading · visible" : "Preserved · hidden"],
+    ["Sponsorship filter",s.signedIn ? s.sponsorship : "Library closed"]
+  ]
+  el("facts").replaceChildren(...fields.map(([name,value])=>{
+    const box = document.createElement("div")
+    const dt = document.createElement("dt"), dd = document.createElement("dd")
+    dt.textContent = name
+    dd.textContent = value
+    box.append(dt,dd)
+    return box
+  }))
+  el("notice").textContent = s.note
+  Array.from(el("tabs").children).forEach((b,i)=>b.setAttribute("aria-pressed",i===guide))
+  el("steps").replaceChildren()
+  if(guide<0) {
+    el("tip").textContent = "Free play. Choose a walkthrough above to restart from a known library."
+    return
+  }
+  const [,tip,steps] = guides[guide]
+  el("tip").textContent = tip + (step===steps.length ? " Complete. Select this walkthrough to replay." : "")
+  steps.forEach((action,i)=>{
+    const b=button((i<step ? "✓ " : (i+1)+". ")+labels[action],()=>{
+      state=change(state,action)
+      step++
+      render()
+    })
+    b.disabled=i!==step
+    el("steps").append(b)
+  })
+}
+for(const group of [Object.keys(labels).slice(0,7),Object.keys(labels).slice(7,13),Object.keys(labels).slice(13)]) {
+  const row=document.createElement("div")
+  row.className="row"
+  for(const action of group) row.append(button(labels[action],()=>{
+    guide=-1
+    state=change(state,action)
+    render()
+  }))
+  el("actions").append(row)
+}
+guides.forEach(([name],i)=>el("tabs").append(button(name,()=>{
+  guide=i
+  step=0
+  state=initial()
+  render()
+})))
+render()
+</script>
+</html>
