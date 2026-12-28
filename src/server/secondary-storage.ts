@@ -28,7 +28,7 @@ export const secondaryStorage = {
 } satisfies SecondaryStorage;
 
 // Resolve per request. Node also loads the auth config, and RPC stubs cannot cross requests.
-async function resolveAuthStorageStub() {
+export async function resolveAuthStorageStub() {
   const { exports } = await import("cloudflare:workers");
 
   return exports.AuthStorage.getByName("better-auth");

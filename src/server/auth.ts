@@ -7,6 +7,7 @@ import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { env } from "#/config/env.ts";
 import { db } from "#/db/index.ts";
 import * as schema from "#/db/schema.ts";
+import { accountDeletion } from "#/server/account-deletion.ts";
 import { secondaryStorage } from "#/server/secondary-storage.ts";
 
 const githubOptions = {
@@ -66,6 +67,6 @@ export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   account: { encryptOAuthTokens: true, storeAccountCookie: false },
   disabledPaths: ["/get-access-token", "/refresh-token"],
-  plugins: [githubTokenExchange, tanstackStartCookies()],
+  plugins: [githubTokenExchange, accountDeletion, tanstackStartCookies()],
   socialProviders: { github: githubOptions },
 });
