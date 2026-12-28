@@ -21,8 +21,8 @@
     "prepare": "lefthook install"
   },
   "dependencies": {
-    "@base-ui/react": "^1.10.0",
     "@fontsource-variable/geist": "^6.0.1",
+    "@hamur/ui-react": "^0.9.1",
     "@orpc/client": "^1.17.4",
     "@orpc/server": "^1.17.4",
     "@orpc/tanstack-query": "^1.17.4",
@@ -37,6 +37,7 @@
     "cva": "1.0.0-beta.12",
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.96.0",
+    "material-icon-theme": "^5.41.0",
     "misina": "^0.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

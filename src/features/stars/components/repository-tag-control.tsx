@@ -1,7 +1,15 @@
-import { CircleAlertIcon, XIcon } from "lucide-react";
-import type { ChangeEvent } from "react";
+import { CircleAlertIcon, PlusIcon, XIcon } from "lucide-react";
 
 import { Button } from "#/components/ui/button.tsx";
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "#/components/ui/combobox.tsx";
+import { useComboboxAnchor } from "#/hooks/use-combobox-anchor.ts";
 
 export interface RepositoryTag {
   id: string;
@@ -11,10 +19,11 @@ export interface RepositoryTag {
 export interface RepositoryTagControlProps {
   githubRepoId: number;
   repositoryName: string;
-  availableTags: readonly RepositoryTag[];
+  availableTags: readonly RepositoryTag[] | undefined;
   assignedTags: readonly RepositoryTag[];
   isPending?: boolean;
   error?: Error | null;
+  onCreateTag: () => void;
   onAssign: (tagId: string) => Promise<void>;
   onRemove: (tagId: string) => Promise<void>;
 }
@@ -26,31 +35,16 @@ export function RepositoryTagControl({
   assignedTags,
   isPending = false,
   error = null,
+  onCreateTag,
   onAssign,
   onRemove,
 }: RepositoryTagControlProps) {
+  const anchor = useComboboxAnchor();
   const assignedTagIds = new Set(assignedTags.map((tag) => tag.id));
 
-  const unassignedTags = availableTags.filter(
+  const unassignedTags = (availableTags ?? []).filter(
     (tag) => !assignedTagIds.has(tag.id)
   );
-
-  const tagSelectId = `repository-tags-${githubRepoId}`;
-  let emptyOptionLabel = "Add a tag…";
-
-  if (availableTags.length === 0) {
-    emptyOptionLabel = "Create a tag above first";
-  } else if (unassignedTags.length === 0) {
-    emptyOptionLabel = "All tags assigned";
-  }
-
-  function handleAssign(event: ChangeEvent<HTMLSelectElement>) {
-    const tagId = event.currentTarget.value;
-
-    if (tagId) {
-      void onAssign(tagId);
-    }
-  }
 
   return (
     <div
@@ -84,24 +78,54 @@ export function RepositoryTagControl({
         ))}
       </div>
 
-      <label className="sr-only" htmlFor={tagSelectId}>
-        Add tag to {repositoryName}
-      </label>
-      <select
-        aria-label={`Add tag to ${repositoryName}`}
-        className="border-input bg-background text-foreground focus-visible:border-ring focus-visible:ring-ring/50 h-8 w-full min-w-0 rounded-lg border px-2 text-sm outline-none focus-visible:ring-3 sm:max-w-64"
-        disabled={isPending || unassignedTags.length === 0}
-        id={tagSelectId}
-        onChange={handleAssign}
-        value=""
-      >
-        <option value="">{emptyOptionLabel}</option>
-        {unassignedTags.map((tag) => (
-          <option key={tag.id} value={tag.id}>
-            {tag.name}
-          </option>
-        ))}
-      </select>
+      {availableTags?.length === 0 && (
+        <Button
+          className="self-start"
+          disabled={isPending}
+          onClick={onCreateTag}
+          size="sm"
+          type="button"
+          variant="outline"
+        >
+          <PlusIcon aria-hidden="true" data-icon="inline-start" />
+          Create your first tag
+        </Button>
+      )}
+      {availableTags && availableTags.length > 0 && (
+        <Combobox<RepositoryTag>
+          autoHighlight
+          disabled={isPending || unassignedTags.length === 0}
+          items={unassignedTags}
+          itemToStringLabel={(tag) => tag.name}
+          itemToStringValue={(tag) => tag.id}
+          onValueChange={(tag) => {
+            if (tag) {
+              void onAssign(tag.id);
+            }
+          }}
+          value={null}
+        >
+          <ComboboxInput
+            groupRef={anchor}
+            aria-label={`Add tag to ${repositoryName}`}
+            className="w-full sm:max-w-64"
+            id={`repository-tags-${githubRepoId}`}
+            placeholder={
+              unassignedTags.length ? "Add a tag…" : "All tags assigned"
+            }
+          />
+          <ComboboxContent anchor={anchor}>
+            <ComboboxList>
+              {(tag: RepositoryTag) => (
+                <ComboboxItem key={tag.id} value={tag}>
+                  <span className="truncate">{tag.name}</span>
+                </ComboboxItem>
+              )}
+            </ComboboxList>
+            <ComboboxEmpty>No tags match that search.</ComboboxEmpty>
+          </ComboboxContent>
+        </Combobox>
+      )}
 
       {error && (
         <p

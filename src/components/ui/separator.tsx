@@ -1,4 +1,4 @@
-import { Separator as SeparatorPrimitive } from "@base-ui/react/separator";
+import { Separator as SeparatorPrimitive } from "@hamur/ui-react/separator";
 
 import { cn } from "#/lib/cva";
 
