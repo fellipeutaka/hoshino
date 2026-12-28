@@ -143,6 +143,15 @@ function expectPrivateLibraryHidden() {
   ).toBeNull();
 }
 
+function expectNoSignedOutHome() {
+  expect(
+    screen.queryByRole("heading", { name: "Find the project you starred" })
+  ).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Sign in with GitHub" })
+  ).toBeNull();
+}
+
 describe("home library", () => {
   afterEach(() => {
     cleanup();
@@ -421,9 +430,11 @@ describe("home library", () => {
     session.mockReturnValue(check);
 
     fireEvent(window, new PageTransitionEvent("pagehide", { persisted: true }));
+    expectNoSignedOutHome();
     fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
 
     expectPrivateLibraryHidden();
+    expectNoSignedOutHome();
 
     check.resolve(signedIn("Bob"));
     await screen.findByRole("button", { name: "Sign out (Bob)" });
@@ -445,13 +456,24 @@ describe("home library", () => {
     await screen.findByRole("alert");
 
     expectPrivateLibraryHidden();
+    expectNoSignedOutHome();
 
-    session.mockResolvedValueOnce(Response.json(null));
+    const check = createControlledPromise<Response>();
+    session.mockReturnValueOnce(check);
     fireEvent.click(
       screen.getByRole("button", { name: "Retry session check" })
     );
 
+    await screen.findByText("Checking your session…");
+    expectPrivateLibraryHidden();
+    expectNoSignedOutHome();
+
+    check.resolve(Response.json(null));
     await screen.findByRole("button", { name: "Sign in with GitHub" });
+
+    expect(
+      screen.getByRole("heading", { name: "Find the project you starred" })
+    ).toBeTruthy();
 
     expectPrivateLibraryHidden();
 
