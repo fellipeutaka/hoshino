@@ -62,3 +62,7 @@ pnpm exec cf deploy --prebuilt --secrets-file "$SECRETS_FILE"
 ```
 
 For subsequent code-only updates, rebuild with the same production ID and omit the secrets file if bindings are unchanged. Record the version and URL. Verify HTTPS, sign-in, manual sync, filtering, tags and logout. A Worker rollback leaves the database and Durable Object contents in place. Confirm schema compatibility and account for writes before reverting.
+
+## License
+
+Hoshino is licensed under the [MIT License](LICENSE). See the [third-party notices](public/third-party-notices.txt) for the licenses of bundled fonts, icons and other assets.
