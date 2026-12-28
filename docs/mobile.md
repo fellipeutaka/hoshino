@@ -33,3 +33,20 @@ On 28 December 2026, Miniflare served the built Worker and its release manifest 
 - **A regular 320 × 360 CSS pixel Chromium tab** showed eight expected matches after combining search, owner, language and visibility. Assigning a 50-character tag and filtering by it narrowed the result to one. Removing the assignment and deleting the tag restored the eight matches. These actions and navigation through three pages caused no horizontal page overflow.
 
 Installation saved a trip through the browser to reopen the library. The checks did not cover Android installation, physical devices or an external browser handoff through GitHub's consent screen.
+
+## Offline decision for [#69](https://github.com/fellipeutaka/hoshino/issues/69)
+
+**Keep Hoshino online-only.** A custom connection message would help explain a failed launch, but it would still leave the library unavailable. The benefit is too small to justify managing a service worker across releases and account changes.
+
+- **Current behavior.** Cold launches fetch the current document. Worker pages, auth responses, callback redirects and RPC results use `Cache-Control: no-store`. Public assets such as icons and scripts follow browser HTTP caching rules. There is no persistent library or offline expiration period. A verified foreground view can stay visible in memory when connectivity drops. On return, Hoshino hides private content until it verifies the session. A failed check can show public navigation and **Retry session check**.
+- **Static fallback considered.** On network failure for a plain `/` navigation only, show a self-contained public message with a manual reload button. Cache only that versioned file. Never save visited pages, query strings, redirects, API traffic or account state. An example policy would expire it after 24 hours and replace it on each release, deleting old versions on activation. A stale worker could still intercept sensitive requests or delay fixes.
+- **Private offline access needs separate design.** Require opt-in, device and account isolation, local unlock and key protection, a short expiry and a policy for revocation while disconnected. Verify deletion on logout, account change and account deletion, including interrupted cleanup. Keep GitHub sync manual under BR-001.
+
+### Local offline rehearsal
+
+On 28 December 2026, headless Chrome for Testing 159 and Chromium 160 on macOS 27.2.1 used the custom-domain build from `8f4652c` with the cache fix. Miniflare ran on loopback with isolated D1 and AuthStorage, stubbed GitHub OAuth and stars, two synthetic users and a one-second sync cooldown.
+
+1. After an online visit, closing connections to the origin on standalone launch in Chrome produced `ERR_EMPTY_RESPONSE`. When the document arrived before connectivity failed, the session check failed without exposing Alice's library. A fresh offline Chromium tab got `ERR_INTERNET_DISCONNECTED`.
+2. A local proxy truncated the second sync response in Chromium after the Worker reported success. The UI reported failure and kept the foreground snapshot. A simulated history restore hid it. On reconnect, Hoshino rechecked the session and read the stored snapshot. The sync count stayed at two until another click raised it to three. A lost response can still consume the cooldown.
+3. **Offline sign-out failed silently.** Alice's library stayed visible after reconnect. On a shared device, retry online and confirm sign-out before handing it over. After successful sign-out and again after Bob signed in, both browsers hid Alice's private repository and tag. Using Back offline in Chromium also revealed neither.
+4. No service worker, Cache Storage entries or IndexedDB databases appeared. Web Storage contained messaging and scroll state without the tested private values or callback path. Cache-only reads of home and session missed. Session cookies remain necessary. These checks do not cover physical devices, OS previews or live OAuth.
