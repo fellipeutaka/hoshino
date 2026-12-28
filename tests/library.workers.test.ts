@@ -9,7 +9,12 @@ import { star, starTag, user, userTag } from "#/db/schema.ts";
 import router from "#/server/router/index.ts";
 
 import { resetDatabase } from "./fixtures/d1.ts";
-import { secondGithub, signIn, stubSignIn } from "./fixtures/github-auth.ts";
+import {
+  request as authRequest,
+  secondGithub,
+  signIn,
+  stubSignIn,
+} from "./fixtures/github-auth.ts";
 import { githubStarredRepo } from "./fixtures/github-stars.ts";
 
 // Misina captures fetch when the production GitHub client is imported.
@@ -20,12 +25,14 @@ const githubFetch = vi.hoisted(() => {
   return fetch;
 });
 
-async function library() {
-  const cookie = await signIn();
-
+function libraryFor(cookie: string) {
   return createRouterClient(router, {
     context: { headers: new Headers({ cookie }) },
   });
+}
+
+async function library() {
+  return libraryFor(await signIn());
 }
 
 const largeId = 5_000_000_001;
@@ -106,6 +113,49 @@ async function syncWithKeepTag(
   await tags.assign({ githubRepoId: largeId, tagId: tag.id });
 
   return { stars, tag };
+}
+
+async function expectEmptyLibrary({
+  stars,
+  tags,
+}: Awaited<ReturnType<typeof library>>) {
+  await expect(stars.list({})).resolves.toMatchObject({ total: 0, items: [] });
+  await expect(tags.list()).resolves.toStrictEqual([]);
+}
+
+async function syncTaggedSnapshot() {
+  const repos = repositories(6);
+  repos[1].repo.language = "Rust";
+  repos[2].repo.language = "Go";
+  repos[3].repo.owner = { login: "other" };
+  repos[4].repo.archived = true;
+  const pages = serve(repos);
+  const cookie = await signIn();
+  const client = libraryFor(cookie);
+  await expectEmptyLibrary(client);
+
+  expect(pages).toHaveLength(0);
+
+  const { stars, tags } = client;
+  await stars.sync();
+  const tag = await tags.create({ name: "Interesting" });
+  await Promise.all(
+    repos
+      .slice(0, 5)
+      .map(
+        async ({ repo }) =>
+          await tags.assign({ githubRepoId: repo.id, tagId: tag.id })
+      )
+  );
+
+  return { cookie, pages, stars, tag };
+}
+
+async function expectSignedOut(cookie: string) {
+  await authRequest("sign-out", cookie, {});
+  const revoked = await authRequest("get-session", cookie);
+
+  await expect(revoked.json()).resolves.toBeNull();
 }
 
 async function separateLibraries() {
@@ -331,23 +381,7 @@ describe("D1 library", () => {
   });
 
   it("combines owner, language, attribute and tag filters even with large selections", async () => {
-    const { stars, tags } = await library();
-    const repos = repositories(6);
-    repos[1].repo.language = "Rust";
-    repos[2].repo.language = "Go";
-    repos[3].repo.owner = { login: "other" };
-    repos[4].repo.archived = true;
-    serve(repos);
-    await stars.sync();
-    const tag = await tags.create({ name: "Interesting" });
-    await Promise.all(
-      repos
-        .slice(0, 5)
-        .map(
-          async ({ repo }) =>
-            await tags.assign({ githubRepoId: repo.id, tagId: tag.id })
-        )
-    );
+    const { stars, tag } = await syncTaggedSnapshot();
     const extra = Array.from({ length: 105 }, (_, i) => String(i));
 
     const selection = {
@@ -471,6 +505,46 @@ describe("D1 library", () => {
     await expect(stars.list({ isSponsorable: true })).resolves.toMatchObject({
       items: [{ name: "repo-1" }],
     });
+  });
+
+  it("restores the tagged sync snapshot only for the returning account without another sync", async () => {
+    const { cookie, pages, stars, tag } = await syncTaggedSnapshot();
+    const snapshot = await stars.list({});
+
+    expect(snapshot).toMatchObject({
+      total: 6,
+      items: { length: 6, 0: { name: "repo-5", tags: [] } },
+    });
+
+    const selection = {
+      ownerLogin: "fellipeutaka",
+      languages: ["Rust", "TypeScript"],
+      isArchived: false,
+      tagIds: [tag.id],
+    };
+
+    const matches = await stars.list(selection);
+
+    expect(matches).toMatchObject({
+      total: 2,
+      items: [
+        { name: "repo-1", language: "Rust", tags: [tag] },
+        { name: "repo-0", language: "TypeScript", tags: [tag] },
+      ],
+    });
+
+    await expectSignedOut(cookie);
+    stubSignIn(secondGithub, "bob@example.com");
+    await expectEmptyLibrary(await library());
+
+    stubSignIn();
+    const returning = await library();
+
+    await expect(returning.stars.list({})).resolves.toStrictEqual(snapshot);
+    await expect(returning.stars.list(selection)).resolves.toStrictEqual(
+      matches
+    );
+    expect(pages).toStrictEqual([1]);
   });
 
   it("isolates private stars and tags during another user's reconciliation", async () => {
