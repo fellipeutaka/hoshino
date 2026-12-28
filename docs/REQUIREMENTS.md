@@ -75,6 +75,8 @@ Hoshino must launch in standalone mode at `/` and use the current session. The l
 
 [Issue #68](https://github.com/fellipeutaka/hoshino/issues/68) covers [mobile installation, browser fallback and validation](mobile.md). Hoshino requires a connection and checks the session on return before showing the library. Sync remains manual.
 
+Under the [offline policy](mobile.md#offline-decision-for-69) ([#69](https://github.com/fellipeutaka/hoshino/issues/69)), all dynamic Worker responses, including pages, authentication responses, OAuth redirects and RPC results, must include the `no-store` directive in `Cache-Control`. Browsers may cache public static assets such as icons and scripts according to their HTTP headers.
+
 ## Non-Functional Requirements
 
 #### NFR-001: Session cache
