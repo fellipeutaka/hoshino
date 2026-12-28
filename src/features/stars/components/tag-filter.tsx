@@ -9,13 +9,9 @@ import {
   ComboboxList,
   ComboboxValue,
 } from "#/components/ui/combobox.tsx";
+import type { TagFilterValue } from "#/features/stars/lib/tag-filter.ts";
 import type { UserTag } from "#/features/tags/schemas.ts";
 import { useComboboxAnchor } from "#/hooks/use-combobox-anchor.ts";
-
-export interface TagFilterValue {
-  tagIds: string[];
-  includeUntagged: boolean;
-}
 
 interface TagFilterOption {
   kind: "tag" | "untagged";
