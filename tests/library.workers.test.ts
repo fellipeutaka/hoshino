@@ -11,6 +11,7 @@ import router from "#/server/router/index.ts";
 import { resetDatabase } from "./fixtures/d1.ts";
 import { secondGithub, signIn, stubSignIn } from "./fixtures/github-auth.ts";
 import { githubStarredRepo } from "./fixtures/github-stars.ts";
+import { captureSyncDiagnostics } from "./fixtures/sync-diagnostics.ts";
 
 // Misina captures fetch when the production GitHub client is imported.
 const githubFetch = vi.hoisted(() => {
@@ -131,9 +132,27 @@ describe("D1 library", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
+
+  it.each([
+    { failure: undefined, partial: false, outcome: "success" },
+    { failure: "sponsorship", partial: true, outcome: "partial" },
+  ] as const)(
+    "emits only a $outcome sync diagnostic for a private library",
+    async ({ failure, partial, outcome }) => {
+      const { stars } = await library();
+      const repos = repositories(1);
+      repos[0].repo.private = true;
+      serve(repos, failure);
+      const diagnostics = captureSyncDiagnostics();
+
+      await expect(stars.sync()).resolves.toStrictEqual({ count: 1, partial });
+      expect(diagnostics).toStrictEqual([[{ event: "manual_sync", outcome }]]);
+    }
+  );
 
   it("stores both SQLite timestamp defaults and application Dates in microseconds", async () => {
     const updatedAt = new Date("2025-01-01T00:00:00.123Z");
