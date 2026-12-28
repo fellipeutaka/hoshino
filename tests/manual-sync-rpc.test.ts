@@ -10,7 +10,7 @@ import {
   vi,
 } from "vitest";
 
-import { auth } from "#/lib/auth.ts";
+import { auth } from "#/server/auth.ts";
 import { createManualSyncProcedure } from "#/server/router/stars.ts";
 import { createGithubStarredRepoSource } from "#/server/stars/manual-sync-adapters.ts";
 import type { GithubApiResponse } from "#/server/stars/manual-sync-adapters.ts";

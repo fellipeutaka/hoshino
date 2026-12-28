@@ -1,11 +1,13 @@
+import { ORPCError } from "@orpc/server";
 import { and, eq, exists, ilike, inArray, notExists, or } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "#/db/index.ts";
 import { star, starTag } from "#/db/schema.ts";
 import { authorized } from "#/server/middleware/auth.ts";
+import { GithubRateLimitError } from "#/server/stars/github-rate-limit-error.ts";
 import { manualStarSync as productionManualStarSync } from "#/server/stars/manual-sync-adapters.ts";
-import { GithubRateLimitError } from "#/server/stars/manual-sync.ts";
+import { GithubReconnectRequiredError } from "#/server/stars/manual-sync.ts";
 import type { ManualStarSync } from "#/server/stars/manual-sync.ts";
 import { toUserTagSummary } from "#/server/tags/user-tag.ts";
 import type { UserTagSummary } from "#/server/tags/user-tag.ts";
@@ -29,6 +31,11 @@ export function createManualSyncProcedure(
         if (error instanceof GithubRateLimitError) {
           throw errors.GITHUB_RATE_LIMITED({
             data: error.retryAt ? { retryAt: error.retryAt } : {},
+          });
+        }
+        if (error instanceof GithubReconnectRequiredError) {
+          throw new ORPCError("PRECONDITION_FAILED", {
+            message: error.message,
           });
         }
         throw error;

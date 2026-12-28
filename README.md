@@ -40,6 +40,8 @@ If you prefer not to use Tailwind CSS:
 
 ## Deploy to Cloudflare Workers
 
+Before upgrading an existing database through migration `0007`, follow the [GitHub OAuth rollout](docs/github-oauth-rollout.md). Pause traffic before clearing old credentials.
+
 This project uses the Cloudflare Vite plugin (configured in `vite.config.ts`) and `wrangler.jsonc`:
 
 1. Install Wrangler: `npm install -g wrangler`
@@ -72,47 +74,13 @@ import { env } from "#/env";
 console.log(env.VITE_APP_TITLE);
 ```
 
-## Setting up Better Auth
+## Setting up Better Auth and PostgreSQL
 
-1. Generate and set the `BETTER_AUTH_SECRET` environment variable in your `.env.local`:
+Hoshino configures Better Auth in [src/server/auth.ts](src/server/auth.ts). It uses Drizzle with PostgreSQL for users and GitHub account links, and Redis for session caching. Better Auth encrypts GitHub credentials with `BETTER_AUTH_SECRET`. Keep this secret stable across server instances and keep both it and `GITHUB_CLIENT_SECRET` server-only.
 
-   ```bash
-   npx -y @better-auth/cli secret
-   ```
+For a new local database, start the services with `docker compose up -d`. Copy [.env.example](.env.example) to `.env` and fill in the GitHub OAuth app settings and a strong, randomly generated `BETTER_AUTH_SECRET`. The app uses `DATABASE_URL` through the local Neon HTTP proxy. Drizzle Kit uses `DIRECT_DATABASE_URL` to connect directly to PostgreSQL. Run `pnpm run db:migrate` to apply the checked-in migrations.
 
-2. Visit the [Better Auth documentation](https://www.better-auth.com) to unlock the full potential of authentication in your app.
-
-### Adding a Database (Optional)
-
-Better Auth can work in stateless mode, but to persist user data, add a database:
-
-```typescript
-// src/lib/auth.ts
-import { betterAuth } from "better-auth";
-import { Pool } from "pg";
-
-export const auth = betterAuth({
-  database: new Pool({
-    connectionString: process.env.DATABASE_URL,
-  }),
-  // ... rest of config
-});
-```
-
-Then run migrations:
-
-```bash
-npx -y @better-auth/cli migrate
-```
-
-## Setting up Neon
-
-When running the `dev` command, `vite-plugin-neon-new` will identify there is not a database setup. It will then create and seed a claimable database.
-
-It is the same process as [Neon Launchpad](https://neon.new).
-
-> [!IMPORTANT]  
-> Claimable databases expire in 72 hours.
+For an existing database, follow the [GitHub OAuth rollout](docs/github-oauth-rollout.md) before applying migration `0007`. Pause traffic, apply the migration and verify that all old GitHub credentials have been cleared. Deploy the encryption-enabled version everywhere before reopening sign-in. Schema push skips this cleanup.
 
 ## Routing
 
