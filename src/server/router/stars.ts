@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "#/db/index.ts";
 import { star, starTag } from "#/db/schema.ts";
 import { authorized } from "#/server/middleware/auth.ts";
+import { GithubRateLimitError } from "#/server/stars/github-rate-limit-error.ts";
 import { manualStarSync as productionManualStarSync } from "#/server/stars/manual-sync-adapters.ts";
 import { GithubReconnectRequiredError } from "#/server/stars/manual-sync.ts";
 import type { ManualStarSync } from "#/server/stars/manual-sync.ts";
@@ -14,17 +15,32 @@ import type { UserTagSummary } from "#/server/tags/user-tag.ts";
 export function createManualSyncProcedure(
   manualStarSync: ManualStarSync = productionManualStarSync
 ) {
-  return authorized.handler(async ({ context }) => {
-    try {
-      const { count, partial } = await manualStarSync(context.user.id);
-      return { count, partial };
-    } catch (error) {
-      if (error instanceof GithubReconnectRequiredError) {
-        throw new ORPCError("PRECONDITION_FAILED", { message: error.message });
+  return authorized
+    .errors({
+      GITHUB_RATE_LIMITED: {
+        status: 429,
+        message: "GitHub API rate limit exceeded",
+        data: z.object({ retryAt: z.iso.datetime().optional() }),
+      },
+    })
+    .handler(async ({ context, errors }) => {
+      try {
+        const { count, partial } = await manualStarSync(context.user.id);
+        return { count, partial };
+      } catch (error) {
+        if (error instanceof GithubRateLimitError) {
+          throw errors.GITHUB_RATE_LIMITED({
+            data: error.retryAt ? { retryAt: error.retryAt } : {},
+          });
+        }
+        if (error instanceof GithubReconnectRequiredError) {
+          throw new ORPCError("PRECONDITION_FAILED", {
+            message: error.message,
+          });
+        }
+        throw error;
       }
-      throw error;
-    }
-  });
+    });
 }
 
 export const sync = createManualSyncProcedure();

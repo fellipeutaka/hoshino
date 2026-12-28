@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { createStarRepository } from "#/server/stars/manual-sync-adapters.ts";
+import {
+  createGithubStarredRepoSource,
+  createStarRepository,
+} from "#/server/stars/manual-sync-adapters.ts";
 import type { StarRecord } from "#/server/stars/manual-sync-adapters.ts";
+import { createManualStarSync } from "#/server/stars/manual-sync.ts";
 import type { StarredRepo } from "#/server/stars/manual-sync.ts";
+
+import { sixPageGithub } from "./fixtures/github-stars.ts";
 
 const originalRepo = {
   githubRepoId: 42,
@@ -90,6 +96,43 @@ function createTestRepository() {
 }
 
 describe("Star repository", () => {
+  it("stops on page six at a GitHub limit without writing to the tagged snapshot", async () => {
+    const { assignments, records, repository, upsertCalls, markMissingCalls } =
+      createTestRepository();
+    await repository.reconcile("user-a", [originalRepo], true);
+    assignments.set("star-1", ["tag-personal"]);
+    const requests: string[] = [];
+    const sync = createManualStarSync({
+      account: {
+        getAccessToken: async () => await Promise.resolve("server-only-token"),
+      },
+      github: createGithubStarredRepoSource(
+        sixPageGithub(requests, {
+          status: 429,
+          statusText: "Too Many Requests",
+          headers: {
+            Link: '<https://api.github.com/user/starred?page=7>; rel="next"',
+          },
+          data: null,
+        })
+      ),
+      stars: repository,
+    });
+
+    await expect(sync("user-a")).rejects.toMatchObject({
+      name: "GithubRateLimitError",
+    });
+    expect(requests).toHaveLength(6);
+    expect({
+      upserts: upsertCalls(),
+      removals: markMissingCalls(),
+    }).toStrictEqual({ upserts: 1, removals: 1 });
+    expect([...records.values()]).toStrictEqual([
+      { ...originalRepo, userId: "user-a", id: "star-1", isStarred: true },
+    ]);
+    expect(assignments.get("star-1")).toStrictEqual(["tag-personal"]);
+  });
+
   it("updates one user's repository row with current GitHub metadata", async () => {
     const { records, repository } = createTestRepository();
 
