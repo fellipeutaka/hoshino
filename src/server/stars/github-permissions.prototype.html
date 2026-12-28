@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When a private star disappears · Hoshino prototype</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0 auto; max-width: 58rem; padding: 2rem 1rem; color: #202b29; background: #f6f8f7; font: 1rem/1.45 system-ui, sans-serif }
+  h1 { font-size: clamp(1.6rem, 5vw, 2.25rem); letter-spacing: -.035em; margin: .3rem 0 }
+  h2 { font-size: 1.12rem; margin: 0 0 .7rem }
+  p { margin: .4rem 0 1rem; max-width: 77ch }
+  small, dt { color: #52635e; font-size: .87rem }
+  section { margin: 1rem 0; background: white; padding: 1.2rem; border: 1px solid #d6dfdb; border-radius: .7rem }
+  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; margin: 0 }
+  dd { margin: .1rem 0; font-weight: 550 }
+  #note { border-left: .22rem solid #11665a; padding: .5rem .8rem; margin: 1rem 0 0; background: #ecf6f3 }
+  button { cursor: pointer; border: 1px solid #bacac5; background: white; border-radius: .4rem; color: #134f46; padding: .5rem .75rem; font: inherit; font-size: .925rem }
+  button:hover:enabled, button:focus-visible { outline: 2px solid #11665a; outline-offset: 1px }
+  [aria-pressed=true], #steps button:enabled { background: #11665a; border-color: #11665a; color: white }
+  button:disabled { color: #65726d; background: #f6f8f7; cursor: default }
+  #controls, #tabs, #steps { display: flex; flex-wrap: wrap; gap: .5rem }
+  #story { margin-top: 1rem }
+</style>
+<main>
+  <small>HOSHINO / THROWAWAY PROTOTYPE · Synthetic data · Offline</small>
+  <h1>When a private star disappears</h1>
+  <p>Can we hide a private repository when access changes, keep its tag for a safe return, and avoid treating a missing result as an unstar? Try one public star and one tagged private star. The private result is simulated. GitHub’s exact response still needs verification.</p>
+  <section>
+    <h2>What the reader can see</h2>
+    <dl id="reader"></dl>
+    <h2 style="margin-top:1.3rem">Behind the scenes · simulation only</h2>
+    <dl id="details"></dl>
+    <p role="status" id="note"></p>
+  </section>
+  <section>
+    <h2>Try any change</h2>
+    <div id="controls"></div>
+  </section>
+  <section>
+    <h2>Walk through a case</h2>
+    <p>Choose a tab to reset both stars. Press the highlighted step each time.</p>
+    <div id="tabs" role="group" aria-label="Cases"></div>
+    <p id="story"></p>
+    <div id="steps"></div>
+  </section>
+  <small>Access controls here are proposals. A real server must withhold hidden data from the browser. Nothing is saved or sent.</small>
+</main>
+<script>
+  // One account, one public star and one private star. No GitHub calls.
+  function initial() {
+    return {
+      grant: "Connected", included: true, starred: true,
+      visible: true, tagged: true, last: "Starred", sponsor: "Available",
+      pending: false, deleted: false,
+      note: "The last manual sync found both stars. The private repository has a Reading tag."
+    }
+  }
+
+  function change(state, action) {
+    const s = { ...state }
+    const say = note => ({ ...s, note })
+    if (action === "reset") return initial()
+    if (s.deleted) return say("This account is gone. Only Reset can start a new simulation.")
+    if (action === "erase") return {
+      grant: "Deleted", included: null, starred: null, visible: false, tagged: false,
+      last: "Erased", sponsor: "Erased", pending: false, deleted: true,
+      note: "Local identity, sessions, tokens, stars and tags erased. GitHub stars are unchanged."
+    }
+    if (action === "revoke" || action === "expired") {
+      s.grant = action === "revoke" ? "Revoked" : "Reconnect required"
+      s.pending = s.visible = false
+      return say("Session closed and credentials cleared. No library reads or sync until sign-in.")
+    }
+    if (action === "connect") {
+      s.grant = "Connected"
+      s.pending = s.visible = false
+      return say("Same GitHub identity verified. Check private access again on manual sync.")
+    }
+    if (action === "exclude" || action === "include") {
+      s.included = action === "include"
+      s.pending = s.visible = false
+      return say(s.included ? "Access may be back. Sync to verify before showing anything private."
+        : "Hide private details immediately and cancel any pending sync. The tag stays protected.")
+    }
+    if (action === "unstar") {
+      s.starred = false
+      return say("The user removed the private star on GitHub. The last sync is unchanged.")
+    }
+    if (s.grant !== "Connected") return say("Blocked. Sign in again before using GitHub.")
+    if (action === "refresh") {
+      s.pending = false
+      return say("Replaced both expiring credentials. Any unfinished sync must restart.")
+    }
+    if (action === "start") {
+      if (s.pending) return say("A sync is in progress. A second one cannot start.")
+      s.pending = true
+      return say("Fetching pages. The saved snapshot has not changed.")
+    }
+    if (action === "finish" && !s.pending) return say("Discarded. No current sync can accept these results.")
+    if (action === "limit") {
+      s.pending = false
+      return say("A page was rate limited. Discard all pages and retry manually later. No change to saved stars or tags.")
+    }
+    if (action === "forget") {
+      s.tagged = false
+      return say("Retention ended. The private tag assignment was erased.")
+    }
+    if (action === "finish" || action === "sync" || action === "unknown") {
+      if (s.pending && action !== "finish") return say("Finish the current sync first.")
+      s.pending = false
+      s.sponsor = action === "unknown" ? "Unknown · partial" : "Available"
+      s.visible = s.included && s.starred
+      if (!s.included) {
+        s.last = "Unknown · access lost"
+        return say("Only the public star arrived. No proof of an unstar. Sponsor lookup cannot change visibility.")
+      }
+      s.last = s.starred ? "Starred" : "Unstarred"
+      if (!s.starred) return say("All pages finished and access to this same repository was independently confirmed. Archive the missing star.")
+      return say(action === "unknown" ? "Both stars arrived. Only sponsor details are missing."
+        : "Both stars verified. Only retained tag assignments can return.")
+    }
+    return s
+  }
+</script>
+<script>
+  const labels = {
+    sync: "Sync now", unknown: "Sync without sponsor details", exclude: "Remove private access",
+    include: "Restore private access", unstar: "Unstar on GitHub", start: "Start a slow sync",
+    finish: "Deliver delayed results", limit: "Hit a page limit", refresh: "Rotate credentials",
+    expired: "Fail renewal permanently", revoke: "Revoke authorization", connect: "Sign in again",
+    forget: "Expire tag retention", erase: "Delete local account", reset: "Reset"
+  }
+  const cases = [
+    ["Limited access", "The installation now excludes the private repository. Either sponsor result must leave it hidden. Restore access and verify the tag returns.", ["exclude","sync","unknown","include","sync"]],
+    ["Normal sync", "Renew both credentials, then fetch both stars. Sponsor details can fail independently.", ["refresh","sync","unknown"]],
+    ["True unstar", "Remove a star on GitHub. A failed page cannot confirm removal. A complete sync with verified access can.", ["unstar","start","limit","sync"]],
+    ["Late results", "Access narrows during a sync. An old response must never bring private details back.", ["start","exclude","finish","sync"]],
+    ["Revoke", "Try syncing after revocation. Reconnect as the same person and verify access again.", ["revoke","sync","connect","sync"]],
+    ["Deletion", "Renewal fails. Allow the private tag to expire after reconnection, then delete the account. Try to load old data.", ["expired","connect","forget","sync","erase","sync"]]
+  ]
+  const byId = id => document.getElementById(id)
+  let state, selected, step
+  function button(target, text, run) {
+    const b = document.createElement("button")
+    b.textContent = text
+    b.onclick = run
+    byId(target).append(b)
+    return b
+  }
+  function fields(target, values) {
+    byId(target).replaceChildren()
+    for (const [key,value] of Object.entries(values)) {
+      const group = document.createElement("div")
+      for (const [tag,text] of [["dt",key],["dd",value]]) {
+        const item = document.createElement(tag)
+        item.textContent = text
+        group.append(item)
+      }
+      byId(target).append(group)
+    }
+  }
+  function render() {
+    const s = state, open = s.grant === "Connected"
+    fields("reader", {
+      "Visible stars": open ? (s.visible ? "2 · public and private" : "1 · public only") : "Library locked",
+      "Repositories": open ? (s.visible ? "Atlas, Finch" : "Atlas") : "—",
+      "Visible assignments": s.visible && s.tagged ? "Reading on Finch" : "None"
+    })
+    fields("details", {
+      "GitHub authorization": s.grant,
+      "Private repository selection": s.deleted ? "—" : s.included ? "Included" : "Excluded",
+      "Private star on GitHub": s.deleted ? "—" : s.starred ? "Still starred" : "Removed",
+      "Last private sync finding": s.last,
+      "Private tag assignment": !s.tagged ? "Erased" : s.visible ? "Attached" : "Hidden · retained temporarily",
+      "Public sponsor details": s.sponsor,
+      "Manual sync": s.pending ? "Waiting for pages" : "Idle"
+    })
+    byId("note").textContent = s.note
+    Array.from(byId("tabs").children).forEach((b,i) => b.setAttribute("aria-pressed", i === selected))
+    byId("steps").replaceChildren()
+    byId("story").textContent = selected === null ? "Free play. Choose a case to restart." : cases[selected][1]
+    if (selected === null) return
+    const actions = cases[selected][2]
+    actions.forEach((action,i) => {
+      const b = button("steps", (i < step ? "✓ " : (i+1) + ". ") + labels[action], () => {
+        state = change(state, action)
+        step++
+        render()
+      })
+      b.disabled = step !== i
+    })
+    if (step === actions.length) button("steps", "Run again", () => start(selected))
+  }
+  function start(i) {
+    state = initial()
+    selected = i
+    step = 0
+    render()
+  }
+  for (const [action,label] of Object.entries(labels)) {
+    button("controls", label, () => {
+      selected = null
+      state = change(state, action)
+      render()
+    })
+  }
+  cases.forEach(([name],i) => button("tabs", name, () => start(i)))
+  start(0)
+</script>
+</html>
