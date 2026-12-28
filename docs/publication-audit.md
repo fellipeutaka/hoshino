@@ -1,6 +1,6 @@
 # Publication audit
 
-**Keep the repository private pending a maintainer decision on privacy.** Discuss the finding and agree on any remediation in a private channel. Repeat the affected checks after remediation. A history rewrite or visibility change requires separate approval.
+**The maintainer decided to keep the repository private and plan removal of the identified data as a separate step.** Removal is pending and blocks publication. Repeat the affected checks after removal. Rewriting history and making the repository public each require separate approval.
 
 ## Git review on 2026-12-28
 
