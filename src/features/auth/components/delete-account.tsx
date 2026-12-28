@@ -1,10 +1,12 @@
 import { AlertDialog } from "@hamur/ui-react/alert-dialog";
-import { useQueryClient } from "@tanstack/react-query";
-import { getGlobalBroadcastChannel } from "better-auth/client";
 import { useRef, useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
 import { toast } from "#/components/ui/toast.tsx";
+import {
+  invalidateSession,
+  signInWithGitHub,
+} from "#/features/auth/lib/session.ts";
 import { authClient } from "#/lib/auth-client.ts";
 
 interface DeleteAccountProps {
@@ -14,8 +16,6 @@ interface DeleteAccountProps {
 
 export function DeleteAccount({ name, sessionId }: DeleteAccountProps) {
   const cancel = useRef<HTMLButtonElement>(null);
-
-  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
 
   const [phase, setPhase] = useState<"ready" | "pending" | "sign-in" | "error">(
@@ -36,36 +36,26 @@ export function DeleteAccount({ name, sessionId }: DeleteAccountProps) {
         body: { sessionId },
       });
 
-      if (
-        error?.status === 401 ||
-        error?.status === 403 ||
-        error?.code === "SIGN_IN_TO_RETRY"
-      ) {
-        setPhase("sign-in");
+      const signedOut =
+        error?.status === 401 || error?.code === "SIGN_IN_TO_RETRY";
 
-        return;
-      }
-
-      if (data?.success !== true) {
-        setPhase("error");
+      if (!signedOut && data?.success !== true) {
+        setPhase(error?.status === 403 ? "sign-in" : "error");
 
         return;
       }
 
       setOpen(false);
-      queryClient.clear();
-      const { session } = authClient.$store.atoms;
-      session.set({ ...session.get(), data: null, isPending: false });
-      authClient.$store.notify("$sessionSignal");
-      getGlobalBroadcastChannel().post({
-        event: "session",
-        data: { trigger: "signout" },
-        clientId: crypto.randomUUID(),
-      });
-      toast.add({
-        type: "success",
-        title: "Your Hoshino account was deleted.",
-      });
+      invalidateSession();
+      toast.add(
+        signedOut
+          ? {
+              type: "warning",
+              title:
+                "We could not confirm deletion. Sign in again to check your account and retry if needed.",
+            }
+          : { type: "success", title: "Your Hoshino account was deleted." }
+      );
     } catch {
       setPhase("error");
     }
@@ -85,7 +75,7 @@ export function DeleteAccount({ name, sessionId }: DeleteAccountProps) {
         Delete account
       </AlertDialog.Trigger>
       <AlertDialog.Portal>
-        <AlertDialog.Backdrop className="fixed inset-0 z-40 bg-black/50" />
+        <AlertDialog.Backdrop className="bg-foreground/50 fixed inset-0 z-40" />
         <AlertDialog.Popup
           className="bg-background text-foreground fixed top-1/2 left-1/2 z-50 flex max-h-[90dvh] w-[min(28rem,calc(100%-2rem))] -translate-1/2 flex-col gap-4 overflow-y-auto rounded-xl border p-6 shadow-lg"
           initialFocus={cancel}
@@ -93,13 +83,13 @@ export function DeleteAccount({ name, sessionId }: DeleteAccountProps) {
           <AlertDialog.Title className="text-lg font-semibold">
             Delete your Hoshino account?
           </AlertDialog.Title>
-          <AlertDialog.Description className="text-muted-foreground text-sm">
+          <AlertDialog.Description className="text-foreground text-sm">
             This permanently deletes the Hoshino profile for {name}, stored
             GitHub credentials, synced repositories, private tags and
             assignments. You’ll be signed out on every device. Signing in again
             starts an empty library.
           </AlertDialog.Description>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-foreground text-sm">
             Your GitHub account, repositories and stars stay unchanged. To
             revoke access, open{" "}
             <a
@@ -133,15 +123,7 @@ export function DeleteAccount({ name, sessionId }: DeleteAccountProps) {
               Cancel
             </AlertDialog.Close>
             {phase === "sign-in" ? (
-              <Button
-                type="button"
-                onClick={() => {
-                  void authClient.signIn.social({
-                    provider: "github",
-                    callbackURL: "/",
-                  });
-                }}
-              >
+              <Button type="button" onClick={signInWithGitHub}>
                 Sign in again with GitHub
               </Button>
             ) : (

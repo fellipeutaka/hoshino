@@ -31,9 +31,16 @@ export class AuthStorage extends DurableObject {
     this.sql.exec("DELETE FROM entries WHERE key = ?", key);
   }
 
-  async revokeUserSessions(userId: string, lifetime: number) {
-    const now = Date.now();
-    const expiresAt = now + lifetime * 1000;
+  async beginAccountDeletion(userId: string, lifetime: number) {
+    const blocked = `deleting-account-${userId}`;
+    const expiresAt = Date.now() + lifetime * 1000;
+    await this.#scheduleCleanup(expiresAt);
+
+    // Only the request that installed the guard may release it on failure.
+    if (this.get(blocked)) {
+      return false;
+    }
+
     // Better Auth stores the session index and token records independently.
     // Match the owner too, so a concurrent index update cannot hide a device.
     this.ctx.storage.transactionSync(() => {
@@ -43,16 +50,34 @@ export class AuthStorage extends DurableObject {
         `active-sessions-${userId}`,
         userId
       );
-      // Better Auth checks this cutoff on every read, including refreshes
-      // that started before deletion and wrote their cached session late.
+      // Keep rejecting late writes until any session issued during deletion
+      // has expired. A creation-time cutoff alone misses concurrent sign-ins.
+      // The cutoff also covers reads that already fetched a cached token.
       this.sql.exec(
-        "INSERT OR REPLACE INTO entries (key, value, expires_at) VALUES (?, ?, ?)",
+        `INSERT OR REPLACE INTO entries (key, value, expires_at)
+         VALUES (?, '1', ?), (?, ?, ?)`,
+        blocked,
+        expiresAt,
         `revoked-sessions-before-${userId}`,
-        String(now + 1),
+        String(Date.now() + 1),
         expiresAt
       );
     });
-    await this.#scheduleCleanup(expiresAt);
+
+    return true;
+  }
+
+  cancelAccountDeletion(userId: string) {
+    // D1 may still be unavailable. Let a fresh sign-in retry, but revoke
+    // everything started before the failure, including in-flight callbacks.
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec(
+        "UPDATE entries SET value = ? WHERE key = ?",
+        String(Date.now() + 1),
+        `revoked-sessions-before-${userId}`
+      );
+      this.delete(`deleting-account-${userId}`);
+    });
   }
 
   getAndDelete(key: string) {
@@ -68,10 +93,17 @@ export class AuthStorage extends DurableObject {
   async set(key: string, value: string, ttl?: number) {
     const expiresAt = ttl === undefined ? null : Date.now() + ttl * 1000;
     this.sql.exec(
-      "INSERT OR REPLACE INTO entries (key, value, expires_at) VALUES (?, ?, ?)",
+      `INSERT OR REPLACE INTO entries (key, value, expires_at)
+       SELECT ?1, ?2, ?3 WHERE NOT EXISTS (
+         SELECT 1 FROM entries WHERE key = 'deleting-account-' || CASE
+           WHEN ?1 LIKE 'active-sessions-%' THEN substr(?1, length('active-sessions-') + 1)
+           WHEN json_valid(?2) THEN json_extract(?2, '$.session.userId')
+         END AND expires_at > ?4
+       )`,
       key,
       value,
-      expiresAt
+      expiresAt,
+      Date.now()
     );
 
     if (expiresAt !== null) {

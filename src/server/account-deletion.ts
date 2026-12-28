@@ -13,6 +13,25 @@ import { resolveAuthStorageStub } from "#/server/secondary-storage.ts";
 
 const recentSignIn = 5 * 60_000;
 
+async function deleteAccount(userId: string, lifetime: number) {
+  const storage = await resolveAuthStorageStub();
+
+  if (!(await storage.beginAccountDeletion(userId, lifetime))) {
+    return false;
+  }
+
+  try {
+    // One D1 statement cascades to credentials, stars, tags and assignments.
+    await db.delete(user).where(eq(user.id, userId));
+  } catch {
+    await storage.cancelAccountDeletion(userId);
+
+    return false;
+  }
+
+  return true;
+}
+
 export const accountDeletion = {
   id: "account-deletion",
   endpoints: {
@@ -36,11 +55,10 @@ export const accountDeletion = {
           throw ctx.error("FORBIDDEN");
         }
 
-        // Revocation goes first. If D1 fails, signing back in permits a retry
-        // without ever leaving live sessions for a deleted account.
+        let deleted: boolean;
+
         try {
-          const storage = await resolveAuthStorageStub();
-          await storage.revokeUserSessions(
+          deleted = await deleteAccount(
             session.userId,
             ctx.context.sessionConfig.expiresIn
           );
@@ -48,18 +66,14 @@ export const accountDeletion = {
           throw ctx.error("SERVICE_UNAVAILABLE");
         }
 
-        try {
-          // One D1 statement cascades to credentials, stars, tags and assignments.
-          await db.delete(user).where(eq(user.id, session.userId));
-        } catch {
-          deleteSessionCookie(ctx);
+        deleteSessionCookie(ctx);
+
+        if (!deleted) {
           throw ctx.error("SERVICE_UNAVAILABLE", {
             code: "SIGN_IN_TO_RETRY",
             message: "Sign in again to retry account deletion.",
           });
         }
-
-        deleteSessionCookie(ctx);
 
         return await ctx.json({ success: true });
       }

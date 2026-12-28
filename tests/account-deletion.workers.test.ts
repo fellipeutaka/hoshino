@@ -26,6 +26,27 @@ const githubFetch = vi.hoisted(() => {
   return fetch;
 });
 
+function beforeNextD1Write(interleave: () => Promise<void>) {
+  const prepare = db.$client.prepare.bind(db.$client);
+  vi.spyOn(db.$client, "prepare").mockImplementationOnce((sql) => {
+    const statement = prepare(sql);
+    const bind = statement.bind.bind(statement);
+    vi.spyOn(statement, "bind").mockImplementationOnce((...values) => {
+      const bound = bind(...values);
+      const run = bound.run.bind(bound);
+      vi.spyOn(bound, "run").mockImplementationOnce(async () => {
+        await interleave();
+
+        return await run();
+      });
+
+      return bound;
+    });
+
+    return statement;
+  });
+}
+
 async function signedIn() {
   const cookie = await signIn();
   const response = await request("get-session", cookie);
@@ -59,6 +80,7 @@ describe("Hoshino account deletion", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -130,27 +152,86 @@ describe("Hoshino account deletion", () => {
     await expect(db.select().from(user)).resolves.toStrictEqual([]);
   });
 
-  it("rejects a delayed session refresh written after the account was deleted", async () => {
+  it("rejects a concurrent sign-in between session revocation and the D1 cascade", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
     const alice = await signedIn();
-    const storage = exports.AuthStorage.getByName("better-auth");
+    let concurrent = "";
 
-    const cached = await runInDurableObject(storage, (_, state) =>
-      state.storage.sql
-        .exec<{ key: string; value: string }>(
-          `SELECT key, value FROM entries WHERE CASE WHEN json_valid(value)
-          THEN json_extract(value, '$.session.userId') END = ?`,
-          alice.userId
-        )
-        .one()
-    );
+    // Run a real second callback just before the isolated D1 delete executes.
+    beforeNextD1Write(async () => {
+      vi.setSystemTime(Date.now() + 1000);
+      concurrent = await signIn();
+    });
 
     await expect(alice.remove()).resolves.toMatchObject({ status: 200 });
+    expect(concurrent).not.toBe("");
 
-    await storage.set(cached.key, cached.value, 600);
-
-    const session = await request("get-session", alice.cookie);
+    const session = await request("get-session", concurrent);
 
     await expect(session.json()).resolves.toBeNull();
+  });
+
+  it.each(["refresh", "new sign-in"])(
+    "rejects a delayed %s written after the account was deleted",
+    async (kind) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const alice = await signedIn();
+      const storage = exports.AuthStorage.getByName("better-auth");
+
+      const cached = await runInDurableObject(storage, (_, state) =>
+        state.storage.sql
+          .exec<{ key: string; value: string }>(
+            `SELECT key, value FROM entries WHERE CASE WHEN json_valid(value)
+          THEN json_extract(value, '$.session.userId') END = ?`,
+            alice.userId
+          )
+          .one()
+      );
+
+      await expect(alice.remove()).resolves.toMatchObject({ status: 200 });
+
+      let { value } = cached;
+
+      if (kind === "new sign-in") {
+        vi.setSystemTime(Date.now() + 1000);
+
+        const entry = z
+          .object({ session: z.looseObject({}), user: z.looseObject({}) })
+          .parse(JSON.parse(value));
+
+        value = JSON.stringify({
+          ...entry,
+          session: { ...entry.session, createdAt: new Date() },
+        });
+      }
+
+      await storage.set(cached.key, value, 600);
+
+      const session = await request("get-session", alice.cookie);
+
+      await expect(session.json()).resolves.toBeNull();
+    }
+  );
+
+  it("allows a fresh sign-in once D1 recovers from an outage during deletion", async () => {
+    const alice = await signedIn();
+
+    const outage = vi.spyOn(db.$client, "prepare").mockImplementation(() => {
+      throw new Error("synthetic D1 outage");
+    });
+
+    const failure = await alice.remove();
+    outage.mockRestore();
+
+    expect(failure.status).toBe(503);
+    await expect(failure.json()).resolves.toMatchObject({
+      code: "SIGN_IN_TO_RETRY",
+    });
+
+    const retry = await signedIn();
+
+    expect(retry.userId).toBe(alice.userId);
+    await expect(retry.remove()).resolves.toMatchObject({ status: 200 });
   });
 
   it("reports a failed D1 cascade and permits retry after a new sign-in", async () => {
