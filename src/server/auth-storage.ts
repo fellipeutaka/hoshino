@@ -1,5 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 
+const liveEntry = "key = ? AND (expires_at IS NULL OR expires_at > ?)";
+
 export class AuthStorage extends DurableObject {
   private readonly sql = this.ctx.storage.sql;
 
@@ -17,11 +19,11 @@ export class AuthStorage extends DurableObject {
 
   get(key: string) {
     const [entry] = this.sql.exec<{ value: string }>(
-      "SELECT value FROM entries WHERE key = ? AND (expires_at IS NULL OR expires_at > ?)",
+      `SELECT value FROM entries WHERE ${liveEntry}`,
       key,
       Date.now()
     );
-    return entry?.value ?? null;
+    return entry?.value;
   }
 
   delete(key: string) {
@@ -30,11 +32,11 @@ export class AuthStorage extends DurableObject {
 
   getAndDelete(key: string) {
     const [entry] = this.sql.exec<{ value: string }>(
-      "DELETE FROM entries WHERE key = ? AND (expires_at IS NULL OR expires_at > ?) RETURNING value",
+      `DELETE FROM entries WHERE ${liveEntry} RETURNING value`,
       key,
       Date.now()
     );
-    return entry?.value ?? null;
+    return entry?.value;
   }
 
   async set(key: string, value: string, ttl?: number) {
@@ -54,7 +56,7 @@ export class AuthStorage extends DurableObject {
     // SQLite operations before the first await run in one Durable Object transaction.
     const [counter] = this.sql.exec<{ value: string }>(
       `UPDATE entries SET value = value + 1
-       WHERE key = ? AND (expires_at IS NULL OR expires_at > ?)
+       WHERE ${liveEntry}
        RETURNING value`,
       key,
       Date.now()

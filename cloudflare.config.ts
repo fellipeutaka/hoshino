@@ -7,7 +7,7 @@ export default defineConfig({
   worker: {
     name: "hoshino",
     compatibilityDate: "2025-09-02",
-    compatibilityFlags: ["nodejs_compat"],
+    compatibilityFlags: ["nodejs_compat", "enable_ctx_exports"],
     entrypoint,
     exports: {
       AuthStorage: exports.durableObject({ storage: "sqlite" }),
@@ -18,10 +18,6 @@ export default defineConfig({
       BETTER_AUTH_SECRET: bindings.secret(),
       GITHUB_CLIENT_ID: bindings.secret(),
       GITHUB_CLIENT_SECRET: bindings.secret(),
-      AUTH_STORAGE: bindings.durableObject({
-        worker: "hoshino",
-        exportName: "AuthStorage",
-      }),
     },
   },
 });

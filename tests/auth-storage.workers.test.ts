@@ -4,7 +4,7 @@ import { memoryAdapter } from "better-auth/adapters/memory";
 import { betterAuth } from "better-auth/minimal";
 import { testUtils } from "better-auth/plugins";
 import { runDurableObjectAlarm } from "cloudflare:test";
-import { env } from "cloudflare:workers";
+import { exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { auth } from "#/lib/auth.ts";
@@ -33,12 +33,12 @@ describe("Better Auth secondary storage", () => {
 
   it("cleans up each deadline and stops scheduling alarms when none remain", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    const storage = env.AUTH_STORAGE.getByName("cleanup");
+    const storage = exports.AuthStorage.getByName("cleanup");
     await storage.set("later", "live", 60);
     await storage.set("sooner", "expired", 30);
 
     vi.setSystemTime(Date.now() + 30_000);
-    await expect(storage.getAndDelete("sooner")).resolves.toBeNull();
+    await expect(storage.getAndDelete("sooner")).resolves.toBeUndefined();
     await expect(runDurableObjectAlarm(storage)).resolves.toBeTruthy();
     await expect(storage.get("later")).resolves.toBe("live");
 

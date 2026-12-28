@@ -36,10 +36,10 @@ export default defineConfig({
             main: "./src/server/auth-storage.ts",
             miniflare: {
               compatibilityDate: "2025-09-02",
-              compatibilityFlags: ["nodejs_compat"],
-              durableObjects: {
-                AUTH_STORAGE: { className: "AuthStorage", useSQLite: true },
-              },
+              compatibilityFlags: ["nodejs_compat", "enable_ctx_exports"],
+              additionalUnboundDurableObjects: [
+                { className: "AuthStorage", useSQLite: true },
+              ],
             },
           }),
         ],
