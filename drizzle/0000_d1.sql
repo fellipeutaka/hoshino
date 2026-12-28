@@ -11,7 +11,7 @@ CREATE TABLE `account` (
 	`refresh_token_expires_at` integer,
 	`scope` text,
 	`password` text,
-	`created_at` integer DEFAULT (cast(round(unixepoch('subsec') * 1000) as integer)) NOT NULL,
+	`created_at` integer DEFAULT (cast(round(unixepoch('subsec') * 1000) as integer) * 1000) NOT NULL,
 	`updated_at` integer NOT NULL,
 	FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade
 );
@@ -38,7 +38,7 @@ CREATE TABLE `star` (
 	`starred_at` integer NOT NULL,
 	`is_starred` integer DEFAULT true NOT NULL,
 	`sync_id` text,
-	`synced_at` integer DEFAULT (cast(round(unixepoch('subsec') * 1000) as integer)) NOT NULL,
+	`synced_at` integer DEFAULT (cast(round(unixepoch('subsec') * 1000) as integer) * 1000) NOT NULL,
 	FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
@@ -48,7 +48,7 @@ CREATE TABLE `star_tag` (
 	`user_id` text NOT NULL,
 	`star_id` text NOT NULL,
 	`tag_id` text NOT NULL,
-	`created_at` integer DEFAULT (cast(round(unixepoch('subsec') * 1000) as integer)) NOT NULL,
+	`created_at` integer DEFAULT (cast(round(unixepoch('subsec') * 1000) as integer) * 1000) NOT NULL,
 	PRIMARY KEY(`star_id`, `tag_id`),
 	FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`star_id`,`user_id`) REFERENCES `star`(`id`,`user_id`) ON UPDATE no action ON DELETE cascade,
@@ -62,8 +62,8 @@ CREATE TABLE `user` (
 	`email` text NOT NULL,
 	`email_verified` integer DEFAULT false NOT NULL,
 	`image` text,
-	`created_at` integer DEFAULT (cast(round(unixepoch('subsec') * 1000) as integer)) NOT NULL,
-	`updated_at` integer DEFAULT (cast(round(unixepoch('subsec') * 1000) as integer)) NOT NULL
+	`created_at` integer DEFAULT (cast(round(unixepoch('subsec') * 1000) as integer) * 1000) NOT NULL,
+	`updated_at` integer DEFAULT (cast(round(unixepoch('subsec') * 1000) as integer) * 1000) NOT NULL
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `user_email_unique` ON `user` (`email`);--> statement-breakpoint
@@ -72,8 +72,8 @@ CREATE TABLE `user_tag` (
 	`user_id` text NOT NULL,
 	`name` text NOT NULL,
 	`normalized_name` text NOT NULL,
-	`created_at` integer DEFAULT (cast(round(unixepoch('subsec') * 1000) as integer)) NOT NULL,
-	`updated_at` integer DEFAULT (cast(round(unixepoch('subsec') * 1000) as integer)) NOT NULL,
+	`created_at` integer DEFAULT (cast(round(unixepoch('subsec') * 1000) as integer) * 1000) NOT NULL,
+	`updated_at` integer DEFAULT (cast(round(unixepoch('subsec') * 1000) as integer) * 1000) NOT NULL,
 	FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
@@ -85,8 +85,8 @@ CREATE TABLE `verification` (
 	`identifier` text NOT NULL,
 	`value` text NOT NULL,
 	`expires_at` integer NOT NULL,
-	`created_at` integer DEFAULT (cast(round(unixepoch('subsec') * 1000) as integer)) NOT NULL,
-	`updated_at` integer DEFAULT (cast(round(unixepoch('subsec') * 1000) as integer)) NOT NULL
+	`created_at` integer DEFAULT (cast(round(unixepoch('subsec') * 1000) as integer) * 1000) NOT NULL,
+	`updated_at` integer DEFAULT (cast(round(unixepoch('subsec') * 1000) as integer) * 1000) NOT NULL
 );
 --> statement-breakpoint
 CREATE INDEX `verification_identifier_idx` ON `verification` (`identifier`);

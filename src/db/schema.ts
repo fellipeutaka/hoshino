@@ -1,5 +1,6 @@
 import { relations, sql } from "drizzle-orm";
 import {
+  customType,
   foreignKey,
   index,
   integer,
@@ -9,8 +10,22 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
-const now = sql`(cast(round(unixepoch('subsec') * 1000) as integer))`;
-const timestamp = (name: string) => integer(name, { mode: "timestamp_ms" });
+const now = sql`(cast(round(unixepoch('subsec') * 1000) as integer) * 1000)`;
+
+function safeMicroseconds(value: number) {
+  if (!Number.isSafeInteger(value)) {
+    throw new RangeError("Timestamp exceeds safe integer microseconds");
+  }
+  return value;
+}
+
+// D1 orders imported timestamps at PostgreSQL precision. Only the application
+// boundary converts them to JavaScript Dates with millisecond precision.
+const timestamp = customType<{ data: Date; driverData: number }>({
+  dataType: () => "integer",
+  toDriver: (date) => safeMicroseconds(date.getTime() * 1000),
+  fromDriver: (value) => new Date(Math.floor(safeMicroseconds(value) / 1000)),
+});
 
 export const user = sqliteTable("user", {
   id: text("id").primaryKey(),

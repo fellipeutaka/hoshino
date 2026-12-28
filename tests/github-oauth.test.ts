@@ -9,6 +9,7 @@ import { db } from "#/db/index.ts";
 import { account as accounts } from "#/db/schema.ts";
 import { sync } from "#/server/router/stars.ts";
 
+import { resetDatabase } from "./fixtures/d1.ts";
 import {
   accessToken,
   refreshToken,
@@ -21,7 +22,6 @@ import {
   callbackRequest,
   signIn,
   stubSignIn,
-  resetDatabase,
   expectNoCredentials,
 } from "./fixtures/github-auth.ts";
 

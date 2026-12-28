@@ -5,15 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { db } from "#/db/index.ts";
-import { star, starTag, userTag } from "#/db/schema.ts";
+import { star, starTag, user, userTag } from "#/db/schema.ts";
 import router from "#/server/router/index.ts";
 
-import {
-  resetDatabase,
-  secondGithub,
-  signIn,
-  stubSignIn,
-} from "./fixtures/github-auth.ts";
+import { resetDatabase } from "./fixtures/d1.ts";
+import { secondGithub, signIn, stubSignIn } from "./fixtures/github-auth.ts";
 import { githubStarredRepo } from "./fixtures/github-stars.ts";
 
 // Misina captures fetch when the production GitHub client is imported.
@@ -87,6 +83,17 @@ function serve(
   return pages;
 }
 
+async function syncWithKeepTag(
+  { stars, tags }: Awaited<ReturnType<typeof library>>,
+  count = 1
+) {
+  serve(repositories(count));
+  await stars.sync();
+  const tag = await tags.create({ name: "Keep" });
+  await tags.assign({ githubRepoId: largeId, tagId: tag.id });
+  return { stars, tag };
+}
+
 describe("D1 library", () => {
   beforeEach(async () => {
     await resetDatabase();
@@ -96,6 +103,23 @@ describe("D1 library", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("stores both SQLite timestamp defaults and application Dates in microseconds", async () => {
+    const updatedAt = new Date("2025-01-01T00:00:00.123Z");
+    const before = Date.now();
+    await db.insert(user).values({
+      id: "alice",
+      email: "alice@example.org",
+      name: "Alice",
+      updatedAt,
+    });
+    const row = await db.$client
+      .prepare("SELECT created_at, updated_at FROM user")
+      .first<{ created_at: number; updated_at: number }>();
+    expect(row?.updated_at).toBe(1_735_689_600_123_000);
+    expect(row?.created_at).toBeGreaterThanOrEqual(before * 1000);
+    expect(row?.created_at).toBeLessThanOrEqual(Date.now() * 1000);
   });
 
   it("syncs six pages and lists all 501 repositories in starred order with millisecond precision", async () => {
@@ -148,13 +172,10 @@ describe("D1 library", () => {
   });
 
   it("marks imported stars inactive on a complete empty sync and keeps their assignments", async () => {
-    const { stars, tags } = await library();
-    serve(repositories(1));
-    await stars.sync();
+    const client = await library();
+    const { stars, tag } = await syncWithKeepTag(client);
     await db.update(star).set({ syncId: null });
     const [original] = await stars.list({});
-    const tag = await tags.create({ name: "Keep" });
-    await tags.assign({ githubRepoId: largeId, tagId: tag.id });
     serve([]);
     await expect(stars.sync()).resolves.toStrictEqual({
       count: 0,
@@ -184,6 +205,19 @@ describe("D1 library", () => {
     await expect(
       stars.list({ search: "Préférence_100%" })
     ).resolves.toMatchObject([{ name: "repo-1" }]);
+  });
+
+  it("matches a Greek sigma at the end of a search within a longer word", async () => {
+    const { stars } = await library();
+    const repos = repositories(2);
+    repos[0].repo.name = "ΚΟΣΜΟΣ";
+    repos[1].repo.description = "Explore κοσμος";
+    serve(repos);
+    await stars.sync();
+    await expect(stars.list({ search: "ΚΟΣ" })).resolves.toMatchObject([
+      { name: "repo-1" },
+      { name: "ΚΟΣΜΟΣ" },
+    ]);
   });
 
   it("combines owner, language, attribute and tag filters even with large selections", async () => {
@@ -243,11 +277,8 @@ describe("D1 library", () => {
   });
 
   it("rolls back earlier writes when a late statement in a snapshot fails", async () => {
-    const { stars, tags } = await library();
-    serve(repositories(1));
-    await stars.sync();
-    const tag = await tags.create({ name: "Keep" });
-    await tags.assign({ githubRepoId: largeId, tagId: tag.id });
+    const client = await library();
+    const { stars } = await syncWithKeepTag(client);
     const before = await stars.list({});
     await db.$client
       .prepare(`
@@ -271,13 +302,8 @@ describe("D1 library", () => {
     });
     const cookie = await signIn();
     const headers = new Headers({ cookie, "content-type": "application/json" });
-    const { stars, tags } = createRouterClient(router, {
-      context: { headers },
-    });
-    serve(repositories(1));
-    await stars.sync();
-    const tag = await tags.create({ name: "Keep" });
-    await tags.assign({ githubRepoId: largeId, tagId: tag.id });
+    const client = createRouterClient(router, { context: { headers } });
+    const { stars } = await syncWithKeepTag(client);
     const before = await stars.list({});
     const pages = serve(repositories(501), "rate-limit");
     const { response } = await new RPCHandler(router).handle(
@@ -303,11 +329,8 @@ describe("D1 library", () => {
   });
 
   it("preserves missing stars and tags during partial enrichment and excludes unknowns from both active filters", async () => {
-    const { stars, tags } = await library();
-    serve(repositories(2));
-    await stars.sync();
-    const tag = await tags.create({ name: "Keep" });
-    await tags.assign({ githubRepoId: largeId, tagId: tag.id });
+    const client = await library();
+    const { stars, tag } = await syncWithKeepTag(client, 2);
     const partial = repositories(1);
     partial[0].repo.name = "updated";
     serve(partial, "sponsorship");

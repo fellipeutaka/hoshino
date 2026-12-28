@@ -97,7 +97,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(cast(round(unixepoch('subsec') * 1000) as integer))"
+          "default": "(cast(round(unixepoch('subsec') * 1000) as integer) * 1000)"
         },
         "updated_at": {
           "name": "updated_at",
@@ -286,7 +286,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(cast(round(unixepoch('subsec') * 1000) as integer))"
+          "default": "(cast(round(unixepoch('subsec') * 1000) as integer) * 1000)"
         }
       },
       "indexes": {
@@ -356,7 +356,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(cast(round(unixepoch('subsec') * 1000) as integer))"
+          "default": "(cast(round(unixepoch('subsec') * 1000) as integer) * 1000)"
         }
       },
       "indexes": {
@@ -470,7 +470,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(cast(round(unixepoch('subsec') * 1000) as integer))"
+          "default": "(cast(round(unixepoch('subsec') * 1000) as integer) * 1000)"
         },
         "updated_at": {
           "name": "updated_at",
@@ -478,7 +478,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(cast(round(unixepoch('subsec') * 1000) as integer))"
+          "default": "(cast(round(unixepoch('subsec') * 1000) as integer) * 1000)"
         }
       },
       "indexes": {
@@ -532,7 +532,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(cast(round(unixepoch('subsec') * 1000) as integer))"
+          "default": "(cast(round(unixepoch('subsec') * 1000) as integer) * 1000)"
         },
         "updated_at": {
           "name": "updated_at",
@@ -540,7 +540,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(cast(round(unixepoch('subsec') * 1000) as integer))"
+          "default": "(cast(round(unixepoch('subsec') * 1000) as integer) * 1000)"
         }
       },
       "indexes": {
@@ -624,7 +624,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(cast(round(unixepoch('subsec') * 1000) as integer))"
+          "default": "(cast(round(unixepoch('subsec') * 1000) as integer) * 1000)"
         },
         "updated_at": {
           "name": "updated_at",
@@ -632,7 +632,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(cast(round(unixepoch('subsec') * 1000) as integer))"
+          "default": "(cast(round(unixepoch('subsec') * 1000) as integer) * 1000)"
         }
       },
       "indexes": {

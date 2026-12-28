@@ -1,5 +1,6 @@
 import { ORPCError } from "@orpc/server";
 import { and, eq, exists, inArray, notExists, or, sql } from "drizzle-orm";
+import { caseFold } from "unicode-case-folding";
 import { z } from "zod";
 
 import { db } from "#/db/index.ts";
@@ -96,6 +97,10 @@ function selectedValues(values: string[]) {
   return sql`(select value from json_each(${JSON.stringify(values)}))`;
 }
 
+function includesSearchTerm(text: string | null, term: string) {
+  return text !== null && caseFold(text.normalize()).includes(term);
+}
+
 const listStarsFromDatabase: ListStars = async ({
   userId,
   search,
@@ -174,12 +179,12 @@ const listStarsFromDatabase: ListStars = async ({
 
   // SQLite LIKE folds ASCII only and D1 limits pattern length. Apply literal
   // Unicode search in the Worker after D1 has scoped and filtered the library.
-  const term = search?.normalize().toLowerCase();
+  const term = search && caseFold(search.normalize());
   const matches = term
     ? stars.filter(
         ({ name, description }) =>
-          name.normalize().toLowerCase().includes(term) ||
-          description?.normalize().toLowerCase().includes(term)
+          includesSearchTerm(name, term) ||
+          includesSearchTerm(description, term)
       )
     : stars;
   return matches.map(({ tagAssignments, ...starRow }) => ({

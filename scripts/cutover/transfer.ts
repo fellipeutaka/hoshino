@@ -33,6 +33,22 @@ export const snapshotSchema = z.record(z.string(), z.array(rowSchema));
 type Row = z.infer<typeof rowSchema>;
 type Query = (sql: string, params: string[]) => Promise<Row[]>;
 
+const postgresTimestamp = z.iso
+  .datetime({ local: true })
+  .regex(/T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?$/u);
+
+function epochMicroseconds(value: Row[string]) {
+  // PostgreSQL stores UTC wall time. Keep the fraction out of Date.parse,
+  // which discards everything after the third decimal place.
+  const [seconds, fraction = ""] = postgresTimestamp.parse(value).split(".");
+  const microseconds =
+    Date.parse(`${seconds}Z`) * 1000 + Number(fraction.padEnd(6, "0"));
+  if (!Number.isSafeInteger(microseconds)) {
+    throw new TransferError("Timestamp exceeds safe integer microseconds");
+  }
+  return microseconds;
+}
+
 function convert(
   value: Row[string],
   field: { dataType: string; notNull: boolean }
@@ -41,10 +57,9 @@ function convert(
     return null;
   }
   switch (field.dataType) {
-    case "date": {
-      // PostgreSQL timestamp without time zone stored UTC wall time.
-      const timestamp = z.iso.datetime({ local: true }).parse(value);
-      return z.int().parse(Date.parse(`${timestamp}Z`));
+    case "custom": {
+      // The schema's only custom type is a UTC microsecond timestamp.
+      return epochMicroseconds(value);
     }
     case "boolean": {
       return Number(z.boolean().parse(value));

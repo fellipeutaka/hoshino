@@ -1,12 +1,15 @@
+import { call } from "@orpc/server";
 import { symmetricEncrypt } from "better-auth/crypto";
-import { describe, beforeEach, expect, it } from "vitest";
+import { describe, beforeEach, expect, it, vi } from "vitest";
 import type { z } from "zod";
 
 import { db } from "#/db/index.ts";
+import { list } from "#/server/router/stars.ts";
 
 import { transfer } from "../scripts/cutover/transfer.ts";
 import type { rowSchema } from "../scripts/cutover/transfer.ts";
-import { resetDatabase } from "./fixtures/github-auth.ts";
+import { resetDatabase } from "./fixtures/d1.ts";
+import { request, signIn, stubSignIn } from "./fixtures/github-auth.ts";
 
 const secret = "synthetic-cutover-secret";
 const timestamps = {
@@ -125,11 +128,55 @@ describe("Neon to D1 cutover", () => {
       {
         github_repo_id: 5_000_000_001,
         is_starred: 0,
-        starred_at: 1_735_689_600_345,
+        starred_at: 1_735_689_600_345_000,
         is_template: null,
         tag_id: "t",
       },
     ]);
+  });
+
+  it("preserves stars one microsecond apart and lists them in order as Dates", async ({
+    onTestFinished,
+  }) => {
+    const source = await snapshot();
+    source.account[0].created_at = "2025-01-01T00:00:00.987654";
+    source.star[0].is_starred = true;
+    source.star[0].starred_at = "2025-01-01T00:00:00.123456";
+    source.star[1].starred_at = "2025-01-01T00:00:00.123457";
+    await transfer(source, query, secret, "import");
+    await expect(
+      query("SELECT id, starred_at FROM star ORDER BY starred_at DESC", [])
+    ).resolves.toStrictEqual([
+      { id: "s2", starred_at: 1_735_689_600_123_457 },
+      { id: "s1", starred_at: 1_735_689_600_123_456 },
+    ]);
+
+    stubSignIn(undefined, "alice@example.org");
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const cookie = await signIn();
+    const accounts = await request("list-accounts", cookie);
+    await expect(accounts.json()).resolves.toMatchObject([
+      { id: "a", createdAt: "2025-01-01T00:00:00.987Z" },
+    ]);
+    const headers = new Headers({ cookie });
+    await expect(
+      call(list, {}, { context: { headers } })
+    ).resolves.toMatchObject([
+      { id: "s2", starredAt: new Date("2025-01-01T00:00:00.123Z") },
+      { id: "s1", starredAt: new Date("2025-01-01T00:00:00.123Z") },
+    ]);
+  });
+
+  it("rejects timestamps beyond safe integer microseconds before writing any rows", async () => {
+    const source = await snapshot();
+    // One microsecond beyond Number.MAX_SAFE_INTEGER.
+    source.star_tag[0].created_at = "2255-06-05T23:47:34.740992";
+    await expect(transfer(source, query, secret, "import")).rejects.toThrow(
+      "safe integer microseconds"
+    );
+    await expect(query("SELECT id FROM user", [])).resolves.toStrictEqual([]);
   });
 
   it("rejects an incomplete library and resumes only while the existing data matches", async () => {

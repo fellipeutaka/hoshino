@@ -1,23 +1,9 @@
 import { symmetricDecrypt } from "better-auth/crypto";
-import { applyD1Migrations, reset } from "cloudflare:test";
-import type { D1Migration } from "cloudflare:test";
-import { expect, inject, vi } from "vitest";
+import { expect, vi } from "vitest";
 import { z } from "zod";
 
 import { env } from "#/config/env.ts";
-import { db } from "#/db/index.ts";
 import { auth } from "#/server/auth.ts";
-
-declare module "vitest" {
-  interface ProvidedContext {
-    migrations: D1Migration[];
-  }
-}
-
-export async function resetDatabase() {
-  await reset();
-  await applyD1Migrations(db.$client, inject("migrations"));
-}
 
 export const accessToken = "synthetic-github-access";
 export const refreshToken = "synthetic-github-refresh";

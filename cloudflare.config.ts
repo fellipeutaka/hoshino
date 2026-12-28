@@ -1,12 +1,10 @@
 import { bindings, defineConfig, exports } from "cf/config";
 
+import { localDatabaseId } from "./src/config/local-d1.ts";
 import * as entrypoint from "./src/server.ts" with { type: "cf-worker" };
 import * as maintenance from "./src/server/maintenance.ts" with { type: "cf-worker" };
 
 const maintenanceMode = process.env.HOSHINO_MAINTENANCE === "1";
-
-// A local-only UUID keeps builds and dry runs independent of a live database.
-const localDatabaseId = "00000000-0000-4000-8000-000000000043";
 
 export default defineConfig(({ mode }) => ({
   accountId: "c8bc185d03fc34fdfa7b7f7635e800f7",

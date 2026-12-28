@@ -14,7 +14,8 @@ import { user } from "#/db/schema.ts";
 import { list } from "#/server/router/stars.ts";
 import { secondaryStorage } from "#/server/secondary-storage.ts";
 
-import { request, resetDatabase } from "./fixtures/github-auth.ts";
+import { resetDatabase } from "./fixtures/d1.ts";
+import { request } from "./fixtures/github-auth.ts";
 
 describe("Better Auth secondary storage", () => {
   afterEach(() => {
