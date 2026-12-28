@@ -30,9 +30,11 @@ export function RepositoryTagControl({
   onRemove,
 }: RepositoryTagControlProps) {
   const assignedTagIds = new Set(assignedTags.map((tag) => tag.id));
+
   const unassignedTags = availableTags.filter(
     (tag) => !assignedTagIds.has(tag.id)
   );
+
   const tagSelectId = `repository-tags-${githubRepoId}`;
   let emptyOptionLabel = "Add a tag…";
 

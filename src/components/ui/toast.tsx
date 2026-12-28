@@ -7,24 +7,30 @@ import {
   OctagonXIcon,
   Loader2Icon,
 } from "lucide-react";
-import * as React from "react";
 
 import { Button } from "#/components/ui/button.tsx";
-import { cn } from "#/lib/utils.ts";
+import { cn } from "#/lib/cva";
 
-const toast = ToastPrimitive.createToastManager();
+// oxlint-disable-next-line react-doctor/only-export-components -- Keep the shadcn public API.
+export const toast = ToastPrimitive.createToastManager();
 const defaultToastAction = <Button variant="outline" size="sm" />;
 const defaultToastClose = <Button variant="ghost" size="icon-sm" />;
 
-function ToastProvider({ ...props }: ToastPrimitive.Provider.Props) {
+export interface ToastProviderProps extends ToastPrimitive.Provider.Props {}
+
+export function ToastProvider({ ...props }: ToastProviderProps) {
   return <ToastPrimitive.Provider {...props} />;
 }
 
-function ToastPortal({ ...props }: ToastPrimitive.Portal.Props) {
+export interface ToastPortalProps extends ToastPrimitive.Portal.Props {}
+
+export function ToastPortal({ ...props }: ToastPortalProps) {
   return <ToastPrimitive.Portal data-slot="toast-portal" {...props} />;
 }
 
-function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
+export interface ToastViewportProps extends ToastPrimitive.Viewport.Props {}
+
+export function ToastViewport({ className, ...props }: ToastViewportProps) {
   return (
     <ToastPrimitive.Viewport
       data-slot="toast-viewport"
@@ -37,7 +43,9 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
   );
 }
 
-function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
+export interface ToastProps extends ToastPrimitive.Root.Props {}
+
+export function Toast({ className, ...props }: ToastProps) {
   return (
     <ToastPrimitive.Root
       data-slot="toast"
@@ -64,7 +72,9 @@ function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
   );
 }
 
-function ToastContent({ className, ...props }: ToastPrimitive.Content.Props) {
+export interface ToastContentProps extends ToastPrimitive.Content.Props {}
+
+export function ToastContent({ className, ...props }: ToastContentProps) {
   return (
     <ToastPrimitive.Content
       data-slot="toast-content"
@@ -77,7 +87,9 @@ function ToastContent({ className, ...props }: ToastPrimitive.Content.Props) {
   );
 }
 
-function ToastTitle({ className, ...props }: ToastPrimitive.Title.Props) {
+export interface ToastTitleProps extends ToastPrimitive.Title.Props {}
+
+export function ToastTitle({ className, ...props }: ToastTitleProps) {
   return (
     <ToastPrimitive.Title
       data-slot="toast-title"
@@ -87,10 +99,13 @@ function ToastTitle({ className, ...props }: ToastPrimitive.Title.Props) {
   );
 }
 
-function ToastDescription({
+export interface ToastDescriptionProps
+  extends ToastPrimitive.Description.Props {}
+
+export function ToastDescription({
   className,
   ...props
-}: ToastPrimitive.Description.Props) {
+}: ToastDescriptionProps) {
   return (
     <ToastPrimitive.Description
       data-slot="toast-description"
@@ -100,11 +115,13 @@ function ToastDescription({
   );
 }
 
-function ToastAction({
+export interface ToastActionProps extends ToastPrimitive.Action.Props {}
+
+export function ToastAction({
   className,
   render = defaultToastAction,
   ...props
-}: ToastPrimitive.Action.Props) {
+}: ToastActionProps) {
   return (
     <ToastPrimitive.Action
       data-slot="toast-action"
@@ -115,12 +132,14 @@ function ToastAction({
   );
 }
 
-function ToastClose({
+export interface ToastCloseProps extends ToastPrimitive.Close.Props {}
+
+export function ToastClose({
   className,
   children,
   render = defaultToastClose,
   ...props
-}: ToastPrimitive.Close.Props) {
+}: ToastCloseProps) {
   return (
     <ToastPrimitive.Close
       data-slot="toast-close"
@@ -137,7 +156,11 @@ function ToastClose({
   );
 }
 
-function ToastIcon({ type }: { type: string | undefined }) {
+export interface ToastIconProps {
+  type: string | undefined;
+}
+
+export function ToastIcon({ type }: ToastIconProps) {
   let icon: React.ReactNode = null;
 
   if (type === "success") {
@@ -174,7 +197,7 @@ function ToastIcon({ type }: { type: string | undefined }) {
   );
 }
 
-function ToastList() {
+export function ToastList() {
   const { toasts } = ToastPrimitive.useToastManager();
 
   return toasts.map((toastItem) => (
@@ -192,11 +215,13 @@ function ToastList() {
   ));
 }
 
-function Toaster({
+export interface ToasterProps extends ToastPrimitive.Provider.Props {}
+
+export function Toaster({
   children,
   toastManager = toast,
   ...props
-}: ToastPrimitive.Provider.Props) {
+}: ToasterProps) {
   return (
     <ToastProvider toastManager={toastManager} {...props}>
       {children}
@@ -208,19 +233,3 @@ function Toaster({
     </ToastProvider>
   );
 }
-
-// The toast manager is intentionally exported alongside the primitives.
-export {
-  Toaster,
-  Toast,
-  ToastAction,
-  ToastClose,
-  ToastContent,
-  ToastDescription,
-  ToastPortal,
-  ToastProvider,
-  ToastTitle,
-  ToastViewport,
-  // oxlint-disable-next-line react-doctor/only-export-components
-  toast,
-};

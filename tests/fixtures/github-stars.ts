@@ -31,18 +31,24 @@ export function sixPageGithub(
     get: async (url) => {
       requests.push(url);
       const page = Number(new URL(url).searchParams.get("page") ?? 1);
+
       if (requests.length > 6 || page > 6) {
         throw new Error("Unexpected extra GitHub request");
       }
+
       if (page === 6 && failure) {
         return failure;
       }
+
       const headers: Record<string, string> = {};
+
       if (page < 6) {
         headers.Link = `<https://api.github.com/user/starred?per_page=100&page=${page + 1}>; rel="next"`;
       }
+
       const data = Array.from({ length: page === 6 ? 1 : 100 }, (_, index) => {
         const id = (page - 1) * 100 + index + 1;
+
         return {
           ...githubStarredRepo,
           repo: {
@@ -53,6 +59,7 @@ export function sixPageGithub(
           },
         };
       });
+
       return await Promise.resolve({
         status: 200,
         statusText: "OK",

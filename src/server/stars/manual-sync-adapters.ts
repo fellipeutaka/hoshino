@@ -111,12 +111,14 @@ const githubApi = createMisina({
   parseJson: (text, context) => {
     try {
       const data: unknown = JSON.parse(text);
+
       return data;
     } catch (error) {
       // Keep the status and headers available even if GitHub truncated an error body.
       if (context?.response.ok === false) {
         return null;
       }
+
       throw error;
     }
   },
@@ -149,12 +151,15 @@ function parseNextLink(linkHeader: string | null): string | null {
   if (!linkHeader) {
     return null;
   }
+
   for (const part of linkHeader.split(",")) {
     const match = /<(?<url>[^>]+)>;\s*rel="(?<rel>[^"]+)"/u.exec(part);
+
     if (match?.groups?.rel === "next") {
       return match.groups.url ?? null;
     }
   }
+
   return null;
 }
 
@@ -165,6 +170,7 @@ function getHeader(
   const header = Object.entries(headers).find(
     ([headerName]) => headerName.toLowerCase() === name.toLowerCase()
   );
+
   return header?.[1] ?? null;
 }
 
@@ -177,6 +183,7 @@ function hasRateLimitDetails(data: GithubApiPayload): boolean {
 
 function futureTime(timestamp: number, now: number): string | undefined {
   const date = new Date(timestamp);
+
   return timestamp > now && date.getUTCFullYear() <= 9999
     ? date.toISOString()
     : undefined;
@@ -189,6 +196,7 @@ function parseRetryAfter(value: string, now: number): string | undefined {
 
   // Date parsing also accepts non-HTTP formats, including signed and fractional numbers.
   const date = new Date(value);
+
   return date.toUTCString() === value
     ? futureTime(date.getTime(), now)
     : undefined;
@@ -203,12 +211,15 @@ function getRateLimitError(
 
   const exhausted =
     getHeader(response.headers, "x-ratelimit-remaining")?.trim() === "0";
+
   const retryAfter = getHeader(response.headers, "retry-after")?.trim();
   const now = Date.now();
   const retryAt = retryAfter && parseRetryAfter(retryAfter, now);
+
   if (retryAt) {
     return new GithubRateLimitError(retryAt);
   }
+
   if (
     response.status === 403 &&
     !exhausted &&
@@ -218,9 +229,11 @@ function getRateLimitError(
   }
 
   const reset = getHeader(response.headers, "x-ratelimit-reset")?.trim();
+
   if (exhausted && reset && /^\d+$/u.test(reset)) {
     return new GithubRateLimitError(futureTime(Number(reset) * 1000, now));
   }
+
   return new GithubRateLimitError();
 }
 
@@ -244,7 +257,8 @@ async function fetchAllStarredRepos(
   let url: string | null = "https://api.github.com/user/starred?per_page=100";
 
   while (url) {
-    let response: GithubApiResponse;
+    let response: GithubApiResponse | undefined;
+
     try {
       // oxlint-disable-next-line no-await-in-loop
       response = await githubApiClient.get(url, {
@@ -255,11 +269,16 @@ async function fetchAllStarredRepos(
         },
       });
     } catch {
-      // Transport errors can include request headers.
+      // Discard the transport error because it can include request headers.
+      response = undefined;
+    }
+
+    if (!response) {
       throw new Error("GitHub connection lost");
     }
 
     const rateLimit = getRateLimitError(response);
+
     if (rateLimit) {
       throw rateLimit;
     }
@@ -386,6 +405,7 @@ async function fetchSponsorshipEligibility(
   }
 
   const nodeIdBatches: string[][] = [];
+
   for (
     let offset = 0;
     offset < starredRepos.length;
@@ -427,6 +447,7 @@ export function createGithubAccountSource(
   return {
     getAccessToken: async (userId) => {
       const { adapter } = await authServer.$context;
+
       const links = await adapter.findMany<Pick<Account, "id" | "updatedAt">>({
         model: "account",
         where: [
@@ -436,11 +457,13 @@ export function createGithubAccountSource(
         ],
         select: ["id", "updatedAt"],
       });
+
       const [account] = links.toSorted(
         (a, b) =>
           b.updatedAt.getTime() - a.updatedAt.getTime() ||
           a.id.localeCompare(b.id)
       );
+
       if (!account) {
         throw new GithubReconnectRequiredError();
       }
@@ -449,9 +472,11 @@ export function createGithubAccountSource(
       const { accessToken } = await authServer.api.getAccessToken({
         body: { userId, accountId: account.id },
       });
+
       if (!accessToken) {
         throw new GithubReconnectRequiredError();
       }
+
       return accessToken;
     },
   };
@@ -463,11 +488,13 @@ export function createGithubStarredRepoSource(
   return {
     list: async (accessToken): Promise<GithubStarredRepoList> => {
       const repos = await fetchAllStarredRepos(githubApiClient, accessToken);
+
       const { eligibility, partial } = await fetchSponsorshipEligibility(
         githubApiClient,
         accessToken,
         repos
       );
+
       const hasUnknownAttributes = repos.some(hasUnknownRestAttributes);
 
       return {
@@ -511,16 +538,19 @@ const databaseStarRecordStore: StarRecordStore = {
     const syncId = crypto.randomUUID();
     const syncedAt = new Date();
     const statements: BatchItem<"sqlite">[] = [];
+
     for (let offset = 0; offset < records.length; offset += starsPerStatement) {
       const rows = records.slice(offset, offset + starsPerStatement);
       statements.push(createUpsertStarsQuery(rows, syncId, syncedAt));
     }
+
     if (complete) {
       statements.push(createMarkMissingStarsQuery(userId, syncId));
     }
 
     // A single D1 batch commits the snapshot and reconciliation together.
     const [first, ...rest] = statements;
+
     if (first) {
       await db.batch([first, ...rest]);
     }

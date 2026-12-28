@@ -1,9 +1,10 @@
 import { Input as InputPrimitive } from "@base-ui/react/input";
-import * as React from "react";
 
-import { cn } from "#/lib/utils.ts";
+import { cn } from "#/lib/cva";
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+export interface InputProps extends React.ComponentProps<"input"> {}
+
+export function Input({ className, type, ...props }: InputProps) {
   return (
     <InputPrimitive
       type={type}
@@ -16,5 +17,3 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
     />
   );
 }
-
-export { Input };

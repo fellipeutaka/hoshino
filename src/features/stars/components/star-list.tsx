@@ -98,6 +98,7 @@ function hasActiveFilters(filters: StarListFilters) {
 export function StarList() {
   const [selection, setSelection] = useState(initialStarListFilters);
   const tagsQuery = useQuery(userTagsQueryOptions());
+
   const filters = {
     ...selection,
     tagFilter: activeTagFilter(selection.tagFilter, tagsQuery.data ?? []),
@@ -106,9 +107,11 @@ export function StarList() {
   // Unfiltered list used to derive filter options (so options don't disappear
   // while another filter is active).
   const allQuery = useQuery(starsListQueryOptions({}));
+
   const owners: string[] = allQuery.data
     ? [...new Set(allQuery.data.map((s) => s.ownerLogin))].toSorted()
     : [];
+
   const languageOptions: string[] = allQuery.data
     ? [
         ...new Set(
@@ -118,6 +121,7 @@ export function StarList() {
         ),
       ].toSorted()
     : [];
+
   const query = useQuery(starsListQueryOptions(toStarsListInput(filters)));
 
   const hasFilters = hasActiveFilters(filters);

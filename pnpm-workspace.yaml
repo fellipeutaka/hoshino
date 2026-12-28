@@ -5,9 +5,12 @@ allowBuilds:
   workerd: true
 minimumReleaseAgeStrict: false
 minimumReleaseAge: 0
-enableGlobalVirtualStore: true
+virtualStoreType: global
 # drizzle-kit dynamically imports the app's ORM when generating migrations.
 packageExtensions:
   drizzle-kit:
     peerDependencies:
       drizzle-orm: "*"
+# This release loads TypeScript through tsx and still declares its obsolete loader.
+overrides:
+  "drizzle-kit@0.31.11>@esbuild-kit/esm-loader": "-"

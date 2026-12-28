@@ -10,6 +10,7 @@ export function activeTagFilter(
   tags: readonly UserTag[]
 ): TagFilterValue {
   const available = new Set(tags.map((tag) => tag.id));
+
   return {
     ...selection,
     tagIds: selection.tagIds.filter((id) => available.has(id)),

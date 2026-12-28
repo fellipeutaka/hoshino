@@ -1,12 +1,14 @@
 import { Separator as SeparatorPrimitive } from "@base-ui/react/separator";
 
-import { cn } from "#/lib/utils.ts";
+import { cn } from "#/lib/cva";
 
-function Separator({
+export interface SeparatorProps extends SeparatorPrimitive.Props {}
+
+export function Separator({
   className,
   orientation = "horizontal",
   ...props
-}: SeparatorPrimitive.Props) {
+}: SeparatorProps) {
   return (
     <SeparatorPrimitive
       data-slot="separator"
@@ -19,5 +21,3 @@ function Separator({
     />
   );
 }
-
-export { Separator };

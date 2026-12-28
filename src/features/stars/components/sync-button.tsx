@@ -1,7 +1,7 @@
 import { isDefinedError } from "@orpc/client";
-import type { InferClientErrorUnion } from "@orpc/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RefreshCwIcon } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -12,25 +12,21 @@ import {
 } from "#/components/ui/item.tsx";
 import { toast } from "#/components/ui/toast.tsx";
 import type { starsSyncMutationOptions } from "#/features/stars/queries.ts";
-import type { client } from "#/lib/orpc.ts";
 
-function getRateLimit(
-  error: InferClientErrorUnion<typeof client.stars.sync> | null
-) {
-  return isDefinedError(error) && error.code === "GITHUB_RATE_LIMITED"
-    ? error.data
-    : null;
-}
+const retryTime = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "medium",
+});
 
 function rateLimitDescription(retryAt?: string) {
   const date = retryAt ? new Date(retryAt) : null;
+
   if (date && date.getTime() > Date.now()) {
-    const time = date.toLocaleString(undefined, {
-      dateStyle: "medium",
-      timeStyle: "medium",
-    });
+    const time = retryTime.format(date);
+
     return `Your library is unchanged. Try syncing again after ${time}.`;
   }
+
   return "Your library is unchanged. Try syncing again later.";
 }
 
@@ -42,18 +38,25 @@ export function SyncButton({
   const queryClient = useQueryClient();
   const mutation = useMutation(options);
 
-  const rateLimit = getRateLimit(mutation.error);
+  const [rateLimit, setRateLimit] = useState<string | null>(null);
 
   return (
     <>
       <Button
         disabled={mutation.isPending}
         onClick={() => {
+          setRateLimit(null);
           mutation.mutate(undefined, {
             onError: (error) => {
-              if (getRateLimit(error)) {
+              if (
+                isDefinedError(error) &&
+                error.code === "GITHUB_RATE_LIMITED"
+              ) {
+                setRateLimit(rateLimitDescription(error.data.retryAt));
+
                 return;
               }
+
               toast.add({
                 description: error.message,
                 title: "Sync could not be completed.",
@@ -63,6 +66,7 @@ export function SyncButton({
             onSuccess: (data) => {
               const partialMessage =
                 "Some repository attributes could not be refreshed.";
+
               toast.add({
                 description: data.partial
                   ? `${data.count} starred repos are up to date. ${partialMessage}`
@@ -98,7 +102,7 @@ export function SyncButton({
               GitHub rate limit reached.
             </ItemTitle>
             <ItemDescription className="text-foreground line-clamp-none">
-              {rateLimitDescription(rateLimit.retryAt)}
+              {rateLimit}
             </ItemDescription>
           </ItemContent>
         </Item>

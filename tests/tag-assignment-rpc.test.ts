@@ -14,6 +14,7 @@ type UserTagRecord = typeof userTag.$inferSelect;
 const getSession = vi.spyOn(auth.api, "getSession");
 const userId = "tag-assignment-user";
 const now = new Date("2026-08-20T12:00:00.000Z");
+
 const authenticatedContext = {
   context: { headers: new Headers() },
 };

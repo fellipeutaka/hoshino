@@ -50,6 +50,7 @@ export const databaseStarTagAssignmentStore: StarTagAssignmentStore = {
       findOwnedStarId(userId, githubRepoId),
       findOwnedTag(userId, tagId),
     ]);
+
     let assignedTag: UserTagRecord | undefined;
 
     if (ownedStarId !== undefined && ownedTag !== undefined) {
