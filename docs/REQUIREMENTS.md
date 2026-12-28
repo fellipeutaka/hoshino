@@ -18,6 +18,12 @@ Track progress in the linked GitHub issues. For a requirement marked `(none yet)
 - **Deletion**: Permanently remove the Hoshino profile, stored GitHub credentials, active and inactive starred repositories, private tags and assignments. Revoke every session, including concurrent sign-ins and delayed session writes. A later GitHub sign-in starts an empty library. GitHub accounts, repositories and stars stay unchanged. Users can revoke Hoshino’s OAuth access in GitHub settings.
 - **Retry**: If deletion cannot be confirmed, offer a manual retry. If the session is invalid or the server requires a new sign-in, clear the local session and private cache and prompt the user to sign in again to check the account. If the Worker stops between revocation and deletion, a fresh sign-in is possible after one minute. Report success only after the server confirms deletion.
 
+#### FR-011: Public privacy policy
+
+[Issue #55](https://github.com/fellipeutaka/hoshino/issues/55)
+
+Anyone can read the privacy policy at `/privacy` without signing in. The home header must link to it next to GitHub sign-in and keep the link available in the signed-in library.
+
 ### Star Sync
 
 #### FR-002: Manual sync

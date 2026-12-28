@@ -1,0 +1,190 @@
+import { Link } from "@tanstack/react-router";
+
+export function PrivacyPolicy() {
+  return (
+    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-8 px-4 py-6 sm:px-6 lg:py-10">
+      <header className="border-border space-y-3 border-b pb-6">
+        <Link className="text-primary underline underline-offset-4" to="/">
+          Back to Hoshino
+        </Link>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          Privacy policy
+        </h1>
+        <p>
+          Effective <time dateTime="2026-12-28">December 28, 2026</time>
+        </p>
+      </header>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold">What GitHub shares at sign-in</h2>
+        <p>
+          Hoshino uses GitHub OAuth to identify you and access your starred
+          repositories. Signing in requests all three permissions.
+        </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <code>read:user</code> lets Hoshino read your profile.
+          </li>
+          <li>
+            <code>user:email</code> lets it read your email addresses, including
+            private ones.
+          </li>
+          <li>
+            <code>repo</code> grants broad read and write access to public and
+            private repositories within your GitHub permissions. Hoshino uses it
+            to include private stars. It does not fetch repository files, change
+            stars or write to repositories.
+          </li>
+        </ul>
+        <p>
+          Hoshino runs on Cloudflare Workers. Its D1 database stores your GitHub
+          ID, name or username, avatar URL, email address and verification
+          status. If your profile has no email, Better Auth uses your primary
+          address or the first one GitHub returns.
+        </p>
+        <p>
+          D1 also stores the permissions GitHub grants and token expiry dates
+          when available. Better Auth encrypts your access token and any refresh
+          token before storing them in D1 for server use.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold">What stays in your library</h2>
+        <p>
+          Hoshino fetches stars from GitHub only when you choose{" "}
+          <strong>Sync starred repos</strong>. Signing in never starts a sync.
+          GitHub and organization rules can limit which repositories appear.
+        </p>
+        <p>
+          D1 stores public and private repository metadata for search and
+          filtering, including IDs, owners, names, descriptions, links,
+          languages, visibility, repository attributes, star counts, creation
+          dates and when you starred and synced each repository. Hoshino also
+          asks GitHub about sponsorship eligibility. Your browser requests owner
+          avatars directly from GitHub when you use the owner filter.
+        </p>
+        <p>
+          After you unstar a repository or lose access, its details can stay
+          visible until a complete sync marks it inactive. A failed or partial
+          sync leaves previously visible entries in place.
+        </p>
+        <p>
+          D1 keeps inactive records until you delete your account. Your private
+          tags and assignments also stay in D1 until you remove them or delete
+          your account. If a repository returns, its tags reappear.
+        </p>
+        <p>
+          <strong>Export library (JSON)</strong> includes private and inactive
+          records, tags and assignments regardless of filters. Keep downloads
+          private. Deleting your account cannot erase those copies.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold">
+          Sign out, revoke access or delete your account
+        </h2>
+        <p>
+          <strong>Sign out</strong> ends your current session. Your account,
+          library, stored credentials and GitHub authorization remain.
+        </p>
+        <p>
+          To stop future GitHub access, revoke Hoshino in{" "}
+          <a
+            className="text-primary underline underline-offset-4"
+            href="https://github.com/settings/applications"
+            rel="noreferrer"
+          >
+            GitHub’s authorized OAuth apps
+          </a>
+          . This invalidates the tokens for that GitHub account. It leaves their
+          encrypted copies and your library in Hoshino. Existing sessions can
+          still browse and export private details.
+        </p>
+        <p>
+          To erase your data, choose <strong>Delete account</strong> below your
+          library and confirm in the same session within five minutes of signing
+          in. If prompted, sign in again and confirm. Successful deletion ends
+          all sessions and removes your profile, stored credentials, active and
+          inactive repositories, tags and assignments from D1. Signing in again
+          starts an empty library.
+        </p>
+        <p>
+          If Hoshino can’t confirm deletion, your data may remain. You may need
+          to sign in again to check your account and retry deletion.
+        </p>
+        <p>
+          Deletion leaves your GitHub account, repositories, stars and OAuth
+          authorization unchanged. To do both, delete your Hoshino account
+          first, then revoke access on GitHub.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold">Cookies and session data</h2>
+        <p>
+          Better Auth uses a five-minute cookie to check the GitHub sign-in
+          response and a signed, HTTP-only session cookie to keep you signed in.
+          Sessions expire after seven days and can renew with activity after 24
+          hours.
+        </p>
+        <p>
+          AuthStorage, a Cloudflare Durable Object backed by SQLite, stores
+          sessions with a copy of your profile, IP address and browser details
+          when available.
+        </p>
+        <p>
+          The following AuthStorage records can outlast account deletion until
+          they expire.
+        </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            The sign-in verification record is separate from the five-minute
+            cookie and lasts up to 10 minutes.
+          </li>
+          <li>
+            Authentication rate limit counters expire after 10 or 60 seconds,
+            depending on the endpoint.
+          </li>
+          <li>
+            The per-user sync cooldown lasts 60 seconds by default and can be
+            configured for up to 24 hours.
+          </li>
+        </ul>
+        <p>
+          When deletion starts, AuthStorage blocks new sessions for the old
+          account for up to one minute. It keeps the internal account ID and a
+          cutoff time for seven more days to reject old sessions. Expired
+          entries are ignored and scheduled for removal.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold">Monitoring and recovery</h2>
+        <p>
+          The maintainer checks standard Cloudflare Workers Free metrics for
+          traffic, errors and resource use. Manual sync reports an outcome such
+          as success or failure. Persistent Workers Logs and Cloudflare Web
+          Analytics are disabled.
+        </p>
+        <p>
+          Deleted data can remain in Cloudflare’s recovery history. D1 Time
+          Travel covers the last 7 days. AuthStorage recovery covers the last 30
+          days. Hoshino keeps no additional backups.
+        </p>
+      </section>
+
+      <footer className="border-border border-t pt-6">
+        For privacy questions or help with your data, email{" "}
+        <a
+          className="text-primary wrap-anywhere underline underline-offset-4"
+          href="mailto:fellipeutaka@gmail.com"
+        >
+          fellipeutaka@gmail.com
+        </a>
+        .
+      </footer>
+    </main>
+  );
+}

@@ -520,6 +520,17 @@ void test("the canonical origin serves the app, static assets and protected APIs
   assert.equal(rpc.status, 401);
 });
 
+void test("the canonical origin serves the privacy policy without a session", async () => {
+  const page = await worker.dispatchFetch(`${canonical}/privacy`, {
+    redirect: "manual",
+  });
+
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /<title>Privacy policy · Hoshino<\/title>/u);
+  assert.match(html, /mailto:fellipeutaka@gmail\.com/u);
+});
+
 void test("the web manifest opens Hoshino at home without any user data in the URL", async () => {
   const response = await worker.dispatchFetch(`${canonical}/manifest.json`, {
     redirect: "manual",
