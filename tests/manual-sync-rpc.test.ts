@@ -24,6 +24,7 @@ import type {
 } from "#/server/stars/manual-sync.ts";
 
 import { sixPageGithub } from "./fixtures/github-stars.ts";
+import { captureSyncDiagnostics } from "./fixtures/sync-diagnostics.ts";
 
 // Misina captures fetch when the default GitHub client is created at import time.
 const githubFetch = vi.hoisted(() => {
@@ -74,7 +75,6 @@ async function syncWithPageSixFailure(failure: GithubApiResponse) {
 }
 
 async function syncOverHttp(github = createGithubStarredRepoSource()) {
-  signIn();
   const reconcile = vi.fn<StarRepository["reconcile"]>();
 
   const sync = createManualStarSync({
@@ -84,6 +84,16 @@ async function syncOverHttp(github = createGithubStarredRepoSource()) {
     github,
     stars: { reconcile },
   });
+
+  const result = await postSync(sync);
+
+  expect(reconcile).not.toHaveBeenCalled();
+
+  return result;
+}
+
+async function postSync(sync: ManualStarSync) {
+  signIn();
 
   const handler = new RPCHandler({
     stars: { sync: createManualSyncProcedure(sync) },
@@ -103,8 +113,6 @@ async function syncOverHttp(github = createGithubStarredRepoSource()) {
   if (!response) {
     throw new Error("Sync route did not match");
   }
-
-  expect(reconcile).not.toHaveBeenCalled();
 
   const body: unknown = await response.json();
 
@@ -306,37 +314,59 @@ describe("manual sync RPC", () => {
     }
   );
 
-  it.for<{ error: Error; code: string; outcome: string }>([
+  it.each([
+    { upstream: 503, status: 500, outcome: "service_failure" },
+    { upstream: 429, status: 429, outcome: "github_rate_limited" },
+  ])(
+    "reports a $outcome sync diagnostic without upstream or request details",
+    async ({ upstream, status, outcome }) => {
+      githubFetch.mockResolvedValueOnce(
+        Response.json(
+          { message: "alice/private-repo tag:secret" },
+          {
+            status: upstream,
+            headers: { "X-Sensitive": "synthetic-secret" },
+          }
+        )
+      );
+
+      const diagnostics = captureSyncDiagnostics();
+      const result = await syncOverHttp();
+
+      expect(result.status).toBe(status);
+      expect(diagnostics).toStrictEqual([[{ event: "manual_sync", outcome }]]);
+    }
+  );
+
+  it.each<{ error: Error; code: string; status: number; outcome: string }>([
     {
       error: new GithubReconnectRequiredError(),
       code: "PRECONDITION_FAILED",
+      status: 412,
       outcome: "reconnect_required",
     },
     {
-      error: new ORPCError("TOO_MANY_REQUESTS", {
-        message: "private local details",
+      error: new ORPCError("SYNC_COOLDOWN", {
+        defined: true,
+        status: 429,
+        message: "Manual sync cooldown active",
+        data: { retryAt: "2030-01-01T00:00:30.000Z" },
       }),
-      code: "TOO_MANY_REQUESTS",
+      code: "SYNC_COOLDOWN",
+      status: 429,
       outcome: "local_throttled",
     },
   ])(
     "keeps the RPC error and emits only the $outcome sync diagnostic",
-    async ({ error, code, outcome }, { onTestFinished }) => {
-      signIn();
+    async ({ error, code, status, outcome }) => {
       manualStarSync.mockRejectedValueOnce(error);
-      const log = vi.spyOn(console, "info").mockImplementation(() => {});
-      onTestFinished(() => {
-        log.mockRestore();
-      });
+      const diagnostics = captureSyncDiagnostics();
 
-      await expect(
-        call(createManualSyncProcedure(manualStarSync), undefined, {
-          context: { headers: new Headers() },
-        })
-      ).rejects.toMatchObject({ code });
-      expect(log.mock.calls).toStrictEqual([
-        [{ event: "manual_sync", outcome }],
-      ]);
+      await expect(postSync(manualStarSync)).resolves.toMatchObject({
+        status,
+        body: { json: { code, status } },
+      });
+      expect(diagnostics).toStrictEqual([[{ event: "manual_sync", outcome }]]);
     }
   );
 

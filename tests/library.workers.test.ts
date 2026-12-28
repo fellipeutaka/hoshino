@@ -11,6 +11,7 @@ import router from "#/server/router/index.ts";
 import { resetDatabase } from "./fixtures/d1.ts";
 import { secondGithub, signIn, stubSignIn } from "./fixtures/github-auth.ts";
 import { githubStarredRepo } from "./fixtures/github-stars.ts";
+import { captureSyncDiagnostics } from "./fixtures/sync-diagnostics.ts";
 
 // Misina captures fetch when the production GitHub client is imported.
 const githubFetch = vi.hoisted(() => {
@@ -145,53 +146,10 @@ describe("D1 library", () => {
       const repos = repositories(1);
       repos[0].repo.private = true;
       serve(repos, failure);
-      const log = vi.spyOn(console, "info").mockImplementation(() => {});
+      const diagnostics = captureSyncDiagnostics();
 
       await expect(stars.sync()).resolves.toStrictEqual({ count: 1, partial });
-      expect(log.mock.calls).toStrictEqual([
-        [{ event: "manual_sync", outcome }],
-      ]);
-    }
-  );
-
-  it.each([
-    { upstream: 503, status: 500, outcome: "service_failure" },
-    { upstream: 429, status: 429, outcome: "github_rate_limited" },
-  ])(
-    "reports a $outcome sync diagnostic without upstream or request details",
-    async ({ upstream, status, outcome }) => {
-      const cookie = await signIn();
-
-      const headers = new Headers({
-        cookie,
-        "content-type": "application/json",
-      });
-
-      githubFetch.mockResolvedValueOnce(
-        Response.json(
-          { message: "alice/private-repo tag:secret" },
-          {
-            status: upstream,
-            headers: { "X-Sensitive": "synthetic-secret" },
-          }
-        )
-      );
-
-      const log = vi.spyOn(console, "info").mockImplementation(() => {});
-
-      const { response } = await new RPCHandler(router).handle(
-        new Request("http://localhost/api/rpc/stars/sync", {
-          method: "POST",
-          headers,
-          body: "{}",
-        }),
-        { context: { headers }, prefix: "/api/rpc" }
-      );
-
-      expect(response?.status).toBe(status);
-      expect(log.mock.calls).toStrictEqual([
-        [{ event: "manual_sync", outcome }],
-      ]);
+      expect(diagnostics).toStrictEqual([[{ event: "manual_sync", outcome }]]);
     }
   );
 

@@ -38,6 +38,22 @@ function reportManualSync(
   console.info({ event: "manual_sync", outcome });
 }
 
+function syncFailureOutcome(error: ORPCError<string, unknown> | undefined) {
+  if (error?.code === "SYNC_COOLDOWN") {
+    return "local_throttled";
+  }
+
+  if (error?.code === "GITHUB_RATE_LIMITED") {
+    return "github_rate_limited";
+  }
+
+  if (error?.code === "PRECONDITION_FAILED") {
+    return "reconnect_required";
+  }
+
+  return "service_failure";
+}
+
 export function createManualSyncProcedure(
   manualStarSync: ManualStarSync = productionManualStarSync
 ) {
@@ -49,6 +65,16 @@ export function createManualSyncProcedure(
         data: z.object({ retryAt: z.iso.datetime().optional() }),
       },
     })
+    .use(async ({ next }) => {
+      try {
+        return await next();
+      } catch (error) {
+        reportManualSync(
+          syncFailureOutcome(error instanceof ORPCError ? error : undefined)
+        );
+        throw error;
+      }
+    })
     .handler(async ({ context, errors }) => {
       try {
         const { count, partial } = await manualStarSync(context.user.id);
@@ -58,24 +84,17 @@ export function createManualSyncProcedure(
         return { count, partial };
       } catch (error) {
         if (error instanceof GithubRateLimitError) {
-          reportManualSync("github_rate_limited");
           throw errors.GITHUB_RATE_LIMITED({
             data: error.retryAt ? { retryAt: error.retryAt } : {},
           });
         }
 
         if (error instanceof GithubReconnectRequiredError) {
-          reportManualSync("reconnect_required");
           throw new ORPCError("PRECONDITION_FAILED", {
             message: error.message,
           });
         }
 
-        reportManualSync(
-          error instanceof ORPCError && error.code === "TOO_MANY_REQUESTS"
-            ? "local_throttled"
-            : "service_failure"
-        );
         throw error;
       }
     });
