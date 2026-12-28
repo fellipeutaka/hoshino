@@ -5,8 +5,7 @@ Third-party asset notices for Hoshino
 TanStack CLI
 https://github.com/TanStack/cli/tree/7d8de272a2791f9fdbbe0645ee9f4c8a636db3fe
 
-Files in public/ include drizzle.svg, favicon.ico, logo192.png, logo512.png,
-manifest.json and robots.txt.
+Files in public/ include manifest.json and robots.txt.
 
 MIT License
 
