@@ -31,6 +31,7 @@ Open <http://localhost:3000>. Rerun the local D1 migration command after pulling
 
 - Keep backend code in `src/server/` and out of browser bundles. Server code must never import from `src/features/` or other client code. Keep routes thin and put domain UI in `src/features/<domain>/`.
 - Wrap oRPC query and mutation options in the feature's `queries.ts`. Components consume these wrappers. See [the stars queries](src/features/stars/queries.ts).
+- A **starred repository** is a repository in a user's Hoshino library that they starred on GitHub. A **filter selection** is the set of active criteria that narrow the list of starred repositories.
 - Use the [domain glossary](CONTEXT.md) and check relevant [architecture decisions](docs/adr/). Update the glossary when terms change and the [requirements](docs/REQUIREMENTS.md) or [business rules](docs/BUSINESS-RULES.md) when behavior or constraints change.
 - Add or update [tests](tests/) for observable behavior. For a bug, reproduce it with a failing test before fixing it. For example, verify which starred repositories remain visible after a filter selection.
 - For UI changes, complete the affected flow with the keyboard. Check focus order and visibility, accessible names and screen reader announcements for status changes.
