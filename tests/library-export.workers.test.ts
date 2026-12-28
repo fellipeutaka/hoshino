@@ -13,18 +13,18 @@ import {
   stubSignIn,
 } from "./fixtures/github-auth.ts";
 
-async function session() {
+async function signInWithUserId() {
   const cookie = await signIn();
   const response = await authRequest("get-session", cookie);
   const { user } = await response.json<{ user: { id: string } }>();
 
-  return { cookie, id: user.id };
+  return { cookie, userId: user.id };
 }
 
 async function twoUsers() {
-  const alice = await session();
+  const alice = await signInWithUserId();
   stubSignIn(secondGithub, "bob@example.com");
-  const bob = await session();
+  const bob = await signInWithUserId();
 
   return { alice, bob };
 }
@@ -107,9 +107,9 @@ describe("library download", () => {
   it("exports only the caller's stored metadata across pages regardless of filters", async () => {
     const { alice, bob } = await twoUsers();
     await db.batch([
-      db.insert(star).values(repository(bob.id, 999)),
+      db.insert(star).values(repository(bob.userId, 999)),
       ...Array.from({ length: 26 }, (_, index) =>
-        db.insert(star).values(repository(alice.id, 5_000_000_001 + index))
+        db.insert(star).values(repository(alice.userId, 5_000_000_001 + index))
       ),
     ]);
 
@@ -118,7 +118,7 @@ describe("library download", () => {
 
     const response = await download(
       alice.cookie,
-      `?page=2&isPrivate=false&search=missing&userId=${bob.id}`
+      `?page=2&isPrivate=false&search=missing&userId=${bob.userId}`
     );
 
     await expectNoCredentials(response);
@@ -159,26 +159,31 @@ describe("library download", () => {
 
   it("preserves private tags and their assignments even after un-starring", async () => {
     const { alice, bob } = await twoUsers();
-    const active = repository(alice.id, 42);
-    const inactive = { ...repository(alice.id, 43), isStarred: false };
-    const other = repository(bob.id, 42);
+    const active = repository(alice.userId, 42);
+    const inactive = { ...repository(alice.userId, 43), isStarred: false };
+    const other = repository(bob.userId, 42);
     await db.insert(star).values([active, inactive, other]);
     await db.insert(userTag).values([
       {
         id: "a",
-        userId: alice.id,
+        userId: alice.userId,
         name: "Étoile ⭐",
         normalizedName: "étoile ⭐",
       },
-      { id: "b", userId: alice.id, name: "Read", normalizedName: "read" },
-      { id: "c", userId: alice.id, name: "Unused", normalizedName: "unused" },
-      { id: "d", userId: bob.id, name: "Secret", normalizedName: "secret" },
+      { id: "b", userId: alice.userId, name: "Read", normalizedName: "read" },
+      {
+        id: "c",
+        userId: alice.userId,
+        name: "Unused",
+        normalizedName: "unused",
+      },
+      { id: "d", userId: bob.userId, name: "Secret", normalizedName: "secret" },
     ]);
     await db.insert(starTag).values([
-      { userId: alice.id, starId: active.id, tagId: "a" },
-      { userId: alice.id, starId: active.id, tagId: "b" },
-      { userId: alice.id, starId: inactive.id, tagId: "a" },
-      { userId: bob.id, starId: other.id, tagId: "d" },
+      { userId: alice.userId, starId: active.id, tagId: "a" },
+      { userId: alice.userId, starId: active.id, tagId: "b" },
+      { userId: alice.userId, starId: inactive.id, tagId: "a" },
+      { userId: bob.userId, starId: other.id, tagId: "d" },
     ]);
 
     const response = await download(alice.cookie);
