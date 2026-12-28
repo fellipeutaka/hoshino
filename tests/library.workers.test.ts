@@ -29,7 +29,7 @@ async function library() {
 }
 
 const largeId = 5_000_000_001;
-const largeSync = { timeout: 30_000 };
+const bigSyncOptions = { timeout: 30_000 };
 
 function repositories(count: number) {
   return Array.from({ length: count }, (_, i) => ({
@@ -181,7 +181,7 @@ describe("D1 library", () => {
     expect(pages).toStrictEqual([1, 2, 3, 4, 5, 6]);
   });
 
-  it("paginates 10,000 stars without refetching", largeSync, async () => {
+  it("paginates 10,000 stars without refetching", bigSyncOptions, async () => {
     const { stars } = await library();
     const pages = serve(repositories(10_000));
     await stars.sync();
@@ -236,7 +236,7 @@ describe("D1 library", () => {
     });
   });
 
-  it("keeps IDs and tags on transfer and re-star", largeSync, async () => {
+  it("keeps IDs and tags on transfer and re-star", bigSyncOptions, async () => {
     const { stars, tags } = await library();
     const repos = repositories(2001);
     serve(repos);
