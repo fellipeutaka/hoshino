@@ -59,6 +59,14 @@ Track progress in the linked GitHub issues. For a requirement marked `(none yet)
 - **Issue**: [#72](https://github.com/fellipeutaka/hoshino/issues/72)
 - **Description**: Signed-in users can download their entire stored library as [JSON](../README.md#export-your-library) without a new sync. The download ignores filters and pagination and preserves public and private repository metadata, inactive records, all tags and their assignments. Warn users about private content, exclude credentials and account data, and prevent shared caching.
 
+### App Launch
+
+#### FR-010: Launch Hoshino from the home screen
+
+[Issue #60](https://github.com/fellipeutaka/hoshino/issues/60)
+
+Hoshino must launch in standalone mode at `/` and use the current session. The launch URL must contain no user data.
+
 ## Non-Functional Requirements
 
 #### NFR-001: Session cache
