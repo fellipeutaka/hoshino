@@ -1,5 +1,6 @@
 import type { Account, DBAdapter } from "better-auth";
-import { and, eq, notInArray, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import { createMisina } from "misina";
 import { z } from "zod";
 
@@ -502,36 +503,38 @@ function createStarRecord(
   return { id: createId(), isStarred: true, userId, ...repo };
 }
 
+// D1 permits 100 bound values per statement. Each star binds 20 columns.
+const starsPerStatement = 5;
+
 const databaseStarRecordStore: StarRecordStore = {
   reconcile: async (userId, records, complete) => {
-    if (records.length > 0 && complete) {
-      await db.batch([
-        createUpsertStarsQuery(records),
-        createMarkMissingStarsQuery(
-          userId,
-          records.map(({ githubRepoId }) => githubRepoId)
-        ),
-      ]);
-      return;
+    const syncId = crypto.randomUUID();
+    const syncedAt = new Date();
+    const statements: BatchItem<"sqlite">[] = [];
+    for (let offset = 0; offset < records.length; offset += starsPerStatement) {
+      const rows = records.slice(offset, offset + starsPerStatement);
+      statements.push(createUpsertStarsQuery(rows, syncId, syncedAt));
     }
-
-    if (records.length > 0) {
-      await createUpsertStarsQuery(records);
-    }
-
     if (complete) {
-      await createMarkMissingStarsQuery(
-        userId,
-        records.map(({ githubRepoId }) => githubRepoId)
-      );
+      statements.push(createMarkMissingStarsQuery(userId, syncId));
+    }
+
+    // A single D1 batch commits the snapshot and reconciliation together.
+    const [first, ...rest] = statements;
+    if (first) {
+      await db.batch([first, ...rest]);
     }
   },
 };
 
-function createUpsertStarsQuery(records: readonly StarRecord[]) {
+function createUpsertStarsQuery(
+  records: readonly StarRecord[],
+  syncId: string,
+  syncedAt: Date
+) {
   return db
     .insert(star)
-    .values([...records])
+    .values(records.map((record) => ({ ...record, syncId, syncedAt })))
     .onConflictDoUpdate({
       target: [star.userId, star.githubRepoId],
       set: {
@@ -550,15 +553,13 @@ function createUpsertStarsQuery(records: readonly StarRecord[]) {
         stargazersCount: sql`excluded.stargazers_count`,
         starredAt: sql`excluded.starred_at`,
         isStarred: sql`excluded.is_starred`,
-        syncedAt: new Date(),
+        syncId: sql`excluded.sync_id`,
+        syncedAt: sql`excluded.synced_at`,
       },
     });
 }
 
-function createMarkMissingStarsQuery(
-  userId: string,
-  githubRepoIds: readonly number[]
-) {
+function createMarkMissingStarsQuery(userId: string, syncId: string) {
   return db
     .update(star)
     .set({ isStarred: false })
@@ -566,7 +567,7 @@ function createMarkMissingStarsQuery(
       and(
         eq(star.userId, userId),
         eq(star.isStarred, true),
-        notInArray(star.githubRepoId, [...githubRepoIds])
+        or(isNull(star.syncId), ne(star.syncId, syncId))
       )
     );
 }

@@ -1,8 +1,4 @@
-import type {
-  BetterAuthPlugin,
-  BetterAuthOptions,
-  DBAdapterInstance,
-} from "better-auth";
+import type { BetterAuthPlugin } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { betterAuth } from "better-auth/minimal";
 import { validateAuthorizationCode } from "better-auth/oauth2";
@@ -57,25 +53,16 @@ const githubTokenExchange: BetterAuthPlugin = {
   },
 };
 
-export function createAuth(storage: {
-  database: DBAdapterInstance;
-  secondaryStorage?: BetterAuthOptions["secondaryStorage"];
-}) {
-  return betterAuth({
-    ...storage,
-    baseURL: env.BETTER_AUTH_URL,
-    secret: env.BETTER_AUTH_SECRET,
-    account: { encryptOAuthTokens: true, storeAccountCookie: false },
-    disabledPaths: ["/get-access-token", "/refresh-token"],
-    plugins: [githubTokenExchange, tanstackStartCookies()],
-    socialProviders: { github: githubOptions },
-  });
-}
-
-export const auth = createAuth({
+export const auth = betterAuth({
   database: drizzleAdapter(db, {
-    provider: "pg",
+    provider: "sqlite",
     schema,
   }),
   secondaryStorage,
+  baseURL: env.BETTER_AUTH_URL,
+  secret: env.BETTER_AUTH_SECRET,
+  account: { encryptOAuthTokens: true, storeAccountCookie: false },
+  disabledPaths: ["/get-access-token", "/refresh-token"],
+  plugins: [githubTokenExchange, tanstackStartCookies()],
+  socialProviders: { github: githubOptions },
 });

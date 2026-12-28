@@ -7,7 +7,7 @@
   "tailwind": true,
   "addOnOptions": {
     "drizzle": {
-      "database": "postgresql"
+      "database": "sqlite"
     }
   },
   "envVarValues": {},
@@ -24,7 +24,6 @@
     "shadcn",
     "t3env",
     "better-auth",
-    "tanstack-query",
-    "neon"
+    "tanstack-query"
   ]
 }

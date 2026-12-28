@@ -16,7 +16,7 @@ Track progress in the linked GitHub issues. For a requirement marked `(none yet)
 #### FR-002: Manual sync
 
 - **Issue**: [#3](https://github.com/fellipeutaka/hoshino/issues/3)
-- **Description**: User triggers sync via a button in the UI. Fetches all starred repos for the authenticated user from the GitHub API (paginated), upserts into Postgres. No background/automatic resync.
+- **Description**: User triggers sync via a button in the UI. Fetches all starred repos for the authenticated user from the GitHub API (paginated), commits the snapshot atomically to D1. No background/automatic resync.
 
 ### Search & Filter
 
@@ -50,7 +50,7 @@ Track progress in the linked GitHub issues. For a requirement marked `(none yet)
 #### NFR-001: Session cache
 
 - **Issue**: [#7](https://github.com/fellipeutaka/hoshino/issues/7)
-- **Description**: Better Auth uses a SQLite-backed Cloudflare Durable Object for secondary storage. Session lookups must avoid a Neon query on every authenticated request and reject revoked sessions on the next request.
+- **Description**: Better Auth uses a SQLite-backed Cloudflare Durable Object for secondary storage. Session lookups must avoid a D1 query on every authenticated request and reject revoked sessions on the next request.
 
 #### NFR-002: Edge deployment
 
@@ -61,3 +61,8 @@ Track progress in the linked GitHub issues. For a requirement marked `(none yet)
 
 - **Issue**: [#38](https://github.com/fellipeutaka/hoshino/issues/38)
 - **Description**: Handle GitHub’s authenticated API rate limit (5,000 requests per hour) across paginated syncs of 500+ starred repositories. If pagination stops because of a rate limit, preserve the previous sync snapshot and tag assignments. Tell the user when to retry manually if GitHub provides timing information. If only sponsorship enrichment is limited, report a partial sync.
+
+#### NFR-004: Relational storage
+
+- **Issue**: [#43](https://github.com/fellipeutaka/hoshino/issues/43)
+- **Description**: Use one Cloudflare D1 database per environment through Drizzle. Local development and tests use isolated local databases. Preserve account ownership, encrypted credentials, repository identities, sync snapshots and tags during transfer. Verify the target before reopening traffic and retain a rollback path.

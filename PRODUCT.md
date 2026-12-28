@@ -20,7 +20,7 @@ Hoshino combines full-text search with owner or organization, multiple-language,
 
 ## Operating Context
 
-The user signs in with GitHub OAuth, triggers a manual sync when they want fresh data, then searches and narrows the resulting repository library. Hoshino reads GitHub data through the authenticated API, stores the synchronized records in Postgres, and is designed for edge deployment on Cloudflare Workers.
+The user signs in with GitHub OAuth, triggers a manual sync when they want fresh data, then searches and narrows the resulting repository library. Hoshino reads GitHub data through the authenticated API, stores the synchronized records in Cloudflare D1, and is designed for edge deployment on Cloudflare Workers.
 
 ## Capabilities and Constraints
 

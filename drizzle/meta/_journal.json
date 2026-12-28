@@ -1,61 +1,12 @@
 {
   "version": "7",
-  "dialect": "postgresql",
+  "dialect": "sqlite",
   "entries": [
     {
       "idx": 0,
-      "version": "7",
-      "when": 1783436515946,
-      "tag": "0000_modern_gunslinger",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1787297558718,
-      "tag": "0001_late_aqueduct",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1787297703043,
-      "tag": "0002_small_warbird",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1787350966681,
-      "tag": "0003_mute_cable",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1787505775173,
-      "tag": "0004_flippant_blue_marvel",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1787507049777,
-      "tag": "0005_salty_tarantula",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1787516237578,
-      "tag": "0006_quick_sugar_man",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1798444821085,
-      "tag": "0007_github_reconnect",
+      "version": "6",
+      "when": 1798452298392,
+      "tag": "0000_d1",
       "breakpoints": true
     }
   ]
