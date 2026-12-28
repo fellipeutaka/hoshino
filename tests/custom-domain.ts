@@ -355,10 +355,19 @@ void test("the server-rendered home head links the web manifest and matches its 
     head,
     /<link\b(?=[^>]*\srel="manifest")[^>]*\shref="\/manifest\.json"/u
   );
-  assert.match(
-    head,
-    /<meta\b(?=[^>]*\sname="theme-color")[^>]*\scontent="#171717"/u
-  );
+
+  const response = await worker.dispatchFetch(`${canonical}/manifest.json`);
+
+  const manifest = z
+    .object({ theme_color: z.string() })
+    .parse(await response.json());
+
+  const theme =
+    /<meta\b(?=[^>]*\sname="theme-color")[^>]*\scontent="(?<color>[^"]+)"/u.exec(
+      head
+    );
+
+  assert.equal(theme?.groups?.color, manifest.theme_color);
 });
 
 async function githubCallback(
