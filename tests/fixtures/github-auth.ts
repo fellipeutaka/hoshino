@@ -5,11 +5,12 @@ import { z } from "zod";
 import { env } from "#/config/env.ts";
 import { auth } from "#/server/auth.ts";
 
-export const accessToken = "synthetic-github-access";
-export const refreshToken = "synthetic-github-refresh";
+import { firstGithub, githubOAuthPayload, cookies } from "./github-oauth.ts";
+
+export const { accessToken, refreshToken } = firstGithub;
+
 export const rotatedAccess = "rotated-synthetic-access";
 export const rotatedRefresh = "rotated-synthetic-refresh";
-const firstGithub = { id: 123, login: "alice", accessToken, refreshToken };
 
 export const secondGithub = {
   id: 456,
@@ -29,43 +30,15 @@ export function stubSignIn(github = firstGithub, address?: string) {
 export function githubResponse(
   input: RequestInfo | URL,
   github = firstGithub,
-  email = "alice@example.com"
+  email?: string
 ) {
   const url = input instanceof Request ? input.url : String(input);
 
-  switch (url) {
-    case "https://github.com/login/oauth/access_token": {
-      return Response.json({
-        access_token: github.accessToken,
-        refresh_token: github.refreshToken,
-        scope: "repo",
-        token_type: "bearer",
-      });
-    }
-
-    case "https://api.github.com/user": {
-      return Response.json({ id: github.id, login: github.login, email });
-    }
-
-    case "https://api.github.com/user/emails": {
-      return Response.json([{ email, verified: true, primary: true }]);
-    }
-
-    default: {
-      throw new Error("Unexpected external request");
-    }
-  }
+  return Response.json(githubOAuthPayload(url, github, email));
 }
 
 export async function decrypt(data: string) {
   return await symmetricDecrypt({ key: env.BETTER_AUTH_SECRET, data });
-}
-
-function cookies(response: Response) {
-  return response.headers
-    .getSetCookie()
-    .map((cookie) => cookie.split(";")[0])
-    .join("; ");
 }
 
 export async function expectNoCredentials(response: Response) {

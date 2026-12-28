@@ -19,6 +19,14 @@ export default defineConfig(({ mode }) => ({
   accountId: "c8bc185d03fc34fdfa7b7f7635e800f7",
   worker: {
     name: "hoshino",
+    ...(mode === "production" &&
+      process.env.HOSHINO_CUSTOM_DOMAIN === "1" && {
+        domains: ["hoshino.fellipeutaka.com"],
+        workersDev: true,
+        previewUrls: false,
+        // Keep the app and APIs behind the origin guard even if assets collide.
+        assets: { runWorkerFirst: ["/", "/api", "/api/*"] },
+      }),
     compatibilityDate: "2025-09-02",
     compatibilityFlags: [
       "nodejs_compat",
