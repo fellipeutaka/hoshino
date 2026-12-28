@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 
-import { createORPCClient } from "@orpc/client";
+import { createORPCClient, ORPCError } from "@orpc/client";
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { createControlledPromise } from "@tanstack/react-router";
 import {
   act,
@@ -19,13 +23,21 @@ import { Route } from "#/routes/index.tsx";
 
 import { renderRoute } from "./render-route.tsx";
 
-const { session, sync, tags } = vi.hoisted(() => {
+type StarsClient = typeof import("#/lib/orpc.ts").client.stars;
+
+type StarPage = Awaited<ReturnType<StarsClient["list"]>>;
+
+type SyncResult = Awaited<ReturnType<StarsClient["sync"]>>;
+
+const { createTag, list, session, sync, tags } = vi.hoisted(() => {
   const getSession = vi.fn<typeof fetch>();
   vi.stubGlobal("fetch", getSession);
 
   return {
+    createTag: vi.fn<() => Promise<{ id: string; name: string }>>(),
+    list: vi.fn<() => Promise<StarPage>>(),
     session: getSession,
-    sync: vi.fn<() => void>(),
+    sync: vi.fn<() => Promise<SyncResult>>(),
     tags: vi.fn<() => Promise<{ id: string; name: string }[]>>(),
   };
 });
@@ -36,11 +48,15 @@ vi.mock(import("#/lib/orpc.ts"), () => {
     async call(path) {
       switch (path.join("/")) {
         case "stars/list": {
-          return { items: [], total: 0, pageSize: 25 };
+          return await list();
         }
 
         case "stars/facets": {
           return { owners: [], languages: [] };
+        }
+
+        case "tags/create": {
+          return await createTag();
         }
 
         case "tags/list": {
@@ -48,9 +64,7 @@ vi.mock(import("#/lib/orpc.ts"), () => {
         }
 
         case "stars/sync": {
-          sync();
-
-          return { count: 0, partial: false };
+          return await sync();
         }
 
         default: {
@@ -72,8 +86,14 @@ function signedIn(name: string) {
 
 async function openLibrary() {
   session.mockResolvedValueOnce(signedIn("Ada"));
+  list.mockResolvedValue({ items: [], total: 0, pageSize: 25 });
+  sync.mockResolvedValue({ count: 0, partial: false });
   tags.mockResolvedValue([{ id: "1", name: "Ada only" }]);
-  const client = new QueryClient();
+
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+
   renderRoute("/", Route, {
     wrapper: ({ children }) => (
       <QueryClientProvider client={client}>
@@ -88,12 +108,47 @@ async function openLibrary() {
   await screen.findByRole("button", { name: "Sign out (Ada)" });
   await screen.findByText("No starred repositories yet");
 
+  // jsdom has no scrolling implementation.
+  Object.defineProperty(screen.getByText("0 repositories"), "scrollIntoView", {
+    value: vi.fn<() => void>(),
+  });
+
   return screen.getByRole<HTMLInputElement>("searchbox", { name: "Search" });
+}
+
+function submitSearch(search: HTMLInputElement) {
+  if (!search.form) {
+    throw new Error("Search needs a keyboard submit action");
+  }
+
+  fireEvent.submit(search.form);
+}
+
+async function startSync() {
+  const result = createControlledPromise<SyncResult>();
+  sync.mockReturnValueOnce(result);
+  fireEvent.click(screen.getByRole("button", { name: "Sync starred repos" }));
+
+  await screen.findByRole("button", { name: "Syncing…" });
+
+  return { result };
+}
+
+function expectPrivateLibraryHidden() {
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  expect(
+    screen.queryByRole("button", {
+      name: /Sign out|Sync starred repos|Syncing…|Delete account/u,
+    })
+  ).toBeNull();
 }
 
 describe("home library", () => {
   afterEach(() => {
     cleanup();
+    onlineManager.setOnline(true);
+    createTag.mockReset();
+    list.mockReset();
     session.mockReset();
     sync.mockReset();
     tags.mockReset();
@@ -107,21 +162,211 @@ describe("home library", () => {
 
     expect(document.activeElement).toBe(search);
 
-    if (!search.form) {
-      throw new Error("Search needs a keyboard submit action");
-    }
-
-    // jsdom has no scrolling implementation.
-    Object.defineProperty(
-      screen.getByText("0 repositories"),
-      "scrollIntoView",
-      { value: vi.fn<() => void>() }
-    );
-    fireEvent.submit(search.form);
+    submitSearch(search);
 
     expect(document.activeElement).toBe(screen.getByText("0 repositories"));
     expect(search.value).toBe("docs");
     expect(sync).not.toHaveBeenCalled();
+  });
+
+  it("focuses a visible status on quick search submission and keeps it focused on failure", async () => {
+    const search = await openLibrary();
+    const results = createControlledPromise<never>();
+    list.mockReturnValueOnce(results);
+    search.focus();
+    fireEvent.change(search, { target: { value: "docs" } });
+
+    submitSearch(search);
+
+    expect(document.activeElement?.textContent).toBe("Loading repositories…");
+
+    results.reject(new Error("Connection lost"));
+
+    const failure = await screen.findByText(
+      "We could not load your repositories."
+    );
+
+    expect(document.activeElement).toBe(failure);
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+  });
+
+  it("focuses the loading status instead of the old range during a page jump", async () => {
+    const search = await openLibrary();
+    const next = createControlledPromise<StarPage>();
+
+    list
+      .mockResolvedValueOnce({ items: [], total: 26, pageSize: 25 })
+      .mockReturnValueOnce(next);
+    fireEvent.change(search, { target: { value: "docs" } });
+
+    const range = await screen.findByText("1–25 of 26 repositories");
+    let focusedText = "";
+
+    range.addEventListener("focus", () => {
+      focusedText = range.textContent;
+    });
+
+    const page = screen.getByRole<HTMLInputElement>("spinbutton", {
+      name: "Go to page",
+    });
+
+    page.focus();
+    fireEvent.change(page, { target: { value: "2" } });
+    page.blur();
+    fireEvent.click(screen.getByRole("button", { name: "Go" }));
+
+    expect(focusedText).toBe("Loading repositories…");
+
+    next.resolve({ items: [], total: 26, pageSize: 25 });
+
+    const updated = await screen.findByText("26–26 of 26 repositories");
+
+    expect(document.activeElement).toBe(updated);
+    expect(search.value).toBe("docs");
+  });
+
+  it("keeps a manual sync in progress on return and refreshes the same library when it finishes", async () => {
+    await openLibrary();
+
+    const { result } = await startSync();
+
+    session.mockResolvedValueOnce(signedIn("Ada"));
+    fireEvent(document, new Event("visibilitychange"));
+    await screen.findByRole("button", { name: "Sign out (Ada)" });
+    await screen.findByDisplayValue("Ada only");
+
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Syncing…" })
+        .disabled
+    ).toBeTruthy();
+
+    tags.mockResolvedValue([{ id: "2", name: "Updated elsewhere" }]);
+    result.resolve({ count: 42, partial: false });
+    await screen.findByText("42 starred repos are now up to date.");
+    await screen.findByDisplayValue("Updated elsewhere");
+
+    expect(sync).toHaveBeenCalledOnce();
+  });
+
+  it("waits for the same account before showing a sync completed while suspended", async () => {
+    await openLibrary();
+
+    const { result } = await startSync();
+
+    fireEvent(window, new PageTransitionEvent("pagehide", { persisted: true }));
+    await act(async () => {
+      result.resolve({ count: 21, partial: true });
+      await result;
+    });
+
+    expect(screen.queryByText(/21 starred repos/u)).toBeNull();
+
+    expectPrivateLibraryHidden();
+
+    session.mockResolvedValueOnce(signedIn("Ada"));
+    fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
+
+    await screen.findByText(/21 starred repos.*Some repository attributes/u);
+
+    expect(sync).toHaveBeenCalledOnce();
+  });
+
+  it("discards sync warnings when another account returns to the library", async () => {
+    await openLibrary();
+
+    const { result } = await startSync();
+    const check = createControlledPromise<Response>();
+    session.mockReturnValueOnce(check);
+    fireEvent(document, new Event("visibilitychange"));
+
+    await act(async () => {
+      result.resolve({ count: 21, partial: true });
+      await result;
+    });
+    expectPrivateLibraryHidden();
+
+    check.resolve(signedIn("Bob"));
+    await screen.findByRole("button", { name: "Sign out (Bob)" });
+    await screen.findByText("No starred repositories yet");
+
+    expect(screen.queryByText(/21 starred repos/u)).toBeNull();
+    expect(screen.queryByText("Sync completed with warnings.")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Sync starred repos" })
+    ).toBeTruthy();
+  });
+
+  it("keeps GitHub's later deadline through session recovery for the same user only", async () => {
+    await openLibrary();
+    sync
+      .mockRejectedValueOnce(
+        new ORPCError("GITHUB_RATE_LIMITED", {
+          defined: true,
+          status: 429,
+          data: { retryAt: "2099-01-02T15:09:00Z" },
+        })
+      )
+      .mockRejectedValueOnce(
+        new ORPCError("SYNC_COOLDOWN", {
+          defined: true,
+          status: 429,
+          data: { retryAt: "2099-01-02T15:04:30Z" },
+        })
+      );
+    fireEvent.click(screen.getByRole("button", { name: "Sync starred repos" }));
+
+    const guidance = await screen.findByText(/Try syncing again after/u);
+    const deadline = guidance.textContent;
+
+    session.mockRejectedValueOnce(new Error("Connection lost"));
+    fireEvent(document, new Event("visibilitychange"));
+
+    const retry = await screen.findByRole("button", {
+      name: "Retry session check",
+    });
+
+    expect(screen.queryByText(/Try syncing again after/u)).toBeNull();
+
+    session.mockResolvedValueOnce(signedIn("Ada"));
+    fireEvent.click(retry);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Sync starred repos" })
+    );
+    await screen.findByText("Hoshino limits how often you can sync.");
+
+    expect(screen.getByText(/Try syncing again after/u).textContent).toBe(
+      deadline
+    );
+
+    session.mockResolvedValueOnce(signedIn("Bob"));
+    fireEvent(document, new Event("visibilitychange"));
+    await screen.findByRole("button", { name: "Sign out (Bob)" });
+
+    expect(screen.queryByText(/Try syncing again after/u)).toBeNull();
+  });
+
+  it("fails an offline tag edit immediately without replaying it as the next user", async () => {
+    await openLibrary();
+    createTag.mockRejectedValue(new Error("Connection lost"));
+    onlineManager.setOnline(false);
+    fireEvent.change(screen.getByLabelText("New tag"), {
+      target: { value: "Private" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add tag" }));
+    await screen.findByText("Tag action failed.");
+
+    expect(createTag).toHaveBeenCalledOnce();
+
+    const check = createControlledPromise<Response>();
+    session.mockReturnValueOnce(check);
+    fireEvent(document, new Event("visibilitychange"));
+    onlineManager.setOnline(true);
+    check.resolve(signedIn("Bob"));
+    await screen.findByRole("button", { name: "Sign out (Bob)" });
+
+    expect(createTag).toHaveBeenCalledOnce();
+    expect(screen.queryByDisplayValue("Private")).toBeNull();
+    expect(screen.queryByText("Tag action failed.")).toBeNull();
   });
 
   it("resumes the same search without syncing and removes the sync result on sign-out", async () => {
@@ -161,8 +406,8 @@ describe("home library", () => {
 
     await screen.findByRole("button", { name: "Sign in with GitHub" });
 
-    expect(screen.queryByRole("searchbox")).toBeNull();
-    expect(screen.queryByText("Sync starred repos")).toBeNull();
+    expectPrivateLibraryHidden();
+
     expect(screen.queryByDisplayValue("private")).toBeNull();
   });
 
@@ -178,8 +423,7 @@ describe("home library", () => {
     fireEvent(window, new PageTransitionEvent("pagehide", { persisted: true }));
     fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
 
-    expect(screen.queryByRole("searchbox")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Sign out (Ada)" })).toBeNull();
+    expectPrivateLibraryHidden();
 
     check.resolve(signedIn("Bob"));
     await screen.findByRole("button", { name: "Sign out (Bob)" });
@@ -200,8 +444,7 @@ describe("home library", () => {
 
     await screen.findByRole("alert");
 
-    expect(screen.queryByRole("searchbox")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Sign out (Ada)" })).toBeNull();
+    expectPrivateLibraryHidden();
 
     session.mockResolvedValueOnce(Response.json(null));
     fireEvent.click(
@@ -210,7 +453,8 @@ describe("home library", () => {
 
     await screen.findByRole("button", { name: "Sign in with GitHub" });
 
-    expect(screen.queryByRole("searchbox")).toBeNull();
+    expectPrivateLibraryHidden();
+
     expect(sync).not.toHaveBeenCalled();
   });
 });

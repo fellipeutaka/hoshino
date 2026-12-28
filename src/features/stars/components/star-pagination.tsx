@@ -68,9 +68,6 @@ export function StarPagination({
           inputMode="numeric"
           key={page}
           name="page"
-          onBlur={(event) => {
-            event.currentTarget.value = String(page);
-          }}
           onFocus={(event) => {
             event.currentTarget.select();
           }}
@@ -78,9 +75,11 @@ export function StarPagination({
           min={1}
           type="number"
           required
-          title="Enter a page number and press Enter"
         />
         of {pageCount}
+        <Button size="sm" type="submit" variant="outline">
+          Go
+        </Button>
       </form>
       <Button
         aria-label="Next page"

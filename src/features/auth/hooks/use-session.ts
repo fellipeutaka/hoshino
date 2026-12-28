@@ -72,6 +72,8 @@ export function useSession() {
 
   // On network errors Better Auth retains the last successful response.
   return {
+    // Only use this key to retain hidden state until identity is confirmed.
+    retainedUserId: data?.user.id,
     user: error ? undefined : data?.user,
     sessionId: error ? undefined : data?.session.id,
     isPending: suspended || isPending || isRefetching,

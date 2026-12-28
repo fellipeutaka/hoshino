@@ -3,9 +3,19 @@
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { createControlledPromise } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Toaster } from "#/components/ui/toast.tsx";
@@ -62,8 +72,32 @@ function rateLimit(
 describe("manual sync feedback", () => {
   afterEach(() => {
     cleanup();
+    onlineManager.setOnline(true);
     vi.useRealTimers();
     request.mockReset();
+  });
+
+  it("attempts an offline sync once and waits for another click after reconnecting", async () => {
+    request
+      .mockRejectedValueOnce(new Error("Connection lost"))
+      .mockResolvedValueOnce(
+        Response.json({ json: { count: 1, partial: false } })
+      );
+    const button = renderSyncButton();
+    onlineManager.setOnline(false);
+    fireEvent.click(button);
+    await screen.findByText("Sync could not be completed.");
+
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+
+    expect(request).toHaveBeenCalledOnce();
+
+    fireEvent.click(button);
+    await screen.findByText("Sync complete.");
+
+    expect(request).toHaveBeenCalledTimes(2);
   });
 
   it("explains Hoshino's cooldown and waits for a click after it expires", async () => {

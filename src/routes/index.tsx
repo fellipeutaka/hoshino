@@ -1,10 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Activity } from "react";
 
-import { Button, buttonVariants } from "#/components/ui/button.tsx";
+import { buttonVariants } from "#/components/ui/button.tsx";
 import { Separator } from "#/components/ui/separator.tsx";
 import { AuthButton } from "#/features/auth/components/auth-button.tsx";
 import { DeleteAccount } from "#/features/auth/components/delete-account.tsx";
+import { SessionCheckError } from "#/features/auth/components/session-check-error.tsx";
 import { useSession } from "#/features/auth/hooks/use-session.ts";
 import { StarList } from "#/features/stars/components/star-list.tsx";
 import { SyncButton } from "#/features/stars/components/sync-button.tsx";
@@ -13,7 +14,7 @@ import { starsSyncMutationOptions } from "#/features/stars/queries.ts";
 export const Route = createFileRoute("/")({ component: Home });
 
 function Home() {
-  const { user, sessionId, isPending, retry } = useSession();
+  const { user, retainedUserId, sessionId, isPending, retry } = useSession();
 
   return (
     <main className="mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-6xl flex-col gap-12 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
@@ -56,31 +57,19 @@ function Home() {
           </Link>
           {!isPending && <AuthButton user={user} />}
           {!isPending && user && (
-            <>
-              <Separator
-                className="hidden h-5 md:block"
-                orientation="vertical"
-              />
-              <SyncButton key={user.id} options={starsSyncMutationOptions()} />
-            </>
+            <Separator className="hidden h-5 md:block" orientation="vertical" />
+          )}
+          {retainedUserId && (
+            <SyncButton
+              key={retainedUserId}
+              hidden={isPending || !user}
+              options={starsSyncMutationOptions()}
+            />
           )}
         </div>
       </header>
 
-      {!isPending && retry && (
-        <div className="flex flex-wrap items-center gap-2 text-sm" role="alert">
-          Could not check your session. Check your connection and try again.
-          <Button
-            onClick={() => {
-              void retry();
-            }}
-            type="button"
-            variant="outline"
-          >
-            Retry session check
-          </Button>
-        </div>
-      )}
+      {!isPending && retry && <SessionCheckError retry={retry} />}
       {user && (
         <Activity mode={isPending ? "hidden" : "visible"}>
           <StarList key={user.id} />
