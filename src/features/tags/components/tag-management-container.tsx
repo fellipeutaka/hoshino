@@ -9,8 +9,11 @@ import {
 } from "#/features/tags/queries.ts";
 
 import { TagManagement } from "./tag-management.tsx";
+import type { TagManagementProps } from "./tag-management.tsx";
 
-export function TagManagementContainer() {
+export function TagManagementContainer({
+  newTagInputRef,
+}: Pick<TagManagementProps, "newTagInputRef">) {
   const queryClient = useQueryClient();
   const tagsQuery = useQuery(userTagsQueryOptions());
   const createTagMutation = useMutation(userTagCreateMutationOptions());
@@ -47,6 +50,7 @@ export function TagManagementContainer() {
     <TagManagement
       error={tagsQuery.error}
       isPending={tagsQuery.isPending}
+      newTagInputRef={newTagInputRef}
       onCreate={createTag}
       onDelete={deleteTag}
       onRename={renameTag}

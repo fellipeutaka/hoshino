@@ -23,6 +23,7 @@ function renderControl(overrides: Partial<RepositoryTagControlProps> = {}) {
       { id: "tag-personal", name: "Personal" },
       { id: "tag-later", name: "Want to try" },
     ],
+    onCreateTag: vi.fn<() => void>(),
     onAssign: vi.fn<RepositoryTagControlProps["onAssign"]>(noop),
     onRemove: vi.fn<RepositoryTagControlProps["onRemove"]>(noop),
     githubRepoId: 42,
@@ -62,13 +63,20 @@ describe("repository tag controls", () => {
     const onAssign = vi.fn<RepositoryTagControlProps["onAssign"]>(noop);
     renderControl({ onAssign });
 
-    fireEvent.change(
-      screen.getByRole("combobox", { name: "Add tag to acme/hoshino" }),
-      { target: { value: "tag-personal" } }
-    );
+    const input = screen.getByRole<HTMLInputElement>("combobox", {
+      name: "Add tag to acme/hoshino",
+    });
+
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.input(input, { target: { value: "pers" } });
+
+    expect(screen.queryByRole("option", { name: "Want to try" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("option", { name: "Personal" }));
 
     await waitFor(() => {
       expect(onAssign).toHaveBeenCalledWith("tag-personal");
+      expect(input.value).toBe("");
     });
   });
 
@@ -93,13 +101,29 @@ describe("repository tag controls", () => {
     expect(screen.getByText("Want to try")).toBeTruthy();
   });
 
-  it("explains when no tags are available yet", () => {
-    renderControl({ availableTags: [] });
+  it("takes the user to tag creation when no tags exist", () => {
+    const { props } = renderControl({ availableTags: [] });
 
     expect(screen.getByText("None assigned")).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Create your first tag" })
+    );
+
+    expect(props.onCreateTag).toHaveBeenCalledOnce();
+  });
+
+  it("disables assignment when all tags are already assigned", () => {
+    const tags = [{ id: "tag-personal", name: "Personal" }];
+    renderControl({ availableTags: tags, assignedTags: tags });
+
     expect(
-      screen.getByRole("option", { name: "Create a tag above first" })
+      screen.getByPlaceholderText<HTMLInputElement>("All tags assigned")
+        .disabled
     ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Create your first tag" })
+    ).toBeNull();
   });
 
   it("shows assignment errors", () => {

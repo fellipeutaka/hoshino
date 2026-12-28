@@ -37,14 +37,22 @@ describe("star repository card tag actions", () => {
         githubRepoId={42}
         htmlUrl="https://github.com/acme/hoshino"
         onAssign={onAssign}
+        onCreateTag={vi.fn<() => void>()}
         onRemove={onRemove}
       />
     );
 
-    fireEvent.change(
-      screen.getByRole("combobox", { name: "Add tag to acme/hoshino" }),
-      { target: { value: "tag-later" } }
-    );
+    const input = screen.getByRole<HTMLInputElement>("combobox", {
+      name: "Add tag to acme/hoshino",
+    });
+
+    fireEvent.focus(input);
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+
+    expect(screen.queryByRole("option", { name: "Personal" })).toBeNull();
+    expect(screen.getByRole("option", { name: "Want to try" })).toBeTruthy();
+
+    fireEvent.keyDown(input, { key: "Enter" });
     await waitFor(() => {
       expect(onAssign).toHaveBeenCalledWith("tag-later");
     });

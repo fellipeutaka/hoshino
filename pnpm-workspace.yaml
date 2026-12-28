@@ -6,8 +6,12 @@ allowBuilds:
 minimumReleaseAgeStrict: false
 minimumReleaseAge: 0
 virtualStoreType: global
-# drizzle-kit dynamically imports the app's ORM when generating migrations.
 packageExtensions:
+  # Hamur references React types from its public declarations.
+  "@hamur/ui-react":
+    peerDependencies:
+      "@types/react": "^19"
+  # drizzle-kit dynamically imports the app's ORM when generating migrations.
   drizzle-kit:
     peerDependencies:
       drizzle-orm: "*"

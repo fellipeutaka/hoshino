@@ -11,6 +11,8 @@ import {
 } from "#/components/ui/combobox.tsx";
 import { useComboboxAnchor } from "#/hooks/use-combobox-anchor.ts";
 
+import { LanguageIcon } from "./language-icon.tsx";
+
 interface LanguageFilterProps {
   options: string[];
   value: string[];
@@ -41,6 +43,7 @@ export function LanguageFilter({
               <>
                 {selectedLanguages.map((language) => (
                   <ComboboxChip key={language} aria-label={language}>
+                    <LanguageIcon language={language} />
                     {language}
                   </ComboboxChip>
                 ))}
@@ -59,6 +62,7 @@ export function LanguageFilter({
           <ComboboxList>
             {(language: string) => (
               <ComboboxItem key={language} value={language}>
+                <LanguageIcon language={language} />
                 {language}
               </ComboboxItem>
             )}

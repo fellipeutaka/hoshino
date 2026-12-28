@@ -1,5 +1,5 @@
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
+import { mergeProps } from "@hamur/ui-react/merge-props";
+import { useRender } from "@hamur/ui-react/use-render";
 import type { VariantProps } from "cva";
 
 import { Separator } from "#/components/ui/separator.tsx";
@@ -43,7 +43,7 @@ export function ItemSeparator({ className, ...props }: ItemSeparatorProps) {
 export interface ItemProps
   extends useRender.ComponentProps<"div">, VariantProps<typeof itemVariants> {}
 
-// oxlint-disable-next-line react-doctor/only-export-components -- Base UI useRender returns the rendered element without JSX.
+// oxlint-disable-next-line react-doctor/only-export-components -- Hamur useRender returns the rendered element without JSX.
 export function Item({
   className,
   variant = "default",

@@ -1,5 +1,5 @@
-import { Radio as RadioPrimitive } from "@base-ui/react/radio";
-import type { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
+import { Radio as RadioPrimitive } from "@hamur/ui-react/radio";
+import type { RadioGroup as RadioGroupPrimitive } from "@hamur/ui-react/radio-group";
 
 import { cn } from "#/lib/cva";
 
@@ -7,7 +7,7 @@ export interface RadioGroupProps<
   Value,
 > extends RadioGroupPrimitive.Props<Value> {}
 
-export { RadioGroup } from "@base-ui/react/radio-group";
+export { RadioGroup } from "@hamur/ui-react/radio-group";
 
 export interface RadioGroupItemProps extends RadioPrimitive.Root.Props {}
 

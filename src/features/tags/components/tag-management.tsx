@@ -6,7 +6,7 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import { useState } from "react";
-import type { SubmitEvent } from "react";
+import type { Ref, SubmitEvent } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
@@ -21,6 +21,7 @@ import {
 import type { UserTag } from "../schemas.ts";
 
 export interface TagManagementProps {
+  newTagInputRef?: Ref<HTMLInputElement>;
   tags: readonly UserTag[];
   isPending?: boolean;
   error?: Error | null;
@@ -30,6 +31,7 @@ export interface TagManagementProps {
 }
 
 export function TagManagement({
+  newTagInputRef,
   tags,
   isPending = false,
   error = null,
@@ -131,6 +133,7 @@ export function TagManagement({
             New tag
           </label>
           <Input
+            ref={newTagInputRef}
             id="new-user-tag"
             maxLength={50}
             onChange={(event) => {
