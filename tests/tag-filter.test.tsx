@@ -54,6 +54,7 @@ describe("tag filter controls", () => {
       tagIds: ["tag-personal", "tag-later"],
       includeUntagged: true,
     };
+
     expect(activeTagFilter(selection, tags.slice(1))).toStrictEqual({
       tagIds: ["tag-later"],
       includeUntagged: true,
@@ -85,21 +86,25 @@ describe("tag filter controls", () => {
     render(<ControlledTagFilter onValueChange={onValueChange} />);
 
     const input = screen.getByRole("combobox", { name: "Filter by tag" });
+
     const selectOption = (name: string) => {
       if (!screen.queryByRole("option", { name })) {
         fireEvent.focus(input);
         fireEvent.keyDown(input, { key: "ArrowDown" });
       }
+
       fireEvent.click(screen.getByRole("option", { name }));
     };
 
     selectOption("Personal");
+
     expect(onValueChange).toHaveBeenLastCalledWith({
       tagIds: ["tag-personal"],
       includeUntagged: false,
     });
 
     selectOption("Untagged");
+
     expect(onValueChange).toHaveBeenLastCalledWith({
       tagIds: ["tag-personal"],
       includeUntagged: true,
@@ -107,6 +112,7 @@ describe("tag filter controls", () => {
 
     selectOption("Personal");
     selectOption("Untagged");
+
     expect(onValueChange).toHaveBeenLastCalledWith(emptyValue);
   });
 });

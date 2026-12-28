@@ -39,7 +39,12 @@ export default defineConfig({
         plugins: [
           cloudflareTest({
             config: true,
-            miniflare: { bindings: env, d1Databases: { DB: "hoshino-test" } },
+            miniflare: {
+              // Vitest 5 probes node:inspector in each test worker.
+              compatibilityFlags: ["enable_nodejs_inspector_module"],
+              bindings: env,
+              d1Databases: { DB: "hoshino-test" },
+            },
             main: "./src/server/auth-storage.ts",
           }),
         ],

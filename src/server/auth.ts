@@ -15,15 +15,16 @@ const githubOptions = {
   scope: ["read:user", "user:email", "repo"],
 };
 
-// Better Auth 1.7.1's GitHub provider logs raw exchange errors through its
-// global logger. Use its shared OAuth helper and discard provider errors.
+// Keep raw GitHub exchange and profile errors out of authentication logs.
 const githubTokenExchange: BetterAuthPlugin = {
   id: "github-token-exchange",
   init({ socialProviders }) {
     const github = socialProviders.find(({ id }) => id === "github");
+
     if (!github) {
       throw new Error("GitHub provider missing");
     }
+
     const { getUserInfo } = github;
     github.getUserInfo = async (tokens) => {
       try {
@@ -32,6 +33,7 @@ const githubTokenExchange: BetterAuthPlugin = {
         return null;
       }
     };
+
     github.validateAuthorizationCode = async ({
       code,
       codeVerifier,
@@ -45,6 +47,7 @@ const githubTokenExchange: BetterAuthPlugin = {
           options: githubOptions,
           tokenEndpoint: "https://github.com/login/oauth/access_token",
         });
+
         return tokens.accessToken && !tokens.raw?.error ? tokens : null;
       } catch {
         return null;

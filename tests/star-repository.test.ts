@@ -62,6 +62,7 @@ function createTestRepository() {
 
         if (complete) {
           markMissingCalls += 1;
+
           const returnedIds = new Set(
             rows.map(({ githubRepoId }) => githubRepoId)
           );
@@ -82,6 +83,7 @@ function createTestRepository() {
     () => {
       const id = `star-${nextId}`;
       nextId += 1;
+
       return id;
     }
   );
@@ -99,9 +101,11 @@ describe("Star repository", () => {
   it("stops on page six at a GitHub limit without writing to the tagged snapshot", async () => {
     const { assignments, records, repository, upsertCalls, markMissingCalls } =
       createTestRepository();
+
     await repository.reconcile("user-a", [originalRepo], true);
     assignments.set("star-1", ["tag-personal"]);
     const requests: string[] = [];
+
     const sync = createManualStarSync({
       account: {
         getAccessToken: async () => await Promise.resolve("server-only-token"),

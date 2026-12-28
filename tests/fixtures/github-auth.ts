@@ -10,6 +10,7 @@ export const refreshToken = "synthetic-github-refresh";
 export const rotatedAccess = "rotated-synthetic-access";
 export const rotatedRefresh = "rotated-synthetic-refresh";
 const firstGithub = { id: 123, login: "alice", accessToken, refreshToken };
+
 export const secondGithub = {
   id: 456,
   login: "alice-work",
@@ -31,6 +32,7 @@ export function githubResponse(
   email = "alice@example.com"
 ) {
   const url = input instanceof Request ? input.url : String(input);
+
   switch (url) {
     case "https://github.com/login/oauth/access_token": {
       return Response.json({
@@ -40,12 +42,15 @@ export function githubResponse(
         token_type: "bearer",
       });
     }
+
     case "https://api.github.com/user": {
       return Response.json({ id: github.id, login: github.login, email });
     }
+
     case "https://api.github.com/user/emails": {
       return Response.json([{ email, verified: true, primary: true }]);
     }
+
     default: {
       throw new Error("Unexpected external request");
     }
@@ -66,6 +71,7 @@ function cookies(response: Response) {
 export async function expectNoCredentials(response: Response) {
   const output =
     JSON.stringify([...response.headers]) + (await response.clone().text());
+
   for (const secret of [
     accessToken,
     refreshToken,
@@ -78,6 +84,7 @@ export async function expectNoCredentials(response: Response) {
   ]) {
     expect(output).not.toContain(secret);
   }
+
   expect(cookies(response)).not.toContain("account_data");
 }
 
@@ -97,7 +104,9 @@ export async function request(
       body: JSON.stringify(body),
     })
   );
+
   await expectNoCredentials(response);
+
   return response;
 }
 
@@ -106,9 +115,11 @@ export async function callbackRequest() {
     provider: "github",
     callbackURL: "/",
   });
+
   const { url } = z.object({ url: z.url() }).parse(await start.json());
   const { searchParams } = new URL(url);
   expect(searchParams.get("scope")?.split(" ")).toContain("repo");
+
   return await request(
     `callback/github?code=test&state=${searchParams.get("state")}`,
     cookies(start)
@@ -118,5 +129,6 @@ export async function callbackRequest() {
 export async function signIn() {
   const callback = await callbackRequest();
   expect(callback.headers.get("location")).toBe("/");
+
   return cookies(callback);
 }

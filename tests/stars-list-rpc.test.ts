@@ -65,6 +65,7 @@ const repositories: StarListItem[] = [
 
 const personalTag = { id: "tag-personal", name: "Personal" };
 const laterTag = { id: "tag-later", name: "Later" };
+
 const taggedRepositories: StarListItem[] = [
   { ...repositories[0], tags: [personalTag] },
   { ...repositories[1], tags: [laterTag] },
@@ -111,6 +112,7 @@ describe("stars list RPC", () => {
     const listStars = vi.fn<(input: ListStarsInput) => Promise<StarListItem[]>>(
       async ({ userId: requestedUserId, search, ownerLogin, languages }) => {
         await Promise.resolve();
+
         return repositories.filter(
           (repository) =>
             repository.userId === requestedUserId &&
@@ -124,6 +126,7 @@ describe("stars list RPC", () => {
         );
       }
     );
+
     const procedure = createListProcedure(listStars);
 
     const result = await call(
@@ -152,6 +155,7 @@ describe("stars list RPC", () => {
     const listStars = vi.fn<(input: ListStarsInput) => Promise<StarListItem[]>>(
       async ({ userId: requestedUserId, languages }) => {
         await Promise.resolve();
+
         return repositories.filter(
           (repository) =>
             repository.userId === requestedUserId &&
@@ -161,6 +165,7 @@ describe("stars list RPC", () => {
         );
       }
     );
+
     const procedure = createListProcedure(listStars);
 
     const result = await call(
@@ -177,6 +182,7 @@ describe("stars list RPC", () => {
     const listStars = vi.fn<(input: ListStarsInput) => Promise<StarListItem[]>>(
       async () => await Promise.resolve([])
     );
+
     const procedure = createListProcedure(listStars);
 
     await expect(
@@ -212,9 +218,11 @@ describe("stars list RPC", () => {
       ...repositories[0],
       tags: [{ id: "tag-1", name: "Personal" }],
     } satisfies StarListItem;
+
     const listStars = vi.fn<(input: ListStarsInput) => Promise<StarListItem[]>>(
       async () => await Promise.resolve([restarredRepository])
     );
+
     const procedure = createListProcedure(listStars);
 
     await expect(
@@ -229,11 +237,13 @@ describe("stars list RPC", () => {
       isStarred: false,
       tags: [personalTag],
     } satisfies StarListItem;
+
     const activeRepository = {
       ...repositories[1],
       isStarred: true,
       tags: [laterTag],
     } satisfies StarListItem;
+
     const listStars = vi.fn<(input: ListStarsInput) => Promise<StarListItem[]>>(
       async ({ userId: requestedUserId }) =>
         await Promise.resolve(
@@ -243,6 +253,7 @@ describe("stars list RPC", () => {
           )
         )
     );
+
     const procedure = createListProcedure(listStars);
 
     await expect(
@@ -366,6 +377,7 @@ describe("stars list RPC", () => {
           });
         }
       );
+
       const procedure = createListProcedure(listStars);
 
       const result = await call(procedure, input, authenticatedContext);

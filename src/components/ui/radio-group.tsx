@@ -1,11 +1,17 @@
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
-import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
+import type { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
 
-import { cn } from "#/lib/utils.ts";
+import { cn } from "#/lib/cva";
 
-const RadioGroup = RadioGroupPrimitive;
+export interface RadioGroupProps<
+  Value,
+> extends RadioGroupPrimitive.Props<Value> {}
 
-function RadioGroupItem({ className, ...props }: RadioPrimitive.Root.Props) {
+export { RadioGroup } from "@base-ui/react/radio-group";
+
+export interface RadioGroupItemProps extends RadioPrimitive.Root.Props {}
+
+export function RadioGroupItem({ className, ...props }: RadioGroupItemProps) {
   return (
     <RadioPrimitive.Root
       className={cn(
@@ -19,5 +25,3 @@ function RadioGroupItem({ className, ...props }: RadioPrimitive.Root.Props) {
     </RadioPrimitive.Root>
   );
 }
-
-export { RadioGroup, RadioGroupItem };

@@ -23,6 +23,7 @@ export class AuthStorage extends DurableObject {
       key,
       Date.now()
     );
+
     return entry?.value;
   }
 
@@ -36,6 +37,7 @@ export class AuthStorage extends DurableObject {
       key,
       Date.now()
     );
+
     return entry?.value;
   }
 
@@ -47,6 +49,7 @@ export class AuthStorage extends DurableObject {
       value,
       expiresAt
     );
+
     if (expiresAt !== null) {
       await this.#scheduleCleanup(expiresAt);
     }
@@ -61,15 +64,19 @@ export class AuthStorage extends DurableObject {
       key,
       Date.now()
     );
+
     if (counter) {
       return Number(counter.value);
     }
+
     await this.set(key, "1", ttl);
+
     return 1;
   }
 
   async #scheduleCleanup(expiresAt: number) {
     const alarm = await this.ctx.storage.getAlarm();
+
     if (alarm === null || alarm > expiresAt) {
       await this.ctx.storage.setAlarm(expiresAt);
     }
@@ -77,11 +84,13 @@ export class AuthStorage extends DurableObject {
 
   async alarm() {
     this.sql.exec("DELETE FROM entries WHERE expires_at <= ?", Date.now());
+
     const { next } = this.sql
       .exec<{ next: number | null }>(
         "SELECT MIN(expires_at) AS next FROM entries"
       )
       .one();
+
     if (next !== null) {
       await this.ctx.storage.setAlarm(next);
     }

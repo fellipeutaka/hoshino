@@ -1,6 +1,7 @@
 import { call } from "@orpc/server";
 import { symmetricEncrypt } from "better-auth/crypto";
-import { describe, beforeEach, expect, it, vi } from "vitest";
+import { applyD1Migrations, reset } from "cloudflare:test";
+import { describe, beforeEach, expect, inject, it, vi } from "vitest";
 import type { z } from "zod";
 
 import { db } from "#/db/index.ts";
@@ -12,6 +13,7 @@ import { resetDatabase } from "./fixtures/d1.ts";
 import { request, signIn, stubSignIn } from "./fixtures/github-auth.ts";
 
 const secret = "synthetic-cutover-secret";
+
 const timestamps = {
   created_at: "2025-01-01T00:00:00",
   updated_at: "2025-01-01T00:00:00",
@@ -36,6 +38,7 @@ async function snapshot() {
     starred_at: "2025-01-01T00:00:00.345",
     synced_at: "2025-01-02T00:00:00",
   };
+
   return {
     user: ["alice", "bob"].map((id) => ({
       id,
@@ -105,15 +108,67 @@ async function query(sql: string, params: string[]) {
     .prepare(sql)
     .bind(...params)
     .all<z.infer<typeof rowSchema>>();
+
   return result.results;
 }
+
+describe("D1 account migration", () => {
+  it("preserves account links and credentials while enforcing provider uniqueness", async () => {
+    const migrations = inject("migrations");
+    await reset();
+    await applyD1Migrations(db.$client, migrations.slice(0, 1));
+    await query(
+      "INSERT INTO user (id, name, email) VALUES ('alice', 'Alice', 'alice@example.org')",
+      []
+    );
+    const token = await symmetricEncrypt({ key: secret, data: "synthetic" });
+
+    await query(
+      "INSERT INTO account (id, user_id, issuer, provider_id, account_id, access_token, updated_at) VALUES ('a', 'alice', 'local:oauth:github', 'github', '123', ?, 1)",
+      [token]
+    );
+    await applyD1Migrations(db.$client, migrations);
+
+    await expect(
+      query(
+        "SELECT id, user_id, provider_id, account_id, access_token FROM account",
+        []
+      )
+    ).resolves.toStrictEqual([
+      {
+        id: "a",
+        user_id: "alice",
+        provider_id: "github",
+        account_id: "123",
+        access_token: token,
+      },
+    ]);
+    await expect(
+      query(
+        "INSERT INTO account (id, user_id, provider_id, account_id, updated_at) VALUES ('b', 'alice', 'github', '123', 2)",
+        []
+      )
+    ).rejects.toThrow(/UNIQUE constraint failed/u);
+  });
+});
 
 describe("Neon to D1 cutover", () => {
   beforeEach(resetDatabase);
 
+  it("rejects unrecognized legacy issuers before writing any rows", async () => {
+    const source = await snapshot();
+    source.account[0].issuer = "other";
+
+    await expect(transfer(source, query, secret, "import")).rejects.toThrow(
+      "Unexpected legacy account issuer"
+    );
+    await expect(query("SELECT * FROM user", [])).resolves.toStrictEqual([]);
+  });
+
   it("preserves encrypted credentials and a tagged inactive star", async () => {
     const source = await snapshot();
     await transfer(source, query, secret, "import");
+
     await expect(
       query("SELECT access_token FROM account", [])
     ).resolves.toStrictEqual([
@@ -144,6 +199,7 @@ describe("Neon to D1 cutover", () => {
     source.star[0].starred_at = "2025-01-01T00:00:00.123456";
     source.star[1].starred_at = "2025-01-01T00:00:00.123457";
     await transfer(source, query, secret, "import");
+
     await expect(
       query("SELECT id, starred_at FROM star ORDER BY starred_at DESC", [])
     ).resolves.toStrictEqual([
@@ -157,10 +213,13 @@ describe("Neon to D1 cutover", () => {
     });
     const cookie = await signIn();
     const accounts = await request("list-accounts", cookie);
+
     await expect(accounts.json()).resolves.toMatchObject([
       { id: "a", createdAt: "2025-01-01T00:00:00.987Z" },
     ]);
+
     const headers = new Headers({ cookie });
+
     await expect(
       call(list, {}, { context: { headers } })
     ).resolves.toMatchObject([
@@ -173,6 +232,7 @@ describe("Neon to D1 cutover", () => {
     const source = await snapshot();
     // One microsecond beyond Number.MAX_SAFE_INTEGER.
     source.star_tag[0].created_at = "2255-06-05T23:47:34.740992";
+
     await expect(transfer(source, query, secret, "import")).rejects.toThrow(
       "safe integer microseconds"
     );
@@ -183,17 +243,22 @@ describe("Neon to D1 cutover", () => {
     const source = await snapshot();
     await transfer(source, query, secret, "import");
     await query("DELETE FROM star_tag", []);
+
     await expect(transfer(source, query, secret, "verify")).rejects.toThrow(
       "star_tag"
     );
     await expect(transfer(source, query, secret, "import")).rejects.toThrow(
       "not empty"
     );
+
     await transfer(source, query, secret, "resume");
+
     await expect(
       query("SELECT star_id FROM star_tag", [])
     ).resolves.toStrictEqual([{ star_id: "s1" }]);
+
     await query("UPDATE account SET access_token='changed'", []);
+
     await expect(transfer(source, query, secret, "resume")).rejects.toThrow(
       "account"
     );
@@ -205,6 +270,7 @@ describe("Neon to D1 cutover", () => {
   it("rejects a cross-user assignment", async () => {
     const source = await snapshot();
     source.star_tag[0].user_id = "bob";
+
     await expect(transfer(source, query, secret, "import")).rejects.toThrow(
       /foreign key/iu
     );
@@ -216,6 +282,7 @@ describe("Neon to D1 cutover", () => {
   it("resumes the same snapshot after a later chunk fails", async () => {
     const source = await snapshot();
     const [, original] = source.star;
+
     for (let index = 3; index <= 201; index += 1) {
       source.star.push({
         ...original,
@@ -223,18 +290,22 @@ describe("Neon to D1 cutover", () => {
         github_repo_id: 5_000_000_000 + index,
       });
     }
+
     await query(
       "CREATE TRIGGER interrupt BEFORE INSERT ON star WHEN NEW.id = 's101' BEGIN SELECT RAISE(ABORT, 'interrupted'); END",
       []
     );
+
     await expect(transfer(source, query, secret, "import")).rejects.toThrow(
       "interrupted"
     );
     await expect(
       query("SELECT count(*) AS total FROM star", [])
     ).resolves.toStrictEqual([{ total: 100 }]);
+
     await query("DROP TRIGGER interrupt", []);
     await transfer(source, query, secret, "resume");
+
     await expect(
       transfer(source, query, secret, "verify")
     ).resolves.toMatchObject({
@@ -246,6 +317,7 @@ describe("Neon to D1 cutover", () => {
 
   it("stops before writing if the Better Auth secret cannot read the source credentials", async () => {
     const source = await snapshot();
+
     await expect(
       transfer(source, query, "wrong-key", "import")
     ).rejects.toThrow("Better Auth secret");

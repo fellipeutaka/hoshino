@@ -24,6 +24,7 @@ function renderSyncButton() {
       <Toaster />
     </QueryClientProvider>
   );
+
   return screen.getByRole("button", { name: "Sync starred repos" });
 }
 
@@ -50,10 +51,12 @@ describe("manual sync feedback", () => {
 
   it("shows the local retry time and leaves sync available for a manual retry", async () => {
     const retryDate = new Date(2099, 0, 2, 15, 4, 5);
+
     const localTime = new Intl.DateTimeFormat(undefined, {
       dateStyle: "medium",
       timeStyle: "medium",
     }).format(retryDate);
+
     request.mockResolvedValueOnce(
       rateLimit({ retryAt: retryDate.toISOString() })
     );
@@ -61,6 +64,7 @@ describe("manual sync feedback", () => {
     fireEvent.click(button);
 
     const alert = await screen.findByRole("alert");
+
     expect(alert.textContent).toContain("GitHub rate limit reached.");
     expect(alert.textContent).toContain(
       `Your library is unchanged. Try syncing again after ${localTime}.`
@@ -78,10 +82,12 @@ describe("manual sync feedback", () => {
 
     fireEvent.click(button);
     await screen.findByRole("button", { name: "Syncing…" });
+
     expect(screen.queryByRole("alert")).toBeNull();
 
     retry.resolve(Response.json({ json: { count: 501, partial: false } }));
     await screen.findByText("Sync complete.");
+
     expect(screen.queryByText("GitHub rate limit reached.")).toBeNull();
   });
 
@@ -90,6 +96,7 @@ describe("manual sync feedback", () => {
     async (data) => {
       request.mockResolvedValueOnce(rateLimit(data));
       fireEvent.click(renderSyncButton());
+
       await expect(
         screen.findByText("Your library is unchanged. Try syncing again later.")
       ).resolves.toBeTruthy();

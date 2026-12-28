@@ -26,7 +26,9 @@ describe("repository attribute controls", () => {
     );
 
     expect(screen.getAllByRole("radio")).toHaveLength(21);
+
     const privateGroup = screen.getByRole("radiogroup", { name: "Private" });
+
     expect(
       within(privateGroup)
         .getByRole("radio", { name: "Any" })

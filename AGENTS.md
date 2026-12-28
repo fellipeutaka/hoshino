@@ -19,7 +19,7 @@ Feature-based. `src/`:
   - `queries.ts` — `orpc.<domain>.*.queryOptions()`/`.mutationOptions()` wrappers, not called inline in components
   - `components/`, `hooks/`, `lib/` — feature-local only
 - `shared/components/` — cross-feature UI only (not domain-specific)
-- `lib/` — generic app-level utils (`utils.ts` cn helper, `auth-client.ts` browser better-auth client)
+- `lib/` — generic app-level utils (`cva.ts` exports `cva` and `cn`, `auth-client.ts` browser better-auth client)
 - `routes/` — thin, wires `features/*` into TanStack Router file routes
 
 Rule: `server/` never imports from `features/` or client code. New backend code → `server/`. New domain UI/query code → `features/<domain>/`.

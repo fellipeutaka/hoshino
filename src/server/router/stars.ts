@@ -27,6 +27,7 @@ export function createManualSyncProcedure(
     .handler(async ({ context, errors }) => {
       try {
         const { count, partial } = await manualStarSync(context.user.id);
+
         return { count, partial };
       } catch (error) {
         if (error instanceof GithubRateLimitError) {
@@ -34,11 +35,13 @@ export function createManualSyncProcedure(
             data: error.retryAt ? { retryAt: error.retryAt } : {},
           });
         }
+
         if (error instanceof GithubReconnectRequiredError) {
           throw new ORPCError("PRECONDITION_FAILED", {
             message: error.message,
           });
         }
+
         throw error;
       }
     });
@@ -180,6 +183,7 @@ const listStarsFromDatabase: ListStars = async ({
   // SQLite LIKE folds ASCII only and D1 limits pattern length. Apply literal
   // Unicode search in the Worker after D1 has scoped and filtered the library.
   const term = search && caseFold(search.normalize());
+
   const matches = term
     ? stars.filter(
         ({ name, description }) =>
@@ -187,6 +191,7 @@ const listStarsFromDatabase: ListStars = async ({
           includesSearchTerm(description, term)
       )
     : stars;
+
   return matches.map(({ tagAssignments, ...starRow }) => ({
     ...starRow,
     tags: tagAssignments.map(({ tag }) => toUserTagSummary(tag)),

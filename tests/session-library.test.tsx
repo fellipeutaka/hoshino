@@ -27,12 +27,14 @@ describe("session library", () => {
       )
       .mockResolvedValueOnce(Response.json({ success: true }))
       .mockResolvedValueOnce(Response.json(null));
+
     vi.stubGlobal("fetch", request);
 
     // Better Auth captures fetch when creating the client.
     const { useSession } = await import("#/features/auth/hooks/use-session.ts");
     const { authClient } = await import("#/lib/auth-client.ts");
     const queryClient = new QueryClient();
+
     const { result } = renderHook(useSession, {
       wrapper: ({ children }) => (
         <QueryClientProvider client={queryClient}>
@@ -40,6 +42,7 @@ describe("session library", () => {
         </QueryClientProvider>
       ),
     });
+
     await waitFor(() => {
       expect(result.current.user?.id).toBe("ada");
     });

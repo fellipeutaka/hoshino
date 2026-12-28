@@ -25,6 +25,7 @@ describe("Better Auth secondary storage", () => {
   it("round-trips Better Auth's serialized session unchanged", async () => {
     const session = '{"user":{"name":"Ada"}}';
     await secondaryStorage.set("session", session);
+
     await expect(secondaryStorage.get("session")).resolves.toBe(session);
   });
 
@@ -32,8 +33,11 @@ describe("Better Auth secondary storage", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     await secondaryStorage.set("short", "session", 30);
     await secondaryStorage.set("persistent", "value");
+
     await expect(secondaryStorage.get("short")).resolves.toBe("session");
+
     vi.setSystemTime(Date.now() + 30_000);
+
     await expect(secondaryStorage.get("short")).resolves.toBeNull();
     await expect(secondaryStorage.get("persistent")).resolves.toBe("value");
   });
@@ -45,11 +49,13 @@ describe("Better Auth secondary storage", () => {
     await storage.set("sooner", "expired", 30);
 
     vi.setSystemTime(Date.now() + 30_000);
+
     await expect(storage.getAndDelete("sooner")).resolves.toBeUndefined();
     await expect(runDurableObjectAlarm(storage)).resolves.toBeTruthy();
     await expect(storage.get("later")).resolves.toBe("live");
 
     vi.setSystemTime(Date.now() + 30_000);
+
     await expect(runDurableObjectAlarm(storage)).resolves.toBeTruthy();
     await expect(runDurableObjectAlarm(storage)).resolves.toBeFalsy();
   });
@@ -57,10 +63,12 @@ describe("Better Auth secondary storage", () => {
   it("lets only one concurrent caller consume a verification value", async () => {
     const key = "verification:state";
     await secondaryStorage.set(key, "one-time");
+
     const results = await Promise.all([
       secondaryStorage.getAndDelete(key),
       secondaryStorage.getAndDelete(key),
     ]);
+
     expect(results).toStrictEqual(expect.arrayContaining(["one-time", null]));
     await expect(secondaryStorage.get(key)).resolves.toBeNull();
   });
@@ -68,27 +76,35 @@ describe("Better Auth secondary storage", () => {
   it("counts concurrent requests in a fixed window starting at the first request", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const key = "rate-limit";
+
     const counts = await Promise.all(
       Array.from(
         { length: 5 },
         async () => await secondaryStorage.increment(key, 60)
       )
     );
+
     expect(counts.toSorted((a, b) => a - b)).toStrictEqual([1, 2, 3, 4, 5]);
+
     vi.setSystemTime(Date.now() + 59_000);
+
     await expect(secondaryStorage.increment(key, 60)).resolves.toBe(6);
+
     vi.setSystemTime(Date.now() + 1000);
+
     await expect(secondaryStorage.increment(key, 60)).resolves.toBe(1);
   });
 
   it("immediately removes a session for subsequent requests", async () => {
     await secondaryStorage.set("revoked", "session", 60);
     await secondaryStorage.delete("revoked");
+
     await expect(secondaryStorage.get("revoked")).resolves.toBeNull();
   });
 
   it("accepts a pre-cutover cookie from durable storage and rejects it immediately after D1-backed sign-out", async () => {
     await resetDatabase();
+
     const previousAuth = betterAuth({
       baseURL: env.BETTER_AUTH_URL,
       secret: env.BETTER_AUTH_SECRET,
@@ -96,24 +112,31 @@ describe("Better Auth secondary storage", () => {
       database: memoryAdapter({ user: [], account: [] }),
       plugins: [testUtils()],
     });
+
     const { test } = await previousAuth.$context;
     const existing = await test.saveUser(test.createUser());
     const { headers, token } = await test.login({ userId: existing.id });
     const storage = exports.AuthStorage.getByName("better-auth");
+
     await expect(storage.get(token)).resolves.toBeDefined();
+
     await evictDurableObject(storage);
 
     await db.insert(user).values(existing);
     const cookie = headers.get("cookie") ?? "";
     const session = await request("get-session", cookie);
+
     await expect(session.json()).resolves.toMatchObject({
       user: { id: existing.id },
     });
+
     const context = { headers };
+
     await expect(call(list, {}, { context })).resolves.toStrictEqual([]);
 
     await request("sign-out", cookie, {});
     const revoked = await request("get-session", cookie);
+
     await expect(revoked.json()).resolves.toBeNull();
     await expect(storage.get(token)).resolves.toBeUndefined();
   });

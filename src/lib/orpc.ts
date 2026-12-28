@@ -20,6 +20,7 @@ const getORPCClient = createIsomorphicFn()
     const link = new RPCLink({
       url: `${window.location.origin}/api/rpc`,
     });
+
     return createORPCClient(link);
   });
 

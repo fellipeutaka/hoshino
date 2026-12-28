@@ -89,6 +89,7 @@ describe("repository tag controls", () => {
     await waitFor(() => {
       expect(onRemove).toHaveBeenCalledWith("tag-personal");
     });
+
     expect(screen.getByText("Want to try")).toBeTruthy();
   });
 

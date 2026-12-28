@@ -20,6 +20,7 @@ const tagNameSchema = z
   .max(50, "Tag names must be 50 characters or fewer.");
 
 const tagIdSchema = z.string().trim().min(1);
+
 const assignmentInputSchema = z.object({
   githubRepoId: z.number().int().positive(),
   tagId: tagIdSchema,
@@ -36,6 +37,7 @@ export function createListProcedure(
 ) {
   return authorized.handler(async ({ context }) => {
     const tags = await store.list(context.user.id);
+
     return tags.map(toUserTagSummary);
   });
 }
@@ -48,6 +50,7 @@ export function createCreateProcedure(
     .handler(async ({ context, input }) => {
       try {
         const tag = await store.create(context.user.id, input.name);
+
         return toUserTagSummary(tag);
       } catch (error) {
         if (error instanceof UserTagNameConflictError) {

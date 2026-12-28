@@ -29,6 +29,7 @@ import {
 const githubFetch = vi.hoisted(() => {
   const fetch = vi.fn<typeof globalThis.fetch>();
   vi.stubGlobal("fetch", fetch);
+
   return fetch;
 });
 
@@ -61,10 +62,12 @@ async function signInWithTwoGithubAccounts() {
   const secondCookie = await signIn();
   const links = await db.select().from(accounts).orderBy(accounts.accountId);
   const [first] = links;
+
   expect(links).toMatchObject([
     { accountId: "123", userId: first.userId },
     { accountId: "456", userId: first.userId },
   ]);
+
   return secondCookie;
 }
 
@@ -72,21 +75,26 @@ async function syncRequest(cookie: string, expectedAccess = accessToken) {
   const headers = new Headers({ cookie, "content-type": "application/json" });
   githubFetch.mockImplementation(async (input) => {
     const upstream = new Request(input);
+
     expect(upstream.headers.get("Authorization")).toBe(
       `Bearer ${expectedAccess}`
     );
+
     if (upstream.method === "GET") {
       return await Promise.resolve(
         Response.json([starredRepo(1, false), starredRepo(2, true)])
       );
     }
+
     const nodes = ["1", "2"].map((id) => ({
       id,
       hasSponsorshipsEnabled: false,
     }));
+
     return await Promise.resolve(Response.json({ data: { nodes } }));
   });
   const handler = new RPCHandler({ sync });
+
   const result = await handler.handle(
     new Request(`${env.BETTER_AUTH_URL}/sync`, {
       method: "POST",
@@ -95,10 +103,13 @@ async function syncRequest(cookie: string, expectedAccess = accessToken) {
     }),
     { context: { headers } }
   );
+
   if (!result.matched) {
     throw new Error("Sync route missing");
   }
+
   await expectNoCredentials(result.response);
+
   return result.response;
 }
 
@@ -109,6 +120,7 @@ const exchange = async (_input: RequestInfo | URL, init: RequestInit) => {
   ) {
     throw new Error("Wrong refresh token");
   }
+
   return await Promise.resolve(
     Response.json({
       access_token: rotatedAccess,
@@ -133,6 +145,7 @@ describe("GitHub OAuth", () => {
   it("encrypts both GitHub credentials when signing in", async () => {
     await signIn();
     const [account] = await db.query.account.findMany();
+
     expect(account.accessToken).not.toContain(accessToken);
     expect(account.refreshToken).not.toContain(refreshToken);
     await expect(decrypt(account.accessToken ?? "")).resolves.toBe(accessToken);
@@ -145,26 +158,34 @@ describe("GitHub OAuth", () => {
     const cookie = await signIn();
     const [account] = await db.query.account.findMany();
     const session = await request("get-session", cookie);
+
     await expect(session.json()).resolves.toMatchObject({
       user: { id: account.userId },
     });
 
     const list = await request("list-accounts", cookie);
+
     await expect(list.json()).resolves.toMatchObject([{ id: account.id }]);
+
     const body = { accountId: account.id };
+
     const responses = await Promise.all([
       request("get-access-token", cookie, body),
       request("refresh-token", cookie, body),
       request("get-access-token/?extra=1", cookie, body),
       request("refresh-token?extra=1", cookie, body),
     ]);
+
     expect(responses.map(({ status }) => status)).toStrictEqual([
       404, 404, 404, 404,
     ]);
 
     const logout = await request("sign-out", cookie, {});
+
     expect(logout.ok).toBeTruthy();
+
     const revoked = await request("get-session", cookie);
+
     await expect(revoked.json()).resolves.toBeNull();
   });
 
@@ -172,6 +193,7 @@ describe("GitHub OAuth", () => {
     const cookie = await signIn();
     const [account] = await db.query.account.findMany();
     const response = await syncRequest(cookie);
+
     await expect(response.json()).resolves.toStrictEqual({
       json: { count: 2, partial: false },
     });
@@ -186,6 +208,7 @@ describe("GitHub OAuth", () => {
     const cookie = await signIn();
     await db.delete(accounts);
     const response = await syncRequest(cookie);
+
     expect(response.status).toBe(412);
     expect(githubFetch).not.toHaveBeenCalled();
   });
@@ -195,6 +218,7 @@ describe("GitHub OAuth", () => {
     const [account] = await db.query.account.findMany();
     await db.update(accounts).set({ accessToken: null, refreshToken: null });
     const response = await syncRequest(cookie);
+
     expect(response.status).toBe(412);
     await expect(response.json()).resolves.toMatchObject({
       json: {
@@ -206,10 +230,13 @@ describe("GitHub OAuth", () => {
 
     await request("sign-out", cookie, {});
     const newCookie = await signIn();
+
     await expect(db.query.account.findMany()).resolves.toMatchObject([
       { id: account.id, userId: account.userId },
     ]);
+
     const synced = await syncRequest(newCookie);
+
     expect(synced.ok).toBeTruthy();
   });
 
@@ -220,6 +247,7 @@ describe("GitHub OAuth", () => {
       .set({ updatedAt: new Date(0) })
       .where(eq(accounts.accountId, "123"));
     const response = await syncRequest(cookie, secondGithub.accessToken);
+
     await expect(response.json()).resolves.toStrictEqual({
       json: { count: 2, partial: false },
     });
@@ -236,6 +264,7 @@ describe("GitHub OAuth", () => {
       .set({ id: "a-link", updatedAt: new Date(0) })
       .where(eq(accounts.accountId, "456"));
     const response = await syncRequest(cookie, secondGithub.accessToken);
+
     expect(response.status).toBe(200);
   });
 
@@ -251,6 +280,7 @@ describe("GitHub OAuth", () => {
       .set({ updatedAt: new Date(Date.now() + 1000) })
       .where(eq(accounts.accountId, "123"));
     const response = await syncRequest(cookie, secondGithub.accessToken);
+
     await expect(response.json()).resolves.toStrictEqual({
       json: { count: 2, partial: false },
     });
@@ -268,6 +298,7 @@ describe("GitHub OAuth", () => {
       )
     );
     const callback = await callbackRequest();
+
     expect(callback.headers.get("location")).toContain("error=");
     expect(inspect(log.mock.calls)).not.toContain(accessToken);
     expect(inspect(log.mock.calls)).not.toContain(refreshToken);
@@ -279,10 +310,13 @@ describe("GitHub OAuth", () => {
     await db.update(accounts).set({ accessTokenExpiresAt: new Date(1) });
     vi.stubGlobal("fetch", exchange);
     const response = await syncRequest(cookie, rotatedAccess);
+
     await expect(response.json()).resolves.toStrictEqual({
       json: { count: 2, partial: false },
     });
+
     const [updated] = await db.query.account.findMany();
+
     await expect(decrypt(updated.accessToken ?? "")).resolves.toBe(
       rotatedAccess
     );
@@ -302,6 +336,7 @@ describe("GitHub OAuth", () => {
         .mockRejectedValue(new Error(`GitHub rejected ${refreshToken}`))
     );
     const response = await syncRequest(cookie);
+
     expect(response.ok).toBeFalsy();
     expect(githubFetch).not.toHaveBeenCalled();
     expect(inspect(log.mock.calls)).not.toContain(refreshToken);
@@ -315,9 +350,11 @@ describe("GitHub OAuth", () => {
       ) {
         throw new Error(`request failed with Bearer ${accessToken}`);
       }
+
       return await Promise.resolve(githubResponse(input));
     });
     const callback = await callbackRequest();
+
     expect(callback.headers.get("location")).toContain("error=");
     expect(inspect(log.mock.calls)).not.toContain(accessToken);
     await expect(db.query.account.findMany()).resolves.toHaveLength(0);
