@@ -6,6 +6,7 @@ import { Separator } from "#/components/ui/separator.tsx";
 import { AuthButton } from "#/features/auth/components/auth-button.tsx";
 import { DeleteAccount } from "#/features/auth/components/delete-account.tsx";
 import { SessionCheckError } from "#/features/auth/components/session-check-error.tsx";
+import { SignedOutHome } from "#/features/auth/components/signed-out-home.tsx";
 import { useSession } from "#/features/auth/hooks/use-session.ts";
 import { StarList } from "#/features/stars/components/star-list.tsx";
 import { SyncButton } from "#/features/stars/components/sync-button.tsx";
@@ -26,6 +27,8 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const { user, retainedUserId, sessionId, isPending, retry } = useSession();
+  const signedOut = !isPending && !retainedUserId;
+  const verifiedUser = isPending ? undefined : user;
 
   return (
     <main className="mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-6xl flex-col gap-12 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
@@ -66,14 +69,19 @@ function Home() {
           >
             Privacy policy
           </Link>
-          {!isPending && <AuthButton user={user} />}
-          {!isPending && user && (
+          {isPending && (
+            <output className="text-muted-foreground py-3 text-sm">
+              Checking your session…
+            </output>
+          )}
+          {(signedOut || verifiedUser) && <AuthButton user={verifiedUser} />}
+          {verifiedUser && (
             <Separator className="hidden h-5 md:block" orientation="vertical" />
           )}
           {retainedUserId && (
             <SyncButton
               key={retainedUserId}
-              hidden={isPending || !user}
+              hidden={!verifiedUser}
               options={starsSyncMutationOptions()}
             />
           )}
@@ -81,16 +89,17 @@ function Home() {
       </header>
 
       {!isPending && retry && <SessionCheckError retry={retry} />}
+      {signedOut && <SignedOutHome />}
       {user && (
         <Activity mode={isPending ? "hidden" : "visible"}>
           <StarList key={user.id} />
         </Activity>
       )}
-      {!isPending && user && sessionId && (
+      {verifiedUser && sessionId && (
         <footer className="text-muted-foreground flex justify-end border-t pt-4">
           <DeleteAccount
             key={sessionId}
-            name={user.name}
+            name={verifiedUser.name}
             sessionId={sessionId}
           />
         </footer>
