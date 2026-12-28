@@ -1,0 +1,44 @@
+name: Bug report
+description: Report something in Hoshino that doesn't work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Found a security vulnerability?** [Report it privately](https://github.com/fellipeutaka/hoshino/blob/main/SECURITY.md#report-a-vulnerability) instead of opening an issue.
+
+        Do not share tokens, cookies, private repository details, personal tags or unredacted screenshots.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the actions that trigger the bug. Include any filters you selected.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect Hoshino to do?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happened instead?
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include your browser and version or relevant deployment details, such as the commit SHA for a local build.
+      placeholder: Firefox 140 on macOS, hosted app
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Sanitized example
+      description: If helpful, share a minimal example with fictional data or a redacted error message.
