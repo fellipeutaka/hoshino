@@ -1,6 +1,14 @@
 import { call } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import { auth } from "#/lib/auth.ts";
 import { createManualSyncProcedure } from "#/server/router/stars.ts";
@@ -13,6 +21,13 @@ import type {
 } from "#/server/stars/manual-sync.ts";
 
 import { sixPageGithub } from "./fixtures/github-stars.ts";
+
+// Misina captures fetch when the default GitHub client is created at import time.
+const githubFetch = vi.hoisted(() => {
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+});
 
 const getSession = vi.spyOn(auth.api, "getSession");
 const manualStarSync = vi.fn<ManualStarSync>();
@@ -42,15 +57,23 @@ function signIn() {
   });
 }
 
-async function syncOverHttp(failure: GithubApiResponse) {
+async function syncWithPageSixFailure(failure: GithubApiResponse) {
+  const requests: string[] = [];
+  const result = await syncOverHttp(
+    createGithubStarredRepoSource(sixPageGithub(requests, failure))
+  );
+  expect(requests).toHaveLength(6);
+  return result;
+}
+
+async function syncOverHttp(github = createGithubStarredRepoSource()) {
   signIn();
   const reconcile = vi.fn<StarRepository["reconcile"]>();
-  const requests: string[] = [];
   const sync = createManualStarSync({
     account: {
       getAccessToken: async () => await Promise.resolve("server-only-token"),
     },
-    github: createGithubStarredRepoSource(sixPageGithub(requests, failure)),
+    github,
     stars: { reconcile },
   });
   const handler = new RPCHandler({
@@ -68,7 +91,6 @@ async function syncOverHttp(failure: GithubApiResponse) {
   if (!response) {
     throw new Error("Sync route did not match");
   }
-  expect(requests).toHaveLength(6);
   expect(reconcile).not.toHaveBeenCalled();
   const body: unknown = await response.json();
   return { status: response.status, body };
@@ -95,6 +117,7 @@ describe("manual sync RPC", () => {
       toFake: ["Date"],
       now: new Date("2030-01-01T00:00:00Z"),
     });
+    githubFetch.mockReset();
     getSession.mockReset();
     manualStarSync.mockReset();
     manualStarSync.mockResolvedValue({ count: 1, partial: false });
@@ -104,8 +127,39 @@ describe("manual sync RPC", () => {
     vi.useRealTimers();
   });
 
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("preserves HTTP 429 and Retry-After when GitHub sends truncated JSON", async () => {
+    githubFetch.mockResolvedValueOnce(
+      new Response('{"message":', {
+        status: 429,
+        headers: { "Content-Type": "application/json", "Retry-After": "30" },
+      })
+    );
+
+    await expect(syncOverHttp()).resolves.toStrictEqual(
+      expectedRateLimit("2030-01-01T00:00:30.000Z")
+    );
+    expect(githubFetch).toHaveBeenCalledOnce();
+  });
+
+  it("rejects a truncated successful GitHub page without changing the snapshot", async () => {
+    githubFetch.mockResolvedValueOnce(
+      new Response('[{"repo":', {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+
+    const result = await syncOverHttp();
+    expect(result.status).toBe(500);
+    expect(githubFetch).toHaveBeenCalledOnce();
+  });
+
   it("returns a defined HTTP 429 without upstream details or guessed timing on page six", async () => {
-    const result = await syncOverHttp({
+    const result = await syncWithPageSixFailure({
       status: 429,
       statusText: "Too Many Requests",
       headers: {},
@@ -115,7 +169,7 @@ describe("manual sync RPC", () => {
   });
 
   it("uses Retry-After on a secondary 403 even with primary quota left", async () => {
-    const result = await syncOverHttp({
+    const result = await syncWithPageSixFailure({
       status: 403,
       statusText: "Forbidden",
       headers: {
@@ -130,7 +184,7 @@ describe("manual sync RPC", () => {
   });
 
   it("reports the primary reset time for a 403 with exhausted quota", async () => {
-    const result = await syncOverHttp({
+    const result = await syncWithPageSixFailure({
       status: 403,
       statusText: "Forbidden",
       headers: {
@@ -155,7 +209,7 @@ describe("manual sync RPC", () => {
     { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1893459600000" },
     { "X-RateLimit-Remaining": "9", "X-RateLimit-Reset": "1893459600" },
   ])("omits invalid, expired, or unrelated timing %j", async (headers) => {
-    const result = await syncOverHttp({
+    const result = await syncWithPageSixFailure({
       status: 429,
       statusText: "Too Many Requests",
       headers,
@@ -165,7 +219,7 @@ describe("manual sync RPC", () => {
   });
 
   it("prefers a valid Retry-After HTTP date to the primary reset time", async () => {
-    const result = await syncOverHttp({
+    const result = await syncWithPageSixFailure({
       status: 429,
       statusText: "Too Many Requests",
       headers: {
@@ -179,26 +233,39 @@ describe("manual sync RPC", () => {
     expect(result).toStrictEqual(expectedRateLimit("2030-01-01T00:05:00.000Z"));
   });
 
-  it("does not report a permission denial as a rate limit when reset headers are present", async () => {
-    const result = await syncOverHttp({
-      status: 403,
-      statusText: "Forbidden",
-      headers: {
-        "X-RateLimit-Remaining": "23",
-        "X-RateLimit-Reset": "1893459600",
-      },
-      data: { message: "Resource not accessible by integration" },
-    });
+  it.each<Record<string, string>>([{}, { "Retry-After": "garbage" }])(
+    "does not report a permission denial as a rate limit with reset headers and %j",
+    async (headers) => {
+      const result = await syncWithPageSixFailure({
+        status: 403,
+        statusText: "Forbidden",
+        headers: {
+          ...headers,
+          "X-RateLimit-Remaining": "23",
+          "X-RateLimit-Reset": "1893459600",
+        },
+        data: { message: "Resource not accessible by integration" },
+      });
 
-    expect(result.status).toBeGreaterThanOrEqual(400);
-    expect(result.status).not.toBe(429);
-    expect(result.body).not.toMatchObject({
-      json: { code: "GITHUB_RATE_LIMITED" },
-    });
-  });
+      expect(result.status).toBeGreaterThanOrEqual(400);
+      expect(result.status).not.toBe(429);
+      expect(result.body).not.toMatchObject({
+        json: { code: "GITHUB_RATE_LIMITED" },
+      });
+    }
+  );
 
-  it.each<Record<string, string>>([
+  it.each<Record<string, string | null>>([
     { message: "You have exceeded a secondary rate limit." },
+    {
+      message: "You have exceeded a secondary rate limit.",
+      documentation_url: null,
+    },
+    {
+      message: null,
+      documentation_url:
+        "https://docs.github.com/rest/using-the-rest-api/rate-limits-for-the-rest-api",
+    },
     {
       message: "You have triggered an abuse detection mechanism.",
       documentation_url:
@@ -207,7 +274,7 @@ describe("manual sync RPC", () => {
   ])(
     "recognizes a secondary 403 from GitHub error information without using the primary reset",
     async (data) => {
-      const result = await syncOverHttp({
+      const result = await syncWithPageSixFailure({
         status: 403,
         statusText: "Forbidden",
         headers: {

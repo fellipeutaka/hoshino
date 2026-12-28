@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { createGithubStarredRepoSource } from "#/server/stars/manual-sync-adapters.ts";
@@ -126,8 +126,7 @@ const githubGraphqlRequestSchema = z.object({
 describe("Manual Star Sync", () => {
   it("reconciles 501 starred repositories as a complete snapshot after six pages", async () => {
     const requests: string[] = [];
-    const snapshots: { repos: readonly StarredRepo[]; complete: boolean }[] =
-      [];
+    const reconcile = vi.fn<StarRepository["reconcile"]>();
     const sync = createTestSync(
       createGithubStarredRepoSource({
         ...sixPageGithub(requests),
@@ -142,10 +141,7 @@ describe("Manual Star Sync", () => {
           );
         },
       }),
-      async (_userId, repos, complete) => {
-        snapshots.push({ repos, complete });
-        await Promise.resolve();
-      }
+      reconcile
     );
 
     await expect(sync("user-123")).resolves.toStrictEqual({
@@ -153,11 +149,13 @@ describe("Manual Star Sync", () => {
       partial: false,
     });
     expect(requests).toHaveLength(6);
-    expect(snapshots).toHaveLength(1);
-    expect(snapshots[0].complete).toBeTruthy();
-    expect(
-      new Set(snapshots[0].repos.map((repo) => repo.githubRepoId)).size
-    ).toBe(501);
+    expect(reconcile).toHaveBeenCalledExactlyOnceWith(
+      "user-123",
+      expect.any(Array),
+      true
+    );
+    const [[, repos]] = reconcile.mock.calls;
+    expect(new Set(repos.map((repo) => repo.githubRepoId)).size).toBe(501);
   });
 
   it("persists a one-page result when the next link is absent", async () => {
@@ -293,8 +291,7 @@ describe("Manual Star Sync", () => {
   });
 
   it("saves base repository facts as a partial sync when only sponsorship is limited", async () => {
-    const snapshots: { repos: readonly StarredRepo[]; complete: boolean }[] =
-      [];
+    const reconcile = vi.fn<StarRepository["reconcile"]>();
     const sync = createTestSync(
       createGithubStarredRepoSource({
         get: createResponseSequence(
@@ -309,17 +306,18 @@ describe("Manual Star Sync", () => {
             )
           ),
       }),
-      async (_userId, repos, complete) => {
-        snapshots.push({ repos, complete });
-        await Promise.resolve();
-      }
+      reconcile
     );
 
     await expect(sync("user-123")).resolves.toStrictEqual({
       count: 1,
       partial: true,
     });
-    expect(snapshots).toStrictEqual([{ repos: [syncedRepo], complete: false }]);
+    expect(reconcile).toHaveBeenCalledExactlyOnceWith(
+      "user-123",
+      [syncedRepo],
+      false
+    );
   });
 
   it("preserves repositories with unknown sponsorship data when enrichment fails", async () => {

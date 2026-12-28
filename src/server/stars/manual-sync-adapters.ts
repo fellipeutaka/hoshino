@@ -51,9 +51,12 @@ const githubGraphqlResponseSchema = z.object({
   errors: z.array(z.object({ message: z.string() })).optional(),
 });
 
-const githubErrorSchema = z.object({
-  message: z.string().optional(),
-  documentation_url: z.string().optional(),
+const rateLimitMessage = z.object({
+  message: z.string().regex(/rate[ -]limit|abuse detection mechanism/iu),
+});
+
+const rateLimitDocumentation = z.object({
+  documentation_url: z.string().regex(/rate-limits/iu),
 });
 
 export interface GithubApiResponse {
@@ -98,6 +101,18 @@ export interface StarRecordStore {
 }
 
 const githubApi = createMisina({
+  parseJson: (text, context) => {
+    try {
+      const data: unknown = JSON.parse(text);
+      return data;
+    } catch (error) {
+      // Keep the status and headers available even if GitHub truncated an error body.
+      if (context?.response.ok === false) {
+        return null;
+      }
+      throw error;
+    }
+  },
   retry: false,
   throwHttpErrors: false,
   timeout: false,
@@ -147,16 +162,9 @@ function getHeader(
 }
 
 function hasRateLimitDetails(data: GithubApiPayload): boolean {
-  const result = githubErrorSchema.safeParse(data);
-
-  if (!result.success) {
-    return false;
-  }
-
-  const { message, documentation_url: documentationUrl } = result.data;
   return (
-    /rate[ -]limit|abuse detection mechanism/iu.test(message ?? "") ||
-    /rate-limits/iu.test(documentationUrl ?? "")
+    rateLimitMessage.safeParse(data).success ||
+    rateLimitDocumentation.safeParse(data).success
   );
 }
 
@@ -189,20 +197,19 @@ function getRateLimitError(
   const exhausted =
     getHeader(response.headers, "x-ratelimit-remaining")?.trim() === "0";
   const retryAfter = getHeader(response.headers, "retry-after")?.trim();
+  const now = Date.now();
+  const retryAt = retryAfter && parseRetryAfter(retryAfter, now);
+  if (retryAt) {
+    return new GithubRateLimitError(retryAt);
+  }
   if (
     response.status === 403 &&
-    !retryAfter &&
     !exhausted &&
     !hasRateLimitDetails(response.data)
   ) {
     return null;
   }
 
-  const now = Date.now();
-  const retryAt = retryAfter && parseRetryAfter(retryAfter, now);
-  if (retryAt) {
-    return new GithubRateLimitError(retryAt);
-  }
   const reset = getHeader(response.headers, "x-ratelimit-reset")?.trim();
   if (exhausted && reset && /^\d+$/u.test(reset)) {
     return new GithubRateLimitError(futureTime(Number(reset) * 1000, now));
