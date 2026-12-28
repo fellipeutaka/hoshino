@@ -99,6 +99,34 @@ describe("signed-out home", () => {
     ).toBeNull();
   });
 
+  it("opens and leaves a labeled demo with keyboard focus and sign-in available", async () => {
+    const signIn = await visitHome();
+    const enter = screen.getByRole("button", { name: "Try the demo" });
+    request.mockClear();
+    enter.focus();
+    fireEvent.click(enter);
+
+    const heading = screen.getByRole("heading", { name: "Demo library" });
+
+    expect(document.activeElement).toBe(heading);
+    expect(screen.getByRole("button", { name: "Sign in with GitHub" })).toBe(
+      signIn
+    );
+
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "deno" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Leave demo" }));
+
+    expect(requestPaths()).toStrictEqual([]);
+
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Try the demo" })
+    );
+    expect(screen.queryByRole("heading", { name: "Demo library" })).toBeNull();
+  });
+
   it("starts GitHub sign-in with a return to the home page", async () => {
     const signIn = await visitHome();
 

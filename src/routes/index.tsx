@@ -8,6 +8,7 @@ import { DeleteAccount } from "#/features/auth/components/delete-account.tsx";
 import { SessionCheckError } from "#/features/auth/components/session-check-error.tsx";
 import { SignedOutHome } from "#/features/auth/components/signed-out-home.tsx";
 import { useSession } from "#/features/auth/hooks/use-session.ts";
+import { DemoLibrary } from "#/features/stars/components/demo-library.tsx";
 import { StarList } from "#/features/stars/components/star-list.tsx";
 import { SyncButton } from "#/features/stars/components/sync-button.tsx";
 import { starsSyncMutationOptions } from "#/features/stars/queries.ts";
@@ -92,7 +93,7 @@ function Home() {
       </header>
 
       {!isPending && retry && <SessionCheckError retry={retry} />}
-      {signedOut && <SignedOutHome />}
+      {signedOut && <SignedOutHome Demo={DemoLibrary} />}
       {user && (
         <Activity mode={isPending ? "hidden" : "visible"}>
           <StarList key={user.id} />
