@@ -1,7 +1,7 @@
 import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { auth } from "#/lib/auth.ts";
+import { auth } from "#/server/auth.ts";
 import { createManualSyncProcedure } from "#/server/router/stars.ts";
 import type { ManualStarSync } from "#/server/stars/manual-sync.ts";
 

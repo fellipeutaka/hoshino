@@ -3,7 +3,8 @@ import { createMisina } from "misina";
 import { z } from "zod";
 
 import { db } from "#/db/index.ts";
-import { account, star } from "#/db/schema.ts";
+import { star } from "#/db/schema.ts";
+import { auth } from "#/server/auth.ts";
 
 import { createManualStarSync } from "./manual-sync.ts";
 import type {
@@ -177,9 +178,7 @@ function parseGithubStarredRepoPage(
   const result = z.array(githubStarredRepoSchema).safeParse(data);
 
   if (!result.success) {
-    throw new Error("GitHub API returned malformed starred repository page", {
-      cause: result.error,
-    });
+    throw new Error("GitHub API returned malformed starred repository page");
   }
 
   return result.data;
@@ -193,23 +192,27 @@ async function fetchAllStarredRepos(
   let url: string | null = "https://api.github.com/user/starred?per_page=100";
 
   while (url) {
-    // oxlint-disable-next-line no-await-in-loop
-    const response = await githubApiClient.get(url, {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        Accept: "application/vnd.github.star+json",
-        "User-Agent": "hoshino",
-      },
-    });
+    let response: GithubApiResponse;
+    try {
+      // oxlint-disable-next-line no-await-in-loop
+      response = await githubApiClient.get(url, {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          Accept: "application/vnd.github.star+json",
+          "User-Agent": "hoshino",
+        },
+      });
+    } catch {
+      // Transport errors can include request headers.
+      throw new Error("GitHub connection lost");
+    }
 
     if (isRateLimitResponse(response)) {
       throw new Error("GitHub API rate limit exceeded");
     }
 
     if (response.status < 200 || response.status >= 300) {
-      throw new Error(
-        `GitHub API request failed: ${response.status} ${response.statusText}`
-      );
+      throw new Error(`GitHub API request failed: ${response.status}`);
     }
 
     const page = parseGithubStarredRepoPage(response.data);
@@ -360,15 +363,32 @@ async function fetchSponsorshipEligibility(
   return { eligibility, partial };
 }
 
-const githubAccountSource: GithubAccountSource = {
-  getAccessToken: async (userId) => {
-    const githubAccount = await db.query.account.findFirst({
-      where: and(eq(account.userId, userId), eq(account.providerId, "github")),
-    });
+export function createGithubAccountSource(
+  authServer: typeof auth
+): GithubAccountSource {
+  return {
+    getAccessToken: async (userId) => {
+      const { adapter } = await authServer.$context;
+      const account = await adapter.findOne<{ id: string }>({
+        model: "account",
+        where: [
+          { field: "userId", value: userId },
+          { field: "providerId", value: "github" },
+        ],
+        select: ["id"],
+      });
+      if (!account) {
+        return null;
+      }
 
-    return githubAccount?.accessToken ?? null;
-  },
-};
+      // Better Auth expects the local account row ID, not GitHub's numeric ID.
+      const { accessToken } = await authServer.api.getAccessToken({
+        body: { userId, accountId: account.id },
+      });
+      return accessToken || null;
+    },
+  };
+}
 
 export function createGithubStarredRepoSource(
   githubApiClient: GithubApiClient = productionGithubApiClient
@@ -488,7 +508,7 @@ function createMarkMissingStarsQuery(
 const starRepository = createStarRepository(databaseStarRecordStore);
 
 export const manualStarSync = createManualStarSync({
-  account: githubAccountSource,
+  account: createGithubAccountSource(auth),
   github: createGithubStarredRepoSource(),
   stars: starRepository,
 });
