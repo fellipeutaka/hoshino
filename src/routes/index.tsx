@@ -26,7 +26,9 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const { user, retainedUserId, sessionId, isPending, retry } = useSession();
+  const { user, retainedUserId, sessionId, isPending, retry, scriptPending } =
+    useSession();
+
   const signedOut = !isPending && !retainedUserId;
   const verifiedUser = isPending ? undefined : user;
 
@@ -65,6 +67,7 @@ function Home() {
               className: "min-h-11",
               variant: "link",
             })}
+            reloadDocument={scriptPending}
             to="/privacy"
           >
             Privacy policy

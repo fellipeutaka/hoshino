@@ -1,6 +1,7 @@
 import start from "@tanstack/react-start/server-entry";
 
 import { env } from "#/config/env.ts";
+import { preventHtmlTransformation } from "#/server/html.ts";
 import { legacyResponse } from "#/server/public-origin.ts";
 import { applyResponseHeaders } from "#/server/response-headers.ts";
 
@@ -12,6 +13,6 @@ export default {
       legacyResponse(request, env.BETTER_AUTH_URL) ??
       (await start.fetch(request));
 
-    return applyResponseHeaders(request, response);
+    return preventHtmlTransformation(applyResponseHeaders(request, response));
   },
 };

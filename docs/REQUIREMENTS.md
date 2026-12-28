@@ -106,3 +106,11 @@ After the [custom domain cutover](custom-domain.md) ([#56](https://github.com/fe
 Keep the home page, privacy policy and social preview crawlable. The home page must explain how to search, tag and combine filters for GitHub stars. Render a distinct title, description and canonical link for each public page on the server. Canonical links, Open Graph metadata and large-image Twitter cards must use the configured public origin, even when visitors use an alias or reload the route. Exclude session data, library details and filter values from metadata.
 
 Disallow API crawling in `robots.txt` and send `X-Robots-Tag: noindex` on authentication, RPC and library export responses for every path spelling the router accepts. Continue to enforce authentication for private data.
+
+#### NFR-006: Public homepage analytics
+
+[Issue #70](https://github.com/fellipeutaka/hoshino/issues/70)
+
+Keep Cloudflare Web Analytics off by default, including in local development and tests. When enabled, measure at most one page load per eligible signed-out visit to the canonical homepage. Exclude OAuth returns, unapproved referrers, user identifiers and library activity. Never render the library in a measured document.
+
+Opening the privacy policy must never delay navigation, count another visit or attribute homepage load timings to `/privacy`. Sign-in and library features must keep working if the script or collector is unavailable. See the [operator guide](web-analytics.md) for eligibility, local checks, activation, dashboard verification and shutdown.
