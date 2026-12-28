@@ -14,18 +14,12 @@ function handleSignIn() {
   });
 }
 
-export function AuthButton() {
-  const { data: session, isPending } = authClient.useSession();
-
-  if (isPending) {
-    return null;
-  }
-
-  if (session) {
+export function AuthButton({ user }: { user?: { name: string } }) {
+  if (user) {
     return (
       <Button onClick={handleSignOut} size="sm" type="button" variant="outline">
         <LogOutIcon aria-hidden="true" data-icon="inline-start" />
-        Sign out ({session.user.name})
+        Sign out ({user.name})
       </Button>
     );
   }

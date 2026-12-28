@@ -3,6 +3,7 @@ import { StarIcon } from "lucide-react";
 
 import { Separator } from "#/components/ui/separator.tsx";
 import { AuthButton } from "#/features/auth/components/auth-button.tsx";
+import { useSession } from "#/features/auth/hooks/use-session.ts";
 import { StarList } from "#/features/stars/components/star-list.tsx";
 import { SyncButton } from "#/features/stars/components/sync-button.tsx";
 import { starsSyncMutationOptions } from "#/features/stars/queries.ts";
@@ -10,6 +11,8 @@ import { starsSyncMutationOptions } from "#/features/stars/queries.ts";
 export const Route = createFileRoute("/")({ component: Home });
 
 function Home() {
+  const { user, isPending } = useSession();
+
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-12 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
       <header className="border-border flex flex-col gap-6 border-b pb-6 md:flex-row md:items-end md:justify-between">
@@ -25,13 +28,20 @@ function Home() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <AuthButton />
-          <Separator className="hidden h-5 md:block" orientation="vertical" />
-          <SyncButton options={starsSyncMutationOptions()} />
+          {!isPending && <AuthButton user={user} />}
+          {user && (
+            <>
+              <Separator
+                className="hidden h-5 md:block"
+                orientation="vertical"
+              />
+              <SyncButton options={starsSyncMutationOptions()} />
+            </>
+          )}
         </div>
       </header>
 
-      <StarList />
+      {user && <StarList key={user.id} />}
     </main>
   );
 }

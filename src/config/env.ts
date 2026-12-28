@@ -12,9 +12,6 @@ const server = {
   GITHUB_CLIENT_ID: z.string().min(1),
   GITHUB_CLIENT_SECRET: z.string().min(1),
 
-  UPSTASH_REDIS_REST_URL: z.url(),
-  UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
-
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .optional()
@@ -22,8 +19,8 @@ const server = {
 } satisfies StandardSchemaDictionary;
 
 /**
- * Server vars always come from `process.env` (workerd exposes `.env`/wrangler
- * vars there via `nodejs_compat`, never on `import.meta.env`).
+ * With `nodejs_compat`, workerd exposes local .env values and deployed
+ * Worker bindings through `process.env` at runtime.
  */
 function serverRuntimeEnv<T extends StandardSchemaDictionary>(
   schema: T
@@ -40,10 +37,8 @@ function serverRuntimeEnv(schema: StandardSchemaDictionary) {
  * server render the same value — reading it from `process.env` instead causes
  * a hydration mismatch (server has it, browser doesn't).
  *
- * `vite.config.ts` itself is plain Node, executed outside Vite's transform,
- * so `import.meta.env` doesn't exist there. It falls back to `process.env`,
- * which `dotenvx run` (see package.json scripts) populates from `.env` for
- * that process — so validation still fails fast there if the var is missing.
+ * Drizzle runs outside Vite, so it falls back to the environment loaded by
+ * dotenvx.
  */
 function clientRuntimeEnv<T extends StandardSchemaDictionary>(
   schema: T
@@ -85,6 +80,8 @@ export const env = createEnv({
 
   runtimeEnvStrict: {
     ...serverRuntimeEnv(server),
+    // Vite replaces direct NODE_ENV references in production builds.
+    NODE_ENV: process.env.NODE_ENV,
     ...clientRuntimeEnv(client),
   },
 });
