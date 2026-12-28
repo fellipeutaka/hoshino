@@ -1,6 +1,6 @@
 import { ORPCError, os } from "@orpc/server";
 
-import { auth } from "#/lib/auth.ts";
+import { auth } from "#/server/auth.ts";
 
 export const base = os.$context<{ headers: Headers }>();
 
