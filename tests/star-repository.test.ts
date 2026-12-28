@@ -25,6 +25,7 @@ const originalRepo = {
   isMirror: false,
   isSponsorable: null,
   stargazersCount: 7,
+  githubCreatedAt: new Date("2025-06-18T04:45:00Z"),
   starredAt: new Date("2026-08-20T12:00:00.000Z"),
 } satisfies StarredRepo;
 
@@ -176,6 +177,7 @@ describe("Star repository", () => {
         isMirror: false,
         isSponsorable: null,
         stargazersCount: 12,
+        githubCreatedAt: new Date("2025-06-18T04:45:00Z"),
         starredAt: new Date("2026-08-20T12:00:00.000Z"),
       },
     ]);

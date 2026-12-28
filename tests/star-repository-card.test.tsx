@@ -16,9 +16,61 @@ const noop = async () => {
   await Promise.resolve();
 };
 
-describe("star repository card tag actions", () => {
+const repository: StarRepositoryCardProps = {
+  assignedTags: [],
+  availableTags: [],
+  description: "A repository to organize.",
+  fullName: "acme/hoshino",
+  githubCreatedAt: new Date("2018-03-12T00:30:00Z"),
+  githubRepoId: 42,
+  htmlUrl: "https://github.com/acme/hoshino",
+  language: "TypeScript",
+  onAssign: noop,
+  onCreateTag: vi.fn<() => void>(),
+  onRemove: noop,
+  stargazersCount: 12_345,
+  starredAt: new Date("2025-05-25T23:30:00Z"),
+};
+
+describe("star repository card", () => {
   afterEach(() => {
     cleanup();
+  });
+
+  it("shows the exact star count, primary language and separate GitHub dates", () => {
+    render(<StarRepositoryCard {...repository} />);
+
+    expect(
+      screen
+        .getByRole("link", { name: repository.fullName })
+        .getAttribute("href")
+    ).toBe(repository.htmlUrl);
+    expect(screen.getByText("12,345").textContent).toBe("12,345 stars");
+    expect(screen.getByText("TypeScript")).toBeTruthy();
+    expect(screen.getByText("Created").textContent).toBe(
+      "Created Mar 12, 2018"
+    );
+    expect(screen.getByText("Starred").textContent).toBe(
+      "Starred May 25, 2025"
+    );
+  });
+
+  it("keeps zero stars visible and omits unavailable metadata before a resync", () => {
+    render(
+      <StarRepositoryCard
+        {...repository}
+        description={null}
+        githubCreatedAt={null}
+        language={null}
+        stargazersCount={0}
+      />
+    );
+
+    expect(screen.getByRole("listitem")).toBeTruthy();
+    expect(screen.getByText("0").textContent).toBe("0 stars");
+    expect(screen.queryByText("Created")).toBeNull();
+    expect(screen.queryByText("TypeScript")).toBeNull();
+    expect(screen.getByText("Starred")).toBeTruthy();
   });
 
   it("exposes assign and remove actions for the repository card", async () => {
@@ -27,17 +79,13 @@ describe("star repository card tag actions", () => {
 
     render(
       <StarRepositoryCard
+        {...repository}
         assignedTags={[{ id: "tag-personal", name: "Personal" }]}
         availableTags={[
           { id: "tag-personal", name: "Personal" },
           { id: "tag-later", name: "Want to try" },
         ]}
-        description="A repository to organize."
-        fullName="acme/hoshino"
-        githubRepoId={42}
-        htmlUrl="https://github.com/acme/hoshino"
         onAssign={onAssign}
-        onCreateTag={vi.fn<() => void>()}
         onRemove={onRemove}
       />
     );

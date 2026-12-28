@@ -1,29 +1,4 @@
 {
-  "version": 1,
-  "skills": {
-    "clean-code": {
-      "source": "fellipeutaka/leon",
-      "sourceType": "github",
-      "skillPath": "skills/clean-code/SKILL.md",
-      "computedHash": "d5151909253081fe39224d8a7bbfc4c808f65385ae9a1bd99ad6dda4f0f0dee6"
-    },
-    "design-patterns": {
-      "source": "fellipeutaka/leon",
-      "sourceType": "github",
-      "skillPath": "skills/design-patterns/SKILL.md",
-      "computedHash": "35ace6a912483a312e8d4bec83f5a17ad7bfc17bde69c69ca260e9c1b7b3a33c"
-    },
-    "shadcn": {
-      "source": "shadcn/ui",
-      "sourceType": "github",
-      "skillPath": "skills/shadcn/SKILL.md",
-      "computedHash": "c1a68ee06a668aced9ab2b5fbdea5f989864123794eb2e056b339a072dbb7f10"
-    },
-    "solid": {
-      "source": "fellipeutaka/leon",
-      "sourceType": "github",
-      "skillPath": "skills/solid/SKILL.md",
-      "computedHash": "95625160ceb5de5972aa576e117ade31c443001ed69bccc99f204d7c6d55fcf4"
-    }
-  }
+  "skills": {},
+  "version": 2
 }

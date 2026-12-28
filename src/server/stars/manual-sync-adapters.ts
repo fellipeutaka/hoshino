@@ -1,7 +1,8 @@
 import type { Account, DBAdapter } from "better-auth";
-import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, isNull, ne, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { createMisina } from "misina";
+import { caseFold } from "unicode-case-folding";
 import { z } from "zod";
 
 import { db } from "#/db/index.ts";
@@ -38,6 +39,7 @@ const githubStarredRepoSchema = z.object({
     archived: z.boolean(),
     mirror_url: z.string().nullish(),
     stargazers_count: z.number(),
+    created_at: z.iso.datetime().nullish(),
   }),
 });
 
@@ -317,6 +319,7 @@ function translateGithubStarredRepo(
     isMirror: repo.mirror_url === undefined ? null : repo.mirror_url !== null,
     isSponsorable: sponsorshipEligibility.get(repo.node_id) ?? null,
     stargazersCount: repo.stargazers_count,
+    githubCreatedAt: repo.created_at ? new Date(repo.created_at) : null,
     starredAt: new Date(starredAt),
   };
 }
@@ -530,8 +533,10 @@ function createStarRecord(
   return { id: createId(), isStarred: true, userId, ...repo };
 }
 
-// D1 permits 100 bound values per statement. Each star binds 20 columns.
-const starsPerStatement = 5;
+// D1 permits 100 bound values per statement. Each star binds every column.
+const starsPerStatement = Math.floor(
+  100 / Object.keys(getTableColumns(star)).length
+);
 
 const databaseStarRecordStore: StarRecordStore = {
   reconcile: async (userId, records, complete) => {
@@ -564,7 +569,18 @@ function createUpsertStarsQuery(
 ) {
   return db
     .insert(star)
-    .values(records.map((record) => ({ ...record, syncId, syncedAt })))
+    .values(
+      records.map((record) => ({
+        ...record,
+        searchName: caseFold(record.name.normalize()),
+        searchDescription:
+          record.description === null
+            ? null
+            : caseFold(record.description.normalize()),
+        syncId,
+        syncedAt,
+      }))
+    )
     .onConflictDoUpdate({
       target: [star.userId, star.githubRepoId],
       set: {
@@ -572,6 +588,8 @@ function createUpsertStarsQuery(
         fullName: sql`excluded.full_name`,
         ownerLogin: sql`excluded.owner_login`,
         description: sql`excluded.description`,
+        searchName: sql`excluded.search_name`,
+        searchDescription: sql`excluded.search_description`,
         htmlUrl: sql`excluded.html_url`,
         language: sql`excluded.language`,
         isPrivate: sql`excluded.is_private`,
@@ -581,6 +599,7 @@ function createUpsertStarsQuery(
         isMirror: sql`excluded.is_mirror`,
         isSponsorable: sql`excluded.is_sponsorable`,
         stargazersCount: sql`excluded.stargazers_count`,
+        githubCreatedAt: sql`coalesce(excluded.github_created_at, ${star.githubCreatedAt})`,
         starredAt: sql`excluded.starred_at`,
         isStarred: sql`excluded.is_starred`,
         syncId: sql`excluded.sync_id`,

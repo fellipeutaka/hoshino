@@ -32,15 +32,23 @@ import {
 } from "#/components/ui/item.tsx";
 import { activeTagFilter } from "#/features/stars/lib/tag-filter.ts";
 import type { TagFilterValue } from "#/features/stars/lib/tag-filter.ts";
-import { starsListQueryOptions } from "#/features/stars/queries.ts";
-import type { RepositoryAttributeFilters } from "#/features/stars/schemas.ts";
+import {
+  starsFacetsQueryOptions,
+  starsListQueryOptions,
+} from "#/features/stars/queries.ts";
+import type {
+  RepositoryAttributeFilters,
+  StarSortValue,
+} from "#/features/stars/schemas.ts";
 import { TagManagementContainer } from "#/features/tags/components/tag-management-container.tsx";
 import { userTagsQueryOptions } from "#/features/tags/queries.ts";
 
 import { AttributeFilters } from "./attribute-filters.tsx";
 import { LanguageFilter } from "./language-filter.tsx";
 import { OwnerFilter } from "./owner-filter.tsx";
+import { StarPagination } from "./star-pagination.tsx";
 import { StarRepositoryCardContainer } from "./star-repository-card-container.tsx";
+import { StarSort } from "./star-sort.tsx";
 import { TagFilter } from "./tag-filter.tsx";
 
 interface StarListFilters {
@@ -88,44 +96,90 @@ function hasActiveFilters(filters: StarListFilters) {
   );
 }
 
+const syncTime = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+function useStarPage(filters: StarListFilters, sort: StarSortValue) {
+  const [page, setPage] = useState(1);
+
+  const query = useQuery(
+    starsListQueryOptions({ ...toStarsListInput(filters), page, sort })
+  );
+
+  const data = query.isError ? undefined : query.data;
+
+  const pageCount = data
+    ? Math.max(1, Math.ceil(data.total / data.pageSize))
+    : 1;
+
+  // A sync or tag edit can remove the last item on the current page.
+  if (data && page > pageCount && !query.isFetching) {
+    setPage(pageCount);
+  }
+
+  const missingCreationDates =
+    (sort === "created-asc" || sort === "created-desc") &&
+    data?.items.some((item) => item.githubCreatedAt === null);
+
+  return { query, data, page, pageCount, setPage, missingCreationDates };
+}
+
+const countFormat = new Intl.NumberFormat("en-US");
+
+function resultSummary(
+  page: number,
+  { total, pageSize }: { total: number; pageSize: number }
+) {
+  const count = `${countFormat.format(total)} ${total === 1 ? "repository" : "repositories"}`;
+
+  if (total <= pageSize) {
+    return count;
+  }
+
+  const start = (page - 1) * pageSize + 1;
+  const end = Math.min(page * pageSize, total);
+
+  return `${countFormat.format(start)}–${countFormat.format(end)} of ${count}`;
+}
+
 export function StarList() {
   const newTagInputRef = useRef<HTMLInputElement>(null);
   const [selection, setSelection] = useState(initialStarListFilters);
-  const tagsQuery = useQuery(userTagsQueryOptions());
+  const { data: tags } = useQuery(userTagsQueryOptions());
 
   const filters = {
     ...selection,
-    tagFilter: activeTagFilter(selection.tagFilter, tagsQuery.data ?? []),
+    tagFilter: activeTagFilter(selection.tagFilter, tags ?? []),
   };
 
-  // Unfiltered list used to derive filter options (so options don't disappear
-  // while another filter is active).
-  const allQuery = useQuery(starsListQueryOptions({}));
+  const facets = useQuery(starsFacetsQueryOptions());
 
-  const owners: string[] = allQuery.data
-    ? [...new Set(allQuery.data.map((s) => s.ownerLogin))].toSorted()
-    : [];
+  const {
+    lastSyncedAt,
+    owners = [],
+    languages: languageOptions = [],
+  } = facets.data ?? {};
 
-  const languageOptions: string[] = allQuery.data
-    ? [
-        ...new Set(
-          allQuery.data
-            .map((s) => s.language)
-            .filter((language): language is string => Boolean(language))
-        ),
-      ].toSorted()
-    : [];
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const [sort, setSort] = useState<StarSortValue>("starred");
 
-  const query = useQuery(starsListQueryOptions(toStarsListInput(filters)));
+  const { query, data, page, pageCount, setPage, missingCreationDates } =
+    useStarPage(filters, sort);
+
+  function changePage(nextPage: number) {
+    setPage(nextPage);
+    resultsRef.current?.focus({ preventScroll: true });
+    resultsRef.current?.scrollIntoView({ behavior: "instant" });
+  }
 
   const hasFilters = hasActiveFilters(filters);
 
   function updateFilters(patch: Partial<StarListFilters>) {
+    setPage(1);
     setSelection((currentFilters) => ({ ...currentFilters, ...patch }));
-  }
-
-  function clearFilters() {
-    setSelection(initialStarListFilters);
   }
 
   return (
@@ -146,10 +200,12 @@ export function StarList() {
             language, or repository attribute.
           </p>
         </div>
-        {query.data && !query.isError && (
-          <p className="text-muted-foreground shrink-0 text-sm">
-            {query.data.length}{" "}
-            {query.data.length === 1 ? "repository" : "repositories"}
+        {lastSyncedAt && (
+          <p className="text-muted-foreground shrink-0 text-xs">
+            Last synced{" "}
+            <time dateTime={lastSyncedAt.toISOString()}>
+              {syncTime.format(lastSyncedAt)} UTC
+            </time>
           </p>
         )}
       </div>
@@ -203,7 +259,7 @@ export function StarList() {
             onValueChange={(tagFilter) => {
               updateFilters({ tagFilter });
             }}
-            options={tagsQuery.data ?? []}
+            options={tags ?? []}
             value={filters.tagFilter}
           />
 
@@ -211,16 +267,63 @@ export function StarList() {
         </div>
       </div>
 
+      {facets.isError && (
+        <div className="flex flex-wrap items-center gap-2 text-sm" role="alert">
+          Could not load owners and languages.
+          <Button
+            onClick={() => {
+              void facets.refetch();
+            }}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            Retry
+          </Button>
+        </div>
+      )}
+
+      <div
+        className="flex scroll-mt-4 flex-wrap items-center justify-between gap-3 outline-none"
+        ref={resultsRef}
+        tabIndex={-1}
+      >
+        <p
+          aria-live="polite"
+          className="text-muted-foreground text-sm tabular-nums"
+        >
+          {data && resultSummary(page, data)}
+        </p>
+        <StarSort
+          onValueChange={(value) => {
+            setSort(value);
+            setPage(1);
+          }}
+          value={sort}
+        />
+      </div>
+
+      {missingCreationDates && (
+        <p className="text-muted-foreground text-sm">
+          Repositories without a creation date appear last. Sync starred repos
+          to refresh these dates from GitHub.
+        </p>
+      )}
+
       {query.isPending && (
-        <Item aria-busy="true" aria-live="polite" variant="muted">
-          <ItemMedia variant="icon">
-            <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
-          </ItemMedia>
-          <ItemContent>
-            <ItemTitle>Loading…</ItemTitle>
-            <ItemDescription>Preparing your repository index.</ItemDescription>
-          </ItemContent>
-        </Item>
+        <div className="min-h-screen">
+          <Item aria-busy="true" aria-live="polite" variant="muted">
+            <ItemMedia variant="icon">
+              <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+            </ItemMedia>
+            <ItemContent>
+              <ItemTitle>Loading…</ItemTitle>
+              <ItemDescription>
+                Preparing your repository index.
+              </ItemDescription>
+            </ItemContent>
+          </Item>
+        </div>
       )}
 
       {query.isError && (
@@ -232,10 +335,20 @@ export function StarList() {
             <ItemTitle>We could not load your repositories.</ItemTitle>
             <ItemDescription>{query.error.message}</ItemDescription>
           </ItemContent>
+          <Button
+            onClick={() => {
+              void query.refetch();
+            }}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            Retry
+          </Button>
         </Item>
       )}
 
-      {query.data && query.data.length === 0 && (
+      {data?.total === 0 && (
         <Empty className="border-border bg-card border py-10">
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -256,7 +369,7 @@ export function StarList() {
             <EmptyContent>
               <Button
                 onClick={() => {
-                  clearFilters();
+                  updateFilters(initialStarListFilters);
                 }}
                 size="sm"
                 type="button"
@@ -270,21 +383,32 @@ export function StarList() {
         </Empty>
       )}
 
-      {query.data && query.data.length > 0 && (
+      {data && data.items.length > 0 && (
         <ItemGroup aria-label="Starred repositories">
-          {query.data.map((star) => (
+          {data.items.map((star) => (
             <StarRepositoryCardContainer
               assignedTags={star.tags}
-              availableTags={tagsQuery.data}
+              availableTags={tags}
               description={star.description}
               fullName={star.fullName}
+              githubCreatedAt={star.githubCreatedAt}
               githubRepoId={star.githubRepoId}
               htmlUrl={star.htmlUrl}
               key={star.id}
+              language={star.language}
               onCreateTag={() => newTagInputRef.current?.focus()}
+              stargazersCount={star.stargazersCount}
+              starredAt={star.starredAt}
             />
           ))}
         </ItemGroup>
+      )}
+      {pageCount > 1 && (
+        <StarPagination
+          page={page}
+          pageCount={pageCount}
+          onPageChange={changePage}
+        />
       )}
     </section>
   );
