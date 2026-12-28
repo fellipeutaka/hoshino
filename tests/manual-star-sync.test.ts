@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { createGithubStarredRepoSource } from "#/server/stars/manual-sync-adapters.ts";
@@ -15,25 +15,7 @@ import type {
   StarredRepo,
 } from "#/server/stars/manual-sync.ts";
 
-const githubStarredRepo = {
-  starred_at: "2026-08-20T12:00:00.000Z",
-  repo: {
-    id: 42,
-    node_id: "MDEwOlJlcG9zaXRvcnk0Mg==",
-    name: "hoshino",
-    full_name: "fellipeutaka/hoshino",
-    owner: { login: "fellipeutaka" },
-    description: "A starred repository catalog.",
-    html_url: "https://github.com/fellipeutaka/hoshino",
-    language: "TypeScript",
-    private: false,
-    fork: false,
-    is_template: false,
-    archived: false,
-    mirror_url: null,
-    stargazers_count: 7,
-  },
-};
+import { githubStarredRepo, sixPageGithub } from "./fixtures/github-stars.ts";
 
 const secondGithubStarredRepo = {
   ...githubStarredRepo,
@@ -142,6 +124,40 @@ const githubGraphqlRequestSchema = z.object({
 });
 
 describe("Manual Star Sync", () => {
+  it("reconciles 501 starred repositories as a complete snapshot after six pages", async () => {
+    const requests: string[] = [];
+    const reconcile = vi.fn<StarRepository["reconcile"]>();
+    const sync = createTestSync(
+      createGithubStarredRepoSource({
+        ...sixPageGithub(requests),
+        post: async (_url, body) => {
+          const { variables } = githubGraphqlRequestSchema.parse(body);
+          const nodes = variables.ids.map((id) => ({
+            id,
+            hasSponsorshipsEnabled: true,
+          }));
+          return await Promise.resolve(
+            createGithubResponse({ data: { nodes } })
+          );
+        },
+      }),
+      reconcile
+    );
+
+    await expect(sync("user-123")).resolves.toStrictEqual({
+      count: 501,
+      partial: false,
+    });
+    expect(requests).toHaveLength(6);
+    expect(reconcile).toHaveBeenCalledExactlyOnceWith(
+      "user-123",
+      expect.any(Array),
+      true
+    );
+    const [[, repos]] = reconcile.mock.calls;
+    expect(new Set(repos.map((repo) => repo.githubRepoId)).size).toBe(501);
+  });
+
   it("persists a one-page result when the next link is absent", async () => {
     const requestedUserIds: string[] = [];
     const receivedTokens: string[] = [];
@@ -271,6 +287,36 @@ describe("Manual Star Sync", () => {
     ]);
     expect(parsedRequestBody.data.query).toContain(
       "RepositorySponsorshipEligibility"
+    );
+  });
+
+  it("saves base repository facts as a partial sync when only sponsorship is limited", async () => {
+    const reconcile = vi.fn<StarRepository["reconcile"]>();
+    const sync = createTestSync(
+      createGithubStarredRepoSource({
+        get: createResponseSequence(
+          [createGithubResponse([githubStarredRepo])],
+          []
+        ),
+        post: async () =>
+          await Promise.resolve(
+            createGithubResponse(
+              { message: "You have exceeded a secondary rate limit." },
+              { status: 429, statusText: "Too Many Requests" }
+            )
+          ),
+      }),
+      reconcile
+    );
+
+    await expect(sync("user-123")).resolves.toStrictEqual({
+      count: 1,
+      partial: true,
+    });
+    expect(reconcile).toHaveBeenCalledExactlyOnceWith(
+      "user-123",
+      [syncedRepo],
+      false
     );
   });
 
