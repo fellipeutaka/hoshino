@@ -50,7 +50,7 @@ Track progress in the linked GitHub issues. For a requirement marked `(none yet)
 #### NFR-001: Session cache
 
 - **Issue**: [#7](https://github.com/fellipeutaka/hoshino/issues/7)
-- **Description**: Auth session lookups go through a cache layer (Upstash Redis) instead of hitting Postgres on every authenticated request. Cache must be strongly consistent so session revocation (logout, etc.) takes effect immediately.
+- **Description**: Better Auth uses a SQLite-backed Cloudflare Durable Object for secondary storage. Session lookups must avoid a Neon query on every authenticated request and reject revoked sessions on the next request.
 
 #### NFR-002: Edge deployment
 

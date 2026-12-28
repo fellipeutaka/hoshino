@@ -38,6 +38,8 @@ import {
   ItemMedia,
   ItemTitle,
 } from "#/components/ui/item.tsx";
+import { activeTagFilter } from "#/features/stars/lib/tag-filter.ts";
+import type { TagFilterValue } from "#/features/stars/lib/tag-filter.ts";
 import { starsListQueryOptions } from "#/features/stars/queries.ts";
 import type { RepositoryAttributeFilters } from "#/features/stars/schemas.ts";
 import { TagManagementContainer } from "#/features/tags/components/tag-management-container.tsx";
@@ -47,7 +49,6 @@ import { AttributeFilters } from "./attribute-filters.tsx";
 import { LanguageFilter } from "./language-filter.tsx";
 import { StarRepositoryCardContainer } from "./star-repository-card-container.tsx";
 import { TagFilter } from "./tag-filter.tsx";
-import type { TagFilterValue } from "./tag-filter.tsx";
 
 interface StarListFilters {
   search: string;
@@ -95,8 +96,12 @@ function hasActiveFilters(filters: StarListFilters) {
 }
 
 export function StarList() {
-  const [filters, setFilters] = useState(initialStarListFilters);
+  const [selection, setSelection] = useState(initialStarListFilters);
   const tagsQuery = useQuery(userTagsQueryOptions());
+  const filters = {
+    ...selection,
+    tagFilter: activeTagFilter(selection.tagFilter, tagsQuery.data ?? []),
+  };
 
   // Unfiltered list used to derive filter options (so options don't disappear
   // while another filter is active).
@@ -118,11 +123,11 @@ export function StarList() {
   const hasFilters = hasActiveFilters(filters);
 
   function updateFilters(patch: Partial<StarListFilters>) {
-    setFilters((currentFilters) => ({ ...currentFilters, ...patch }));
+    setSelection((currentFilters) => ({ ...currentFilters, ...patch }));
   }
 
   function clearFilters() {
-    setFilters(initialStarListFilters);
+    setSelection(initialStarListFilters);
   }
 
   return (

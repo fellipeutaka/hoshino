@@ -1,4 +1,5 @@
-import { defineConfig } from "vitest/config";
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import { configDefaults, defineConfig } from "vitest/config";
 
 import type { Env } from "#/config/env.ts";
 
@@ -8,17 +9,42 @@ const env = {
   BETTER_AUTH_SECRET: "vitest-test-secret",
   GITHUB_CLIENT_ID: "vitest-client-id",
   GITHUB_CLIENT_SECRET: "vitest-client-secret",
-  UPSTASH_REDIS_REST_URL: "http://localhost:8079",
-  UPSTASH_REDIS_REST_TOKEN: "vitest-test-token",
   NODE_ENV: "test",
 } satisfies Env;
+
+const workersTests = ["tests/**/*.workers.test.ts"];
 
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
   test: {
-    env,
-    environment: "node",
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "node",
+          env,
+          environment: "node",
+          exclude: [...configDefaults.exclude, ...workersTests],
+        },
+      },
+      {
+        extends: true,
+        plugins: [
+          cloudflareTest({
+            main: "./src/server/auth-storage.ts",
+            miniflare: {
+              compatibilityDate: "2025-09-02",
+              compatibilityFlags: ["nodejs_compat", "enable_ctx_exports"],
+              additionalUnboundDurableObjects: [
+                { className: "AuthStorage", useSQLite: true },
+              ],
+            },
+          }),
+        ],
+        test: { name: "workers", include: workersTests, env },
+      },
+    ],
   },
 });

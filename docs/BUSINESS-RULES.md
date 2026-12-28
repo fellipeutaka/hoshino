@@ -18,7 +18,7 @@ Track progress in the linked GitHub issues.
 - **Issue**: [#7](https://github.com/fellipeutaka/hoshino/issues/7)
 - **When**: A session is revoked (logout, password change, ban).
 - **Then**: The session cache must reflect this on the next request, with no propagation delay.
-- **Rationale**: Ruled out Cloudflare KV as the session cache for this reason (eventually consistent, up to 60s propagation lag). Using Upstash Redis instead (strongly consistent within region).
+- **Rationale**: All reads and revocations for a session go to the same SQLite-backed Cloudflare Durable Object. Its strongly consistent storage ensures the next request sees the revocation.
 
 ### BR-003: OAuth tokens never reach the client
 

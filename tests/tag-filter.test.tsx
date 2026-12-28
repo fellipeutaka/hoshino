@@ -5,7 +5,8 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TagFilter } from "#/features/stars/components/tag-filter.tsx";
-import type { TagFilterValue } from "#/features/stars/components/tag-filter.tsx";
+import { activeTagFilter } from "#/features/stars/lib/tag-filter.ts";
+import type { TagFilterValue } from "#/features/stars/lib/tag-filter.ts";
 import type { UserTag } from "#/features/tags/schemas.ts";
 
 const tags: UserTag[] = [
@@ -46,6 +47,20 @@ function openTagOptions() {
 describe("tag filter controls", () => {
   afterEach(() => {
     cleanup();
+  });
+
+  it("drops deleted tags while preserving remaining selections and untagged", () => {
+    const selection = {
+      tagIds: ["tag-personal", "tag-later"],
+      includeUntagged: true,
+    };
+    expect(activeTagFilter(selection, tags.slice(1))).toStrictEqual({
+      tagIds: ["tag-later"],
+      includeUntagged: true,
+    });
+    expect(
+      activeTagFilter({ tagIds: ["tag-later"], includeUntagged: false }, [])
+    ).toStrictEqual(emptyValue);
   });
 
   it("lists the user's tags and an explicit untagged option", () => {
