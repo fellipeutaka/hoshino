@@ -13,7 +13,14 @@ export function useSession() {
   const { data, error, isPending, isRefetching, refetch } =
     authClient.useSession();
 
+  const [isInitialCheck, setIsInitialCheck] = useState(isPending);
   const [suspended, setSuspended] = useState(false);
+
+  // Better Auth marks anonymous refreshes as pending again. Keep the public
+  // page mounted after the first check, but always reverify retained accounts.
+  if (isInitialCheck && !isPending) {
+    setIsInitialCheck(false);
+  }
 
   useEffect(() => {
     function suspend() {
@@ -76,7 +83,9 @@ export function useSession() {
     retainedUserId: data?.user.id,
     user: error ? undefined : data?.user,
     sessionId: error ? undefined : data?.session.id,
-    isPending: suspended || isPending || isRefetching,
+    isPending:
+      isInitialCheck ||
+      (data !== null && (suspended || isPending || isRefetching)),
     retry: error ? refetch : undefined,
   };
 }
