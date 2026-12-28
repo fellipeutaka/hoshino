@@ -14,7 +14,7 @@ export function applyResponseHeaders(request: Request, response: Response) {
 
   // Keep documents, OAuth redirects and API results out of HTTP caches.
   // Public assets are served separately by Cloudflare.
-  if (!result.headers.get("Cache-Control")?.includes("no-store")) {
+  if (result.headers.get("Cache-Control") !== "no-store") {
     result.headers.set("Cache-Control", "private, no-store");
   }
 
