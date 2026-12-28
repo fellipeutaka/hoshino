@@ -9,6 +9,12 @@
 
 [Progressive OAuth research](https://github.com/fellipeutaka/hoshino/blob/5ec09332c6551dbf604928b25efb68649862aeba/docs/github-progressive-oauth-research.md) and its [walkthrough](https://github.com/fellipeutaka/hoshino/blob/5ec09332c6551dbf604928b25efb68649862aeba/src/server/stars/github-progressive-oauth.prototype.html) explain separate credentials, stale refresh material and consent. [GitHub App research](https://github.com/fellipeutaka/hoshino/blob/2045ce0ef35addef12b8cc4a92fde587d17b2988/docs/github-permissions-research.md) and its [walkthrough](https://github.com/fellipeutaka/hoshino/blob/2045ce0ef35addef12b8cc4a92fde587d17b2988/src/server/stars/github-permissions.prototype.html) explain installation limits and lost visibility. Both walkthroughs are synthetic.
 
+## What runs locally
+
+Start with the [pilot instructions](../pilot/README.md). `pnpm run pilot --smoke` uses fake settings and stops before contacting GitHub. The interactive pilot is a separate loopback Worker. It has its own authorization endpoints and disposable D1 database. The production app's Better Auth handler, sessions, library, exports and migrations are outside this experiment. The pilot does not test a production Better Auth upgrade.
+
+The interactive library uses `GET /user/starred`. The two-route comparison below runs separately with synthetic responses. A live comparison will require running the measurement inside the development server with an independently verified token. Never extract a token into a browser, command line or report.
+
 ## Proposed sign-in and privacy copy
 
 **Sign in with GitHub** — Share your profile and email to organize public stars. Hoshino requests no repository write permission at sign-in. Choose Sync to fetch stars. Signing in never starts a sync.
@@ -16,6 +22,10 @@
 **Enable private stars** — GitHub's `repo` permission allows reading and writing code and managing repository resources within your access. Hoshino checks your identity and reads your stars, repository metadata, star dates and sponsorship eligibility. It does not read files, change stars or write to repositories. Organization policies may limit which stars appear. You can keep using public stars without granting this permission.
 
 **Read-only GitHub App** — Share read access to stars, email addresses and repository metadata. Private stars depend on access shared by you and the installation for each owner. You may need organization approval. An installation for all your own repositories does not include another owner's repositories.
+
+**What this trial stores** — Your browser receives an HTTP-only session cookie. The local Worker checks your verified primary email and stores your numeric GitHub ID, encrypted credentials, repository metadata and tags in temporary storage. A session lasts up to 24 hours. Public results remain until replaced or the trial ends. Private results are available for up to 15 minutes from the start of each verified scan. If your GitHub access changes elsewhere, results may remain visible during that window. Another browser sees a local disable on its next request. Sync manually to check again.
+
+When access expires, Hoshino hides protected data. Hidden tag assignments stay in local storage until the trial ends and can reappear only after a sync verifies access to the same repository. Stopping the local Worker discards its database. Files you exported remain on your device. Remove them after testing.
 
 **Turn off private stars** — Hoshino blocks private access locally. [Deleting one token](https://docs.github.com/en/rest/apps/oauth-applications#delete-an-app-token) leaves other tokens and the authorization in place. If cleanup fails or you want a full reset, [review authorized apps on GitHub](https://github.com/settings/applications). [Revoking the authorization](https://docs.github.com/en/rest/apps/oauth-applications#delete-an-app-authorization) invalidates public access too. Sign back in with the same GitHub account. Signing out ends your session. It does not erase your library or remove GitHub permissions.
 
