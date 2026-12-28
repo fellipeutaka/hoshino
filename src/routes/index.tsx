@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { StarIcon } from "lucide-react";
 
+import { buttonVariants } from "#/components/ui/button.tsx";
 import { Separator } from "#/components/ui/separator.tsx";
 import { AuthButton } from "#/features/auth/components/auth-button.tsx";
 import { DeleteAccount } from "#/features/auth/components/delete-account.tsx";
@@ -19,7 +19,10 @@ function Home() {
       <header className="border-border flex flex-col gap-6 border-b pb-6 md:flex-row md:items-end md:justify-between">
         <div className="flex max-w-2xl flex-col gap-3">
           <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-            <StarIcon aria-hidden="true" className="text-primary size-7" />
+            <span
+              aria-hidden="true"
+              className="bg-primary size-7 shrink-0 mask-[url(/favicon.svg)]"
+            />
             Hoshino
           </h1>
           <p className="text-muted-foreground max-w-prose">
@@ -29,6 +32,18 @@ function Home() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <a
+            aria-label="Hoshino source repository on GitHub"
+            className={buttonVariants({
+              className: "min-h-11",
+              variant: "link",
+            })}
+            href="https://github.com/fellipeutaka/hoshino"
+            rel="noreferrer"
+            target="_blank"
+          >
+            GitHub
+          </a>
           {!isPending && <AuthButton user={user} />}
           {user && (
             <>
