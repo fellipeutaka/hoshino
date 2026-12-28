@@ -3,10 +3,14 @@ node_modules
 dist
 dist-ssr
 *.local
-.env
+.env*
+!.env.example
+.dev.vars*
+!.dev.vars.example
 .nitro
 .tanstack
 .wrangler
+.cloudflare/
 .output
 .vinxi
 __unconfig*

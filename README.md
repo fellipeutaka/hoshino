@@ -1,267 +1,51 @@
-Welcome to your new TanStack Start app!
+# Hoshino
 
-# Getting Started
+Hoshino organizes your GitHub stars. Sync repositories, tag them, and combine filters for owner, language, and repository attributes.
 
-To run this application:
+## Local development
 
-```bash
-npm install
-npm run dev
+Use a current Node.js LTS release, pnpm 11.22.0, and Docker Compose.
+
+```sh
+pnpm install --frozen-lockfile
+cp .env.example .env
+docker compose up -d
 ```
 
-# Building For Production
+Keep the local database and Redis settings from `.env.example`. Compose starts PostgreSQL and Redis with HTTP proxies for the Neon and Upstash clients. Drizzle uses `DIRECT_DATABASE_URL` to bypass the Neon proxy.
 
-To build this application for production:
+Set `BETTER_AUTH_SECRET` to a random secret of at least 32 characters. Use dummy values for `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` for a signed-out smoke test. Before using real GitHub credentials, verify [BR-003](docs/BUSINESS-RULES.md#br-003-oauth-tokens-never-reach-the-client) ([#37](https://github.com/fellipeutaka/hoshino/issues/37)). A development GitHub OAuth app needs the callback URL `http://localhost:3000/api/auth/callback/github`.
 
-```bash
-npm run build
+```sh
+pnpm run db:migrate
+pnpm run dev
 ```
 
-## Testing
+Open <http://localhost:3000>. The Cloudflare Vite plugin loads local `.env` values into the Worker. The Drizzle scripts load them with dotenvx.
 
-This project uses [Vitest](https://vitest.dev/) for testing. You can run the tests with:
+## Verify a build
 
-```bash
-npm run test
+```sh
+pnpm test
+pnpm run type-check
+pnpm exec cf build
+pnpm exec cf deploy --dry-run
 ```
 
-## Styling
-
-This project uses [Tailwind CSS](https://tailwindcss.com/) for styling.
-
-### Removing Tailwind CSS
-
-If you prefer not to use Tailwind CSS:
-
-1. Remove the demo pages in `src/routes/demo/`
-2. Replace the Tailwind import in `src/styles.css` with your own styles
-3. Remove `tailwindcss()` from the plugins array in `vite.config.ts`
-4. Uninstall the packages: `npm install @tailwindcss/vite tailwindcss -D`
+Type checking runs `pnpm run cf-typegen` to refresh the ignored declarations in `.cloudflare/types`. The build and dry run work without runtime credentials. To test the built Worker locally with your `.env`, run `pnpm run preview --port 3000` after stopping the dev server.
 
 ## Deploy to Cloudflare Workers
 
-This project uses the Cloudflare Vite plugin (configured in `vite.config.ts`) and `wrangler.jsonc`:
+[cloudflare.config.ts](cloudflare.config.ts) pins the personal account and the `hoshino` Worker. TanStack Start handles SSR through `@tanstack/react-start/server-entry`. The Vite plugin builds the client assets and the server bundle with `nodejs_compat`.
 
-1. Install Wrangler: `npm install -g wrangler`
-2. Authenticate: `wrangler login`
-3. Deploy: `npx wrangler deploy`
+1. Sign in with `pnpm exec cf auth login`. Privately check `pnpm exec cf auth whoami --json` against the personal account owner and the full configured `accountId`. Check that `CLOUDFLARE_ACCOUNT_ID` is unset or matches in the shell, environment files, and CI. Recheck the target Worker in that account before publishing.
+2. Verify BR-003. Use a dedicated production Neon database, Upstash Redis database, Better Auth secret, and GitHub OAuth app. Set `BETTER_AUTH_URL` to the HTTPS origin and the GitHub callback to `${BETTER_AUTH_URL}/api/auth/callback/github`.
+3. Prepare a protected production-only JSON file outside the checkout with the seven Worker keys in [.env.example](.env.example). Omit `DIRECT_DATABASE_URL`, which is only for Drizzle. Run `pnpm run db:migrate` in an isolated environment with the production variables and the intended Neon connection. Keep local overrides out of that environment.
+4. Run the checks above. Verify `settings.accountId` in `.cloudflare/output/v1/config.json` and the name, compatibility settings, and secret declarations in `.cloudflare/output/v1/workers/default/worker.config.json`. The dry run only lists secrets supplied for upload. For initial provisioning, set `SECRETS_FILE` to the protected JSON file path and confirm all seven hidden bindings in the dry run before publishing.
 
-For production env vars, run `wrangler secret put MY_VAR` for each secret listed in `.env.example`. Public (non-secret) vars go in `wrangler.jsonc` under `vars`.
-
-KV, D1, R2, and Durable Object bindings are configured in `wrangler.jsonc` — see https://developers.cloudflare.com/workers/wrangler/configuration/.
-
-## Shadcn
-
-Add components using the latest version of [Shadcn](https://ui.shadcn.com/).
-
-```bash
-pnpm dlx shadcn@latest add button
+```sh
+pnpm exec cf deploy --dry-run --secrets-file "$SECRETS_FILE"
+pnpm exec cf deploy --secrets-file "$SECRETS_FILE"
 ```
 
-## T3Env
-
-- You can use T3Env to add type safety to your environment variables.
-- Add Environment variables to the `src/env.mjs` file.
-- Use the environment variables in your code.
-
-### Usage
-
-```ts
-import { env } from "#/env";
-
-console.log(env.VITE_APP_TITLE);
-```
-
-## Setting up Better Auth
-
-1. Generate and set the `BETTER_AUTH_SECRET` environment variable in your `.env.local`:
-
-   ```bash
-   npx -y @better-auth/cli secret
-   ```
-
-2. Visit the [Better Auth documentation](https://www.better-auth.com) to unlock the full potential of authentication in your app.
-
-### Adding a Database (Optional)
-
-Better Auth can work in stateless mode, but to persist user data, add a database:
-
-```typescript
-// src/lib/auth.ts
-import { betterAuth } from "better-auth";
-import { Pool } from "pg";
-
-export const auth = betterAuth({
-  database: new Pool({
-    connectionString: process.env.DATABASE_URL,
-  }),
-  // ... rest of config
-});
-```
-
-Then run migrations:
-
-```bash
-npx -y @better-auth/cli migrate
-```
-
-## Setting up Neon
-
-When running the `dev` command, `vite-plugin-neon-new` will identify there is not a database setup. It will then create and seed a claimable database.
-
-It is the same process as [Neon Launchpad](https://neon.new).
-
-> [!IMPORTANT]  
-> Claimable databases expire in 72 hours.
-
-## Routing
-
-This project uses [TanStack Router](https://tanstack.com/router) with file-based routing. Routes are managed as files in `src/routes`.
-
-### Adding A Route
-
-To add a new route to your application just add a new file in the `./src/routes` directory.
-
-TanStack will automatically generate the content of the route file for you.
-
-Now that you have two routes you can use a `Link` component to navigate between them.
-
-### Adding Links
-
-To use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.
-
-```tsx
-import { Link } from "@tanstack/react-router";
-```
-
-Then anywhere in your JSX you can use it like so:
-
-```tsx
-<Link to="/about">About</Link>
-```
-
-This will create a link that will navigate to the `/about` route.
-
-More information on the `Link` component can be found in the [Link documentation](https://tanstack.com/router/v1/docs/framework/react/api/router/linkComponent).
-
-### Using A Layout
-
-In the File Based Routing setup the layout is located in `src/routes/__root.tsx`. Anything you add to the root route will appear in all the routes. The route content will appear in the JSX where you render `{children}` in the `shellComponent`.
-
-Here is an example layout that includes a header:
-
-```tsx
-import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router";
-
-export const Route = createRootRoute({
-  head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "My App" },
-    ],
-  }),
-  shellComponent: ({ children }) => (
-    <html lang="en">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        <header>
-          <nav>
-            <Link to="/">Home</Link>
-            <Link to="/about">About</Link>
-          </nav>
-        </header>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  ),
-});
-```
-
-More information on layouts can be found in the [Layouts documentation](https://tanstack.com/router/latest/docs/framework/react/guide/routing-concepts#layouts).
-
-## Server Functions
-
-TanStack Start provides server functions that allow you to write server-side code that seamlessly integrates with your client components.
-
-```tsx
-import { createServerFn } from "@tanstack/react-start";
-
-const getServerTime = createServerFn({
-  method: "GET",
-}).handler(async () => {
-  return new Date().toISOString();
-});
-
-// Use in a component
-function MyComponent() {
-  const [time, setTime] = useState("");
-
-  useEffect(() => {
-    getServerTime().then(setTime);
-  }, []);
-
-  return <div>Server time: {time}</div>;
-}
-```
-
-## API Routes
-
-You can create API routes by using the `server` property in your route definitions:
-
-```tsx
-import { createFileRoute } from "@tanstack/react-router";
-import { json } from "@tanstack/react-start";
-
-export const Route = createFileRoute("/api/hello")({
-  server: {
-    handlers: {
-      GET: () => json({ message: "Hello, World!" }),
-    },
-  },
-});
-```
-
-## Data Fetching
-
-There are multiple ways to fetch data in your application. You can use TanStack Query to fetch data from a server. But you can also use the `loader` functionality built into TanStack Router to load the data for a route before it's rendered.
-
-For example:
-
-```tsx
-import { createFileRoute } from "@tanstack/react-router";
-
-export const Route = createFileRoute("/people")({
-  loader: async () => {
-    const response = await fetch("https://swapi.dev/api/people");
-    return response.json();
-  },
-  component: PeopleComponent,
-});
-
-function PeopleComponent() {
-  const data = Route.useLoaderData();
-  return (
-    <ul>
-      {data.results.map((person) => (
-        <li key={person.name}>{person.name}</li>
-      ))}
-    </ul>
-  );
-}
-```
-
-Loaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).
-
-# Demo files
-
-Files prefixed with `demo` can be safely deleted. They are there to provide a starting point for you to play around with the features you've installed.
-
-# Learn More
-
-You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
-
-For TanStack Start specific documentation, visit [TanStack Start](https://tanstack.com/start).
+For a code-only update with existing secrets, use `pnpm run deploy`. Record the deployed version and URL, then verify HTTPS, sign-in, manual sync, filtering, tags, and immediate session revocation on logout. To roll back, select the previous known-good version under the Worker's **Deployments** tab in the personal account and choose **Rollback**. Check database compatibility separately because a Worker rollback leaves Neon data and schema unchanged.
