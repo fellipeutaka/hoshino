@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { change, fail } from "./storage.ts";
+import { saveTags, fail } from "./storage.ts";
 import type { Owner, PilotEnv } from "./storage.ts";
 
 const starsSchema = z.array(
@@ -17,11 +17,16 @@ const starsSchema = z.array(
 function visible(user: Owner) {
   const rows = starsSchema.parse(JSON.parse(user.publicStars));
 
-  if (user.privateToken && user.evidenceUntil > Date.now()) {
+  const evidenceUntil =
+    user.privateToken && user.evidenceUntil > Date.now()
+      ? user.evidenceUntil
+      : 0;
+
+  if (evidenceUntil) {
     rows.push(...starsSchema.parse(JSON.parse(user.privateStars)));
   }
 
-  return rows;
+  return { rows, evidenceUntil };
 }
 
 function assignments(user: Owner): Record<number, string[]> {
@@ -32,7 +37,7 @@ export async function tag(req: Request, env: PilotEnv, user: Owner) {
   const input = z
     .object({
       id: z.int().positive(),
-      tags: z.array(z.string().trim().min(1).max(48)).max(20),
+      tags: z.array(z.string().trim().min(1).max(50)).max(20),
     })
     .safeParse(await req.json());
 
@@ -42,13 +47,15 @@ export async function tag(req: Request, env: PilotEnv, user: Owner) {
 
   const { id, tags } = input.data;
 
-  if (!visible(user).some((row) => row.id === id)) {
+  const star = visible(user).rows.find((row) => row.id === id);
+
+  if (!star) {
     fail(404, "Unknown repository.");
   }
 
   const updated = assignments(user);
   updated[id] = [...new Set(tags)];
-  await change(env, user, "tags=?", JSON.stringify(updated));
+  await saveTags(env, user, JSON.stringify(updated), star.private);
 
   return new Response(null, { status: 204 });
 }
@@ -56,7 +63,9 @@ export async function tag(req: Request, env: PilotEnv, user: Owner) {
 export function library(user: Owner, params: URLSearchParams) {
   const links = assignments(user);
 
-  const all = visible(user).map((row) => ({
+  const { rows, evidenceUntil } = visible(user);
+
+  const all = rows.map((row) => ({
     ...row,
     tags: links[row.id] ?? [],
   }));
@@ -74,7 +83,7 @@ export function library(user: Owner, params: URLSearchParams) {
 
   return Response.json({
     localId: user.localId,
-    evidenceUntil: user.evidenceUntil,
+    evidenceUntil,
     githubId: user.githubId,
     privateEnabled: !!user.privateToken,
     count: stars.length,

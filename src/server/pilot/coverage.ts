@@ -1,10 +1,15 @@
 import { z } from "zod";
 
+import type { Purpose } from "./github.ts";
+import { api, requireAppUser, verifyScopes } from "./github.ts";
+import { pages, sponsors } from "./pages.ts";
+import type { Get } from "./pages.ts";
+
 interface Comparison {
   githubId: number;
   token: string;
   fixtures: readonly number[];
-  mode: "public" | "app" | "private";
+  mode: Purpose | "app";
 }
 
 const profile = z.object({
@@ -24,38 +29,23 @@ const stars = z.array(
   })
 );
 
-const enrichment = z.object({
-  data: z.object({
-    nodes: z.array(
-      z
-        .object({ id: z.string(), hasSponsorshipsEnabled: z.boolean() })
-        .nullable()
-    ),
-  }),
-});
-
 async function compareRoute(
-  get: (url: string) => Promise<Response>,
+  get: Get,
   path: string,
   { fixtures, mode }: Comparison
 ) {
-  let url = new URL(`https://api.github.com${path}?per_page=100`);
-  let pages = 0;
+  let count = 0;
   const wanted = new Set(fixtures);
   const found = new Map<number, string>();
   const accepted = new Map<number, string>();
 
-  for (;;) {
-    // oxlint-disable-next-line no-await-in-loop
-    const response = await get(url.href);
-
+  for await (const response of pages(get, path)) {
     if (!response.ok) {
       return { report: { error: response.status } };
     }
 
-    // oxlint-disable-next-line no-await-in-loop
     const page = stars.parse(await response.json());
-    pages += 1;
+    count += 1;
 
     for (const { repo } of page) {
       if (!wanted.has(repo.id)) {
@@ -76,116 +66,30 @@ async function compareRoute(
         found.set(repo.id, "excluded");
       }
     }
-
-    const link = response.headers.get("link");
-
-    if (!link) {
-      break;
-    }
-
-    const links = link.split(",").map((part) => {
-      const match =
-        /^<(?<href>[^>]+)>;\s*rel="(?<rel>next|prev|first|last)"$/u.exec(
-          part.trim()
-        );
-
-      if (!match?.groups) {
-        throw new Error("Malformed pagination");
-      }
-
-      return match.groups;
-    });
-
-    const next = links.filter(({ rel }) => rel === "next");
-
-    if (!next.length) {
-      break;
-    }
-
-    if (next.length !== 1) {
-      throw new Error("Ambiguous pagination");
-    }
-
-    url = new URL(next[0].href);
-
-    if (
-      url.origin !== "https://api.github.com" ||
-      url.pathname !== path ||
-      Number(url.searchParams.get("page")) !== pages + 1 ||
-      pages >= 100
-    ) {
-      throw new Error("Invalid page");
-    }
   }
 
   return {
     accepted,
     report: {
-      pages,
+      pages: count,
       fixtures: fixtures.map((id) => found.get(id) ?? "absent"),
     },
   };
-}
-
-async function sponsors(
-  request: (url: string, body?: string) => Promise<Response>,
-  nodes: Map<number, string>
-) {
-  const known = new Map<string, boolean>();
-
-  if (nodes.size) {
-    try {
-      const response = await request(
-        "https://api.github.com/graphql",
-        JSON.stringify({
-          query:
-            "query($ids: [ID!]!) { nodes(ids: $ids) { ... on Repository { id hasSponsorshipsEnabled } } }",
-          variables: { ids: [...nodes.values()] },
-        })
-      );
-
-      if (!response.ok) {
-        return known;
-      }
-
-      const { data } = enrichment.parse(await response.json());
-
-      for (const node of data.nodes) {
-        if (node) {
-          known.set(node.id, node.hasSponsorshipsEnabled);
-        }
-      }
-    } catch {
-      // GraphQL availability does not determine REST coverage.
-    }
-  }
-
-  return known;
 }
 
 // Server-side development measurement only. Fixture order identifies results without disclosing IDs.
 export async function compareStarCoverage(comparison: Comparison) {
   const { githubId, token, fixtures, mode } = comparison;
 
-  async function request(url: string, body?: string) {
-    const response = await fetch(url, {
-      redirect: "manual",
-      method: body ? "POST" : "GET",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "User-Agent": "hoshino-development",
-        Accept: url.includes("/starred?")
-          ? "application/vnd.github.star+json"
-          : "application/vnd.github+json",
-        "Content-Type": "application/json",
-      },
-      body,
-    });
-
-    return response;
+  if (mode === "app") {
+    requireAppUser(token);
   }
 
-  const user = await request("https://api.github.com/user");
+  const request: Get = async (path, init) => await api(token, path, init);
+
+  const user = await request("/user", {
+    headers: { accept: "application/vnd.github+json" },
+  });
 
   if (!user.ok) {
     throw new Error("GitHub request failed");
@@ -193,24 +97,9 @@ export async function compareStarCoverage(comparison: Comparison) {
 
   const { id, login } = profile.parse(await user.json());
 
-  const scopes = new Set(
-    user.headers
-      .get("x-oauth-scopes")
-      ?.split(/[,\s]+/u)
-      .filter(Boolean)
-  );
+  verifyScopes(user.headers.get("x-oauth-scopes"), mode);
 
-  const expected = {
-    app: [],
-    public: ["read:user", "user:email"],
-    private: ["repo"],
-  }[mode];
-
-  if (
-    id !== githubId ||
-    scopes.size !== expected.length ||
-    expected.some((scope) => !scopes.has(scope))
-  ) {
+  if (id !== githubId) {
     throw new Error("Unexpected grant");
   }
 
@@ -230,7 +119,7 @@ export async function compareStarCoverage(comparison: Comparison) {
     ...(authenticated.accepted ?? []),
   ]);
 
-  const known = await sponsors(request, nodes);
+  const known = await sponsors(request, [...nodes.values()]);
 
   return {
     authenticated: authenticated.report,

@@ -41,6 +41,17 @@ const { outputFiles } = await build({
   platform: "browser",
 });
 
+const ui = await build({
+  entryPoints: ["pilot/ui.ts"],
+  bundle: true,
+  write: false,
+  format: "iife",
+  globalName: "pilot",
+  footer: { js: "pilot.mountPilot();" },
+});
+
+const html = await readFile("pilot/index.html", "utf-8");
+
 const runtime = new Miniflare({
   ...convertV4MiniflareOptions({
     host: "127.0.0.1",
@@ -50,7 +61,7 @@ const runtime = new Miniflare({
     script: outputFiles[0].text,
     bindings: {
       ...settings.data,
-      PILOT_HTML: await readFile("pilot/index.html", "utf-8"),
+      PILOT_HTML: html.replace("/* PILOT_UI */", () => ui.outputFiles[0].text),
     },
     d1Databases: ["PILOT_DB"],
   }),
@@ -74,6 +85,7 @@ if (smoke) {
   try {
     const origin = "http://127.0.0.1:8749";
     const page = await runtime.dispatchFetch(origin);
+    const markup = await page.text();
 
     const login = await runtime.dispatchFetch(`${origin}/login`, {
       method: "POST",
@@ -81,7 +93,11 @@ if (smoke) {
       redirect: "manual",
     });
 
-    if (!page.ok || login.status !== 303) {
+    if (
+      !page.ok ||
+      !markup.includes("pilot.mountPilot();") ||
+      login.status !== 303
+    ) {
       throw new Error("Pilot smoke check failed.");
     }
   } finally {

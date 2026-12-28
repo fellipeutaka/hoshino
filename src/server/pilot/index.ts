@@ -1,6 +1,12 @@
-import { revoke, exchange, identify, seal, publicScopes } from "./github.ts";
+import { revoke, exchange, identify, seal, oauthScopes } from "./github.ts";
 import { library, tag } from "./library.ts";
-import { fail, change, PilotError } from "./storage.ts";
+import {
+  fail,
+  change,
+  PilotError,
+  disablePrivate,
+  currentAccess,
+} from "./storage.ts";
 import type { PilotEnv, Owner } from "./storage.ts";
 import { sync } from "./sync.ts";
 
@@ -53,7 +59,7 @@ async function start(env: PilotEnv, user: Owner | null, privateFlow: boolean) {
     client_id: env.PILOT_CLIENT_ID,
     redirect_uri: callback,
     state,
-    scope: privateFlow ? "repo" : publicScopes,
+    scope: privateFlow ? oauthScopes.private : oauthScopes.public,
     code_challenge_method: "S256",
     code_challenge: await hash(verifier),
   });
@@ -105,19 +111,12 @@ async function finish(req: Request, env: PilotEnv, params: URLSearchParams) {
     fail(400, "Authorization canceled or expired.");
   }
 
-  const purpose = flow.privateFlow ? "repo" : publicScopes;
+  const purpose = flow.privateFlow ? "private" : "public";
 
   if (flow.sid) {
     const sid = await hash(cookie(req, "pilot"));
 
-    const valid =
-      sid === flow.sid &&
-      (await db
-        .prepare(
-          "SELECT 1 FROM session JOIN owner USING(githubId) WHERE sid=? AND githubId=? AND version=? AND expires>?"
-        )
-        .bind(sid, flow.githubId, flow.version, Date.now())
-        .first());
+    const valid = sid === flow.sid && (await currentAccess(env, flow));
 
     if (!valid) {
       fail(400, "Expired session or consent.");
@@ -141,8 +140,8 @@ async function finish(req: Request, env: PilotEnv, params: URLSearchParams) {
       env,
       flow,
       flow.privateFlow
-        ? "privateToken=?,evidenceUntil=0,refreshUntil=0,privateStars='[]'"
-        : "publicToken=?,refreshUntil=0",
+        ? "privateToken=?,evidenceUntil=0,privateRefreshUntil=0,privateStars='[]'"
+        : "publicToken=?,publicRefreshUntil=0",
       await seal(env, id, purpose, token)
     );
 
@@ -154,7 +153,7 @@ async function finish(req: Request, env: PilotEnv, params: URLSearchParams) {
   await db.batch([
     db
       .prepare(
-        "INSERT INTO owner(githubId,localId,client,publicToken) VALUES(?,?,?,?) ON CONFLICT(githubId) DO UPDATE SET refreshUntil=0,publicToken=excluded.publicToken, version=version+1 WHERE client=excluded.client"
+        "INSERT INTO owner(githubId,localId,client,publicToken) VALUES(?,?,?,?) ON CONFLICT(githubId) DO UPDATE SET publicRefreshUntil=0,publicToken=excluded.publicToken, version=version+1 WHERE client=excluded.client"
       )
       .bind(id, random(), env.PILOT_CLIENT_ID, encrypted),
     db
@@ -237,20 +236,11 @@ async function authenticated(req: Request, env: PilotEnv, url: URL) {
   }
 
   if (url.pathname === "/disable" && req.method === "POST") {
-    const updated = await env.PILOT_DB.prepare(
-      "UPDATE owner SET refreshUntil=0,privateToken=NULL,evidenceUntil=0,privateStars='[]',version=version+1 WHERE githubId=? AND EXISTS(SELECT 1 FROM session WHERE sid=? AND expires>?) RETURNING version"
-    )
-      .bind(user.githubId, sid, Date.now())
-      .first<{ version: number }>();
-
-    if (!updated) {
-      fail(401, "Sign in first.");
-    }
+    const unchanged = await disablePrivate(env, user);
 
     return Response.json({
       revoked:
-        updated.version === user.version + 1 &&
-        (await revoke(env, user.githubId, user.privateToken)),
+        unchanged && (await revoke(env, user.githubId, user.privateToken)),
     });
   }
 

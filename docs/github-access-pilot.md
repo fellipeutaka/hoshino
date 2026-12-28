@@ -35,8 +35,10 @@ Run `pnpm test tests/github-coverage.workers.test.ts`. The Worker supplies synth
 
 | Simulated replies | Authenticated route | Named route |
 | --- | --- | --- |
+| Public OAuth, public profile | Public A | Public A |
 | Public OAuth, hidden email, restricted profile | Public A on page two. Private, internal and unknown rows excluded | Empty |
 | Private OAuth | Public A and private B | 403 |
+| OAuth or App user token with a masked denial | 404 | Public A |
 | App user token, no installation | A | A |
 | Selected personal repositories | A, B | A, B |
 | All personal repositories | A, B, C | A, B, C |

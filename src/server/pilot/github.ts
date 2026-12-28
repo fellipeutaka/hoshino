@@ -3,7 +3,18 @@ import { z } from "zod";
 import { fail } from "./storage.ts";
 import type { PilotEnv } from "./storage.ts";
 
-export const publicScopes = "read:user user:email";
+export const oauthScopes = {
+  public: "read:user user:email",
+  private: "repo",
+} as const;
+
+export type Purpose = keyof typeof oauthScopes;
+
+export function requireAppUser(token: string) {
+  if (!/^ghu_.+/u.test(token)) {
+    fail(412, "Expected a GitHub App user token.");
+  }
+}
 
 export async function send(url: string, init: RequestInit) {
   const headers = new Headers(init.headers);
@@ -29,12 +40,13 @@ export async function api(
   return await send(`https://api.github.com${path}`, { ...init, headers });
 }
 
-function scopes(actual: string | null, expected: string) {
+export function verifyScopes(actual: string | null, mode: Purpose | "app") {
+  const expected = mode === "app" ? "" : oauthScopes[mode];
   const values = new Set(actual?.split(/[,\s]+/u).filter(Boolean));
   const allowed = expected.split(" ").filter(Boolean);
 
   if (
-    actual === null ||
+    (actual === null && mode !== "app") ||
     allowed.length !== values.size ||
     !allowed.every((scope) => values.has(scope))
   ) {
@@ -54,7 +66,7 @@ const credential = z.object({
 export async function exchange(
   env: PilotEnv,
   params: Record<string, string>,
-  purpose: string
+  purpose: Purpose
 ) {
   const reply = await send("https://github.com/login/oauth/access_token", {
     method: "POST",
@@ -76,13 +88,32 @@ export async function exchange(
     fail(412, "Authorize again.");
   }
 
-  if (env.PILOT_MODE === "app" && !token.data.access_token.startsWith("ghu_")) {
-    fail(412, "Expected a GitHub App user token.");
+  if (env.PILOT_MODE === "app") {
+    requireAppUser(token.data.access_token);
   }
 
-  scopes(token.data.scope, env.PILOT_MODE === "app" ? "" : purpose);
+  verifyScopes(token.data.scope, env.PILOT_MODE === "app" ? "app" : purpose);
 
   return { ...token.data, issued: Date.now() };
+}
+
+function retryTime(headers: Headers, exhausted: boolean) {
+  const now = Date.now();
+  const after = headers.get("retry-after") ?? "";
+  const date = new Date(after);
+  const reset = headers.get("x-ratelimit-reset") ?? "";
+
+  const candidates = [
+    /^\d+$/u.test(after) ? now + Number(after) * 1000 : 0,
+    date.toUTCString() === after ? date.getTime() : 0,
+    exhausted && /^\d+$/u.test(reset) ? Number(reset) * 1000 : 0,
+  ];
+
+  const time = candidates.find(
+    (value) => value > now && new Date(value).getUTCFullYear() <= 9999
+  );
+
+  return time ? new Date(time).toISOString() : null;
 }
 
 export function checkAccess(response: Response) {
@@ -90,13 +121,18 @@ export function checkAccess(response: Response) {
     fail(412, "GitHub access expired. Reconnect.");
   }
 
-  if (
-    response.status === 429 ||
-    response.headers.get("retry-after") ||
-    (response.status === 403 &&
-      response.headers.get("x-ratelimit-remaining") === "0")
-  ) {
-    fail(429, "Rate limit reached. Try later.");
+  if (response.status === 429 || response.status === 403) {
+    const exhausted = response.headers.get("x-ratelimit-remaining") === "0";
+    const retry = retryTime(response.headers, exhausted);
+
+    if (retry || exhausted || response.status === 429) {
+      fail(
+        429,
+        retry
+          ? `Rate limit reached. Retry manually at ${retry}.`
+          : "Rate limit reached. Try later."
+      );
+    }
   }
 
   if ([404, 403].includes(response.status)) {
@@ -108,16 +144,16 @@ export function checkAccess(response: Response) {
   }
 }
 
-export async function identify(env: PilotEnv, access: string, purpose: string) {
+export async function identify(
+  env: PilotEnv,
+  access: string,
+  purpose: Purpose
+) {
   const profile = await api(access, "/user");
   checkAccess(profile);
   const granted = profile.headers.get("x-oauth-scopes");
 
-  if (env.PILOT_MODE === "app") {
-    scopes(granted ?? "", "");
-  } else {
-    scopes(granted, purpose);
-  }
+  verifyScopes(granted, env.PILOT_MODE === "app" ? "app" : purpose);
 
   const identity = z
     .object({ id: z.int().positive() })
@@ -127,7 +163,7 @@ export async function identify(env: PilotEnv, access: string, purpose: string) {
     fail(412, "Could not verify GitHub account.");
   }
 
-  if (purpose === "repo") {
+  if (purpose === "private") {
     return identity.data.id;
   }
 
@@ -162,7 +198,7 @@ function bytes(hex: string) {
 async function cipher(
   env: PilotEnv,
   id: number,
-  purpose: string,
+  purpose: Purpose,
   iv: Uint8Array<ArrayBuffer>
 ) {
   const key = await crypto.subtle.importKey(
@@ -190,7 +226,7 @@ export type Token = Awaited<ReturnType<typeof exchange>>;
 export async function open(
   env: PilotEnv,
   id: number,
-  purpose: string,
+  purpose: Purpose,
   data: string | null
 ) {
   if (!data) {
@@ -218,7 +254,7 @@ export async function open(
 export async function seal(
   env: PilotEnv,
   id: number,
-  purpose: string,
+  purpose: Purpose,
   data: Token
 ) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -241,7 +277,7 @@ export async function revoke(
   encrypted: string | null
 ) {
   try {
-    const token = await open(env, id, "repo", encrypted);
+    const token = await open(env, id, "private", encrypted);
 
     const reply = await send(
       `https://api.github.com/applications/${env.PILOT_CLIENT_ID}/token`,

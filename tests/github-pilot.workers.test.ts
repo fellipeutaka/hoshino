@@ -53,7 +53,7 @@ function deferred() {
 async function request(
   path: string,
   cookie = "",
-  body?: Record<string, string[] | number>
+  body?: Record<string, string | string[] | number>
 ) {
   const response = await pilot.fetch(
     new Request(origin + path, {
@@ -132,6 +132,7 @@ function github() {
     extra,
     verifier: "",
     exchanges: 0,
+    identities: 0,
     api: (_req: Request): Response | Promise<Response> =>
       new Response(null, { status: 404 }),
   };
@@ -160,6 +161,8 @@ function github() {
     }
 
     if (path === "/user") {
+      state.identities += 1;
+
       return Response.json(
         { id: state.id, email: null, login: "alice" },
         { headers: { "X-OAuth-Scopes": state.header } }
@@ -176,6 +179,20 @@ function github() {
   });
 
   return state;
+}
+
+function holdRefresh(gh: ReturnType<typeof github>) {
+  const start = deferred();
+  const resume = deferred();
+  gh.rotate = async () => {
+    start.resolve();
+
+    if (gh.refreshes.length === 1) {
+      await resume.promise;
+    }
+  };
+
+  return { start, resume };
 }
 
 async function login() {
@@ -260,6 +277,30 @@ describe("Local GitHub pilot", () => {
     expect(url.searchParams.get("state")).toBeTruthy();
   });
 
+  it("leaves Better Auth sign-in, linking and both token endpoints unavailable even with a live session", async () => {
+    const gh = github();
+    const session = await login();
+    await Promise.all(
+      [
+        "sign-in/social",
+        "link-social",
+        "get-access-token",
+        "refresh-token",
+      ].map(async (route) => {
+        await expectStatus(
+          request(`/api/auth/${route}`, session, {
+            providerId: "github",
+            provider: "github",
+            scopes: ["repo"],
+          }),
+          404
+        );
+      })
+    );
+
+    expect(gh.exchanges).toBe(1);
+  });
+
   it("verifies hidden-email identity with S256, consumes state once and invalidates logout immediately", async () => {
     const gh = github();
     const flow = await begin();
@@ -338,6 +379,75 @@ describe("Local GitHub pilot", () => {
     link: '<https://api.github.com/user/starred?per_page=100&page=2>; rel="next"',
   };
 
+  it.each([
+    "bad link; rel=next",
+    next.link.replace("next", "last"),
+    `${next.link}, ${next.link}`,
+    next.link.replace("page=2", "page=3"),
+    next.link.replace("page=2", "page=2&page=4"),
+    next.link.replace("per_page=100", "per_page=50"),
+    next.link.replace("user/starred", "users/other/starred"),
+  ])(
+    "retains the tagged snapshot on an invalid Link header %s",
+    async (link) => {
+      const gh = github();
+      const session = await login();
+      gh.api = mixed;
+      await sync(session);
+      await request("/tags", session, { id: 1, tags: ["keep"] });
+      gh.api = (req) =>
+        req.url.endsWith("?per_page=100")
+          ? Response.json([star(3)], { headers: { link } })
+          : Response.json([]);
+      await expectStatus(sync(session), 502);
+
+      await expect(library(session)).resolves.toMatchObject({
+        stars: [{ id: 1, tags: ["keep"] }],
+      });
+    }
+  );
+
+  it.each([
+    [429, { "retry-after": "75" }, "2026-12-26T10:01:15.000Z"],
+    [
+      403,
+      { "retry-after": "Sat, 26 Dec 2026 10:02:00 GMT" },
+      "2026-12-26T10:02:00.000Z",
+    ],
+    [
+      403,
+      {
+        "retry-after": "-1",
+        "x-ratelimit-remaining": "0",
+        "x-ratelimit-reset": "1798279500",
+      },
+      "2026-12-26T10:05:00.000Z",
+    ],
+    [429, { "retry-after": "1.5", "x-ratelimit-reset": "1" }, "Try later"],
+  ] as const)(
+    "reports only reliable retry timing on %i with %j",
+    async (status, headers, expected) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-26T10:00:00Z"));
+      const gh = github();
+      const session = await login();
+      gh.api = mixed;
+      await sync(session);
+      await request("/tags", session, { id: 1, tags: ["keep"] });
+      gh.api = (req) =>
+        req.url.includes("page=2")
+          ? new Response(null, { status, headers })
+          : Response.json([star(3)], { headers: next });
+      const limited = await sync(session);
+
+      expect(limited.status).toBe(429);
+      await expect(limited.text()).resolves.toContain(expected);
+      await expect(library(session)).resolves.toMatchObject({
+        stars: [{ id: 1, tags: ["keep"] }],
+      });
+    }
+  );
+
   it("paginates public stars and limits GraphQL to positively public rows, keeping missing nodes unknown", async () => {
     const gh = github();
     const session = await login();
@@ -382,6 +492,26 @@ describe("Local GitHub pilot", () => {
     });
   });
 
+  it("round trips 50-character tags containing commas", async () => {
+    const gh = github();
+    const session = await login();
+    gh.api = mixed;
+    await sync(session);
+    const label = `one,${"x".repeat(46)}`;
+    await expectStatus(
+      request("/tags", session, { id: 1, tags: [label] }),
+      204
+    );
+    await expectStatus(
+      request("/tags", session, { id: 1, tags: [`${label}x`] }),
+      400
+    );
+
+    await expect(library(session)).resolves.toMatchObject({
+      stars: [{ id: 1, tags: [label] }],
+    });
+  });
+
   it("bounds private evidence to 15 minutes and restores hidden assignments only on fresh positive evidence", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const gh = github();
@@ -403,6 +533,12 @@ describe("Local GitHub pilot", () => {
     });
 
     vi.advanceTimersByTime(900_001);
+
+    await expect(library(session)).resolves.toMatchObject({
+      evidenceUntil: 0,
+      privateEnabled: true,
+      languages: ["lang1"],
+    });
 
     await Promise.all(
       [path, "/library", "/export"].map(async (endpoint) => {
@@ -522,6 +658,42 @@ describe("Local GitHub pilot", () => {
     });
   });
 
+  it.each([401, 403, 404])(
+    "hides protected results after a delayed %i even across tag edits",
+    async (status) => {
+      const gh = github();
+      const session = await login();
+      const other = await login();
+      await enable(gh, session);
+      gh.api = mixed;
+      await sync(session);
+      const started = deferred();
+      const resume = deferred();
+      gh.api = async () => {
+        started.resolve();
+        await resume.promise;
+
+        return new Response(null, { status });
+      };
+
+      const work = sync(session);
+      await started.promise;
+      await expectStatus(
+        request("/tags", other, { id: 1, tags: ["keep"] }),
+        204
+      );
+      resume.resolve();
+
+      await expectStatus(work, status === 401 ? 412 : 403);
+
+      await expect(library(other)).resolves.toMatchObject({
+        privateEnabled: status !== 401,
+        stars: [{ id: 1, tags: ["keep"] }],
+        languages: ["lang1"],
+      });
+    }
+  );
+
   const expiring = {
     refresh_token: "refresh-old",
     expires_in: 10,
@@ -558,6 +730,147 @@ describe("Local GitHub pilot", () => {
     expect(gh.refreshes).toHaveLength(2);
   });
 
+  it("keeps a private refresh exclusive across public sign-in and tag edits and saves the rotated pair", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const gh = github();
+    const session = await login();
+    gh.extra = expiring;
+    await enable(gh, session);
+    gh.api = mixed;
+    await sync(session);
+    vi.advanceTimersByTime(11_000);
+    const { start, resume } = holdRefresh(gh);
+
+    const work = sync(session);
+    await start.promise;
+    gh.scope = base;
+    gh.header = base;
+    gh.token = "credential-new-public";
+    gh.extra = {};
+    const other = await login();
+    await expectStatus(complete("/login", other), 303);
+    await expectStatus(request("/tags", other, { id: 2, tags: ["keep"] }), 204);
+    privateGrant(gh);
+    gh.token = "credential-next";
+    gh.extra = { ...expiring, refresh_token: "refresh-next" };
+    const competing = await sync(other);
+    resume.resolve();
+    await expectStatus(work, 200);
+
+    expect(competing.status).toBe(409);
+
+    vi.advanceTimersByTime(11_000);
+    await expectStatus(sync(other), 200);
+
+    expect(gh.refreshes).toStrictEqual(["refresh-old", "refresh-next"]);
+    await expect(library(other)).resolves.toMatchObject({
+      stars: [{ id: 1 }, { id: 2, tags: ["keep"] }],
+    });
+  });
+
+  it.each([false, true])(
+    "applies late denial only to the checked private credential (new grant %s)",
+    async (replace) => {
+      const gh = github();
+      const session = await login();
+      await enable(gh, session);
+      gh.api = mixed;
+      await sync(session);
+      const start = deferred();
+      const resume = deferred();
+      gh.api = async () => {
+        start.resolve();
+        await resume.promise;
+
+        return new Response(null, { status: 401 });
+      };
+
+      const work = sync(session);
+      await start.promise;
+      gh.api = mixed;
+
+      if (replace) {
+        await enable(gh, session);
+        await sync(session);
+      } else {
+        gh.scope = base;
+        gh.header = base;
+        await login();
+      }
+
+      resume.resolve();
+      await expectStatus(work, replace ? 409 : 412);
+
+      await expect(library(session)).resolves.toMatchObject({
+        privateEnabled: replace,
+        count: replace ? 2 : 1,
+      });
+    }
+  );
+
+  it("never replays a consumed refresh or restores its result after logout", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const gh = github();
+    const session = await login();
+    const other = await login();
+    gh.extra = expiring;
+    await enable(gh, session);
+    gh.api = mixed;
+    await sync(session);
+    vi.advanceTimersByTime(11_000);
+    const { start, resume } = holdRefresh(gh);
+
+    const delayed = sync(session);
+    await start.promise;
+    await expectStatus(request("/logout", session, {}), 204);
+    const checked = gh.identities;
+    resume.resolve();
+    await expectStatus(delayed, 409);
+
+    expect(gh.identities).toBe(checked);
+
+    vi.advanceTimersByTime(61_000);
+    gh.header = base;
+    await expectStatus(sync(other), 200);
+
+    expect(gh.refreshes).toStrictEqual(["refresh-old"]);
+    await expect(library(other)).resolves.toMatchObject({
+      privateEnabled: false,
+      count: 1,
+    });
+  });
+
+  it("keeps a new private snapshot when an older public refresh returns", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const gh = github();
+    gh.extra = expiring;
+    const session = await login();
+    vi.advanceTimersByTime(11_000);
+    const { start, resume } = holdRefresh(gh);
+
+    const work = sync(session);
+    await start.promise;
+    gh.extra = {};
+    await enable(gh, session);
+    gh.api = mixed;
+    await expectStatus(sync(session), 200);
+    gh.header = base;
+    gh.scope = base;
+    gh.token = "credential-rotated";
+    resume.resolve();
+    await expectStatus(work, 409);
+
+    await expect(library(session)).resolves.toMatchObject({
+      privateEnabled: true,
+      count: 2,
+    });
+
+    await request("/disable", session, {});
+    await expectStatus(sync(session), 200);
+
+    expect(gh.refreshes).toStrictEqual(["refresh-old"]);
+  });
+
   it("serializes refresh across sessions and rejects its late result after disable", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const gh = github();
@@ -566,23 +879,18 @@ describe("Local GitHub pilot", () => {
     gh.extra = expiring;
     await enable(gh, session);
     vi.advanceTimersByTime(11_000);
-    const start = deferred();
-    const resume = deferred();
-    gh.rotate = async () => {
-      start.resolve();
-
-      if (gh.refreshes.length === 1) {
-        await resume.promise;
-      }
-    };
+    const { start, resume } = holdRefresh(gh);
 
     const delayed = sync(session);
     await start.promise;
     const competing = await sync(other);
     await request("/disable", other, {});
+    const checked = gh.identities;
     resume.resolve();
 
     await expectStatus(delayed, 409);
+
+    expect(gh.identities).toBe(checked);
 
     expect(competing.status).toBe(409);
     expect(gh.refreshes).toStrictEqual(["refresh-old"]);
