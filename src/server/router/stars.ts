@@ -26,6 +26,18 @@ import type { ManualStarSync } from "#/server/stars/manual-sync.ts";
 import { toUserTagSummary } from "#/server/tags/user-tag.ts";
 import type { UserTagSummary } from "#/server/tags/user-tag.ts";
 
+function reportManualSync(
+  outcome:
+    | "success"
+    | "partial"
+    | "github_rate_limited"
+    | "reconnect_required"
+    | "local_throttled"
+    | "service_failure"
+) {
+  console.info({ event: "manual_sync", outcome });
+}
+
 export function createManualSyncProcedure(
   manualStarSync: ManualStarSync = productionManualStarSync
 ) {
@@ -41,20 +53,29 @@ export function createManualSyncProcedure(
       try {
         const { count, partial } = await manualStarSync(context.user.id);
 
+        reportManualSync(partial ? "partial" : "success");
+
         return { count, partial };
       } catch (error) {
         if (error instanceof GithubRateLimitError) {
+          reportManualSync("github_rate_limited");
           throw errors.GITHUB_RATE_LIMITED({
             data: error.retryAt ? { retryAt: error.retryAt } : {},
           });
         }
 
         if (error instanceof GithubReconnectRequiredError) {
+          reportManualSync("reconnect_required");
           throw new ORPCError("PRECONDITION_FAILED", {
             message: error.message,
           });
         }
 
+        reportManualSync(
+          error instanceof ORPCError && error.code === "TOO_MANY_REQUESTS"
+            ? "local_throttled"
+            : "service_failure"
+        );
         throw error;
       }
     });

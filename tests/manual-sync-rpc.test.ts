@@ -1,4 +1,4 @@
-import { call } from "@orpc/server";
+import { call, ORPCError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import {
   afterAll,
@@ -14,7 +14,10 @@ import { auth } from "#/server/auth.ts";
 import { createManualSyncProcedure } from "#/server/router/stars.ts";
 import { createGithubStarredRepoSource } from "#/server/stars/manual-sync-adapters.ts";
 import type { GithubApiResponse } from "#/server/stars/manual-sync-adapters.ts";
-import { createManualStarSync } from "#/server/stars/manual-sync.ts";
+import {
+  createManualStarSync,
+  GithubReconnectRequiredError,
+} from "#/server/stars/manual-sync.ts";
 import type {
   ManualStarSync,
   StarRepository,
@@ -300,6 +303,40 @@ describe("manual sync RPC", () => {
       });
 
       expect(result).toStrictEqual(expectedRateLimit());
+    }
+  );
+
+  it.for<{ error: Error; code: string; outcome: string }>([
+    {
+      error: new GithubReconnectRequiredError(),
+      code: "PRECONDITION_FAILED",
+      outcome: "reconnect_required",
+    },
+    {
+      error: new ORPCError("TOO_MANY_REQUESTS", {
+        message: "private local details",
+      }),
+      code: "TOO_MANY_REQUESTS",
+      outcome: "local_throttled",
+    },
+  ])(
+    "keeps the RPC error and emits only the $outcome sync diagnostic",
+    async ({ error, code, outcome }, { onTestFinished }) => {
+      signIn();
+      manualStarSync.mockRejectedValueOnce(error);
+      const log = vi.spyOn(console, "info").mockImplementation(() => {});
+      onTestFinished(() => {
+        log.mockRestore();
+      });
+
+      await expect(
+        call(createManualSyncProcedure(manualStarSync), undefined, {
+          context: { headers: new Headers() },
+        })
+      ).rejects.toMatchObject({ code });
+      expect(log.mock.calls).toStrictEqual([
+        [{ event: "manual_sync", outcome }],
+      ]);
     }
   );
 
