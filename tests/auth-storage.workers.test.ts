@@ -132,7 +132,10 @@ describe("Better Auth secondary storage", () => {
 
     const context = { headers };
 
-    await expect(call(list, {}, { context })).resolves.toStrictEqual([]);
+    await expect(call(list, {}, { context })).resolves.toMatchObject({
+      items: [],
+      total: 0,
+    });
 
     await request("sign-out", cookie, {});
     const revoked = await request("get-session", cookie);

@@ -28,6 +28,15 @@ const tables: DrizzleTable[] = [
 ];
 
 const pageSize = 100;
+
+// The legacy Neon snapshot predates these D1 fields. A manual sync fills them.
+const d1StarColumns = [
+  "sync_id",
+  "github_created_at",
+  "search_name",
+  "search_description",
+];
+
 const valueSchema = z.union([z.string(), z.int(), z.boolean(), z.null()]);
 export const rowSchema = z.record(z.string(), valueSchema);
 export const snapshotSchema = z.record(z.string(), z.array(rowSchema));
@@ -99,7 +108,7 @@ function prepareTables(source: z.infer<typeof snapshotSchema>) {
     const name = getTableName(table);
 
     const fields = Object.values(getTableColumns(table)).filter(
-      (field) => field.name !== "sync_id"
+      (field) => name !== "star" || !d1StarColumns.includes(field.name)
     );
 
     const rows: Row[] = source[name].map((row) => {
@@ -197,7 +206,8 @@ async function missingRows(
       if (
         !expected ||
         columns.some((column) => expected[column] !== row[column]) ||
-        (name === "star" && row.sync_id !== null)
+        (name === "star" &&
+          d1StarColumns.some((column) => row[column] !== null))
       ) {
         throw new TransferError(`Unexpected or changed record in ${name}`);
       }

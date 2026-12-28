@@ -8,6 +8,10 @@ export function starsSyncMutationOptions() {
   return orpc.stars.sync.mutationOptions();
 }
 
+export function starsFacetsQueryOptions() {
+  return orpc.stars.facets.queryOptions();
+}
+
 export function starsListQueryOptions(
   input: z.infer<typeof starsListInputSchema>
 ) {

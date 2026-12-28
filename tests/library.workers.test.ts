@@ -153,7 +153,7 @@ describe("D1 library", () => {
     expect(row?.created_at).toBeLessThanOrEqual(Date.now() * 1000);
   });
 
-  it("syncs six pages and lists all 501 repositories in starred order with millisecond precision", async () => {
+  it("syncs six GitHub pages and paginates 501 repositories in starred order with millisecond precision", async () => {
     const { stars } = await library();
     const pages = serve(repositories(501));
 
@@ -161,16 +161,78 @@ describe("D1 library", () => {
       count: 501,
       partial: false,
     });
-    expect(pages).toStrictEqual([1, 2, 3, 4, 5, 6]);
 
-    const items = await stars.list({});
+    const first = await stars.list({});
 
-    expect(items).toHaveLength(501);
+    expect(first).toMatchObject({
+      total: 501,
+      pageSize: 25,
+      items: { length: 25 },
+    });
+
+    const { items } = first;
+
     expect(items[0]).toMatchObject({
       githubRepoId: 5_000_000_501,
       starredAt: new Date("2026-01-01T00:00:00.500Z"),
     });
     expect(items[0]).not.toHaveProperty("syncId");
+    expect(pages).toStrictEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it("can jump across 10,000 synced stars without another GitHub call", async () => {
+    const { stars } = await library();
+    const pages = serve(repositories(10_000));
+    await stars.sync();
+
+    const first = await stars.list({ sort: "stars-desc" });
+    const last = await stars.list({ sort: "stars-desc", page: 400 });
+
+    expect(first).toMatchObject({ total: 10_000, pageSize: 25 });
+    expect(first.items[0].githubRepoId).toBe(largeId + 9999);
+    expect(last.items.map(({ githubRepoId }) => githubRepoId)).toStrictEqual(
+      Array.from({ length: 25 }, (_, index) => largeId + 24 - index)
+    );
+    expect(pages).toHaveLength(100);
+  });
+
+  it("fills creation dates and Unicode search fields on the next manual sync of a legacy library", async () => {
+    const { stars } = await library();
+    const repos = repositories(2);
+    repos[0].repo.created_at = "2022-04-01T00:00:00Z";
+    repos[0].repo.name = "Straße";
+    repos[0].repo.description = "Re\u0301sume\u0301";
+    serve(repos);
+    await stars.sync();
+    await db.update(star).set({
+      githubCreatedAt: null,
+      searchName: null,
+      searchDescription: null,
+    });
+
+    await expect(stars.list({ search: "STRASSE" })).resolves.toMatchObject({
+      items: [{ githubCreatedAt: null, name: "Straße" }],
+    });
+
+    await stars.sync();
+    const { items } = await stars.list({ sort: "created-asc" });
+
+    expect(items[0]).toMatchObject({
+      githubCreatedAt: new Date(repos[0].repo.created_at),
+      starredAt: new Date(repos[0].starred_at),
+    });
+    await expect(stars.list({ search: "RÉSUMÉ" })).resolves.toMatchObject({
+      items: [{ name: "Straße" }],
+    });
+    await expect(
+      db.query.star.findFirst({ where: eq(star.githubRepoId, largeId) })
+    ).resolves.toMatchObject({
+      searchName: "strasse",
+      searchDescription: "résumé",
+    });
+    await expect(stars.facets()).resolves.toMatchObject({
+      lastSyncedAt: items[0].syncedAt,
+    });
   });
 
   it("retains identity and tags through repeat sync, removal, transfer and re-star", async () => {
@@ -192,12 +254,12 @@ describe("D1 library", () => {
     await tags.assign({ githubRepoId: largeId, tagId: tag.id });
     await stars.sync();
 
-    await expect(stars.list({})).resolves.toHaveLength(2001);
+    await expect(stars.list({})).resolves.toMatchObject({ total: 2001 });
 
     serve(repos.slice(1));
     await stars.sync();
 
-    await expect(stars.list({})).resolves.toHaveLength(2000);
+    await expect(stars.list({})).resolves.toMatchObject({ total: 2000 });
 
     const renamed = repositories(1);
     Object.assign(renamed[0].repo, {
@@ -208,23 +270,27 @@ describe("D1 library", () => {
     serve(renamed);
     await stars.sync();
 
-    await expect(stars.list({})).resolves.toMatchObject([
-      { id: original.id, fullName: "other/new", tags: [tag] },
-    ]);
+    await expect(stars.list({})).resolves.toMatchObject({
+      items: [{ id: original.id, fullName: "other/new", tags: [tag] }],
+    });
   });
 
   it("marks imported stars inactive on a complete empty sync and keeps their assignments", async () => {
     const client = await library();
     const { stars, tag } = await syncWithKeepTag(client);
     await db.update(star).set({ syncId: null });
-    const [original] = await stars.list({});
+
+    const {
+      items: [original],
+    } = await stars.list({});
+
     serve([]);
 
     await expect(stars.sync()).resolves.toStrictEqual({
       count: 0,
       partial: false,
     });
-    await expect(stars.list({})).resolves.toStrictEqual([]);
+    await expect(stars.list({})).resolves.toMatchObject({ items: [] });
     await expect(db.query.starTag.findMany()).resolves.toMatchObject([
       { starId: original.id, tagId: tag.id },
     ]);
@@ -240,15 +306,15 @@ describe("D1 library", () => {
     serve(repos);
     await stars.sync();
 
-    await expect(stars.list({ search: " ÉtoIlE " })).resolves.toMatchObject([
-      { githubRepoId: largeId },
-    ]);
+    await expect(stars.list({ search: " ÉtoIlE " })).resolves.toMatchObject({
+      items: [{ githubRepoId: largeId }],
+    });
     await expect(
       stars.list({ search: phrase.toUpperCase() })
-    ).resolves.toMatchObject([{ name: "repo-1" }]);
+    ).resolves.toMatchObject({ items: [{ name: "repo-1" }] });
     await expect(
       stars.list({ search: "Préférence_100%" })
-    ).resolves.toMatchObject([{ name: "repo-1" }]);
+    ).resolves.toMatchObject({ items: [{ name: "repo-1" }] });
   });
 
   it("matches a Greek sigma at the end of a search within a longer word", async () => {
@@ -259,10 +325,9 @@ describe("D1 library", () => {
     serve(repos);
     await stars.sync();
 
-    await expect(stars.list({ search: "ΚΟΣ" })).resolves.toMatchObject([
-      { name: "repo-1" },
-      { name: "ΚΟΣΜΟΣ" },
-    ]);
+    await expect(stars.list({ search: "ΚΟΣ" })).resolves.toMatchObject({
+      items: [{ name: "repo-1" }, { name: "ΚΟΣΜΟΣ" }],
+    });
   });
 
   it("combines owner, language, attribute and tag filters even with large selections", async () => {
@@ -295,17 +360,19 @@ describe("D1 library", () => {
       search: "REPO",
     };
 
-    await expect(stars.list(selection)).resolves.toMatchObject([
-      { name: "repo-1", tags: [tag] },
-      { name: "repo-0", tags: [tag] },
-    ]);
+    await expect(stars.list(selection)).resolves.toMatchObject({
+      items: [
+        { name: "repo-1", tags: [tag] },
+        { name: "repo-0", tags: [tag] },
+      ],
+    });
 
     const withUntagged = await stars.list({
       ...selection,
       includeUntagged: true,
     });
 
-    expect(withUntagged.map(({ name }) => name)).toStrictEqual([
+    expect(withUntagged.items.map(({ name }) => name)).toStrictEqual([
       "repo-5",
       "repo-1",
       "repo-0",
@@ -392,28 +459,32 @@ describe("D1 library", () => {
       count: 1,
       partial: true,
     });
-    await expect(stars.list({})).resolves.toMatchObject([
-      { name: "repo-1", isSponsorable: true },
-      { name: "updated", tags: [tag], isSponsorable: null },
-    ]);
-    await expect(stars.list({ isSponsorable: false })).resolves.toStrictEqual(
-      []
-    );
-    await expect(stars.list({ isSponsorable: true })).resolves.toMatchObject([
-      { name: "repo-1" },
-    ]);
+    await expect(stars.list({})).resolves.toMatchObject({
+      items: [
+        { name: "repo-1", isSponsorable: true },
+        { name: "updated", tags: [tag], isSponsorable: null },
+      ],
+    });
+    await expect(stars.list({ isSponsorable: false })).resolves.toMatchObject({
+      items: [],
+    });
+    await expect(stars.list({ isSponsorable: true })).resolves.toMatchObject({
+      items: [{ name: "repo-1" }],
+    });
   });
 
   it("isolates private stars and tags during another user's reconciliation", async () => {
     const { alice, bob, before } = await separateLibraries();
 
-    await expect(bob.stars.list({})).resolves.toStrictEqual([]);
+    await expect(bob.stars.list({})).resolves.toMatchObject({ items: [] });
     await expect(bob.tags.list()).resolves.toStrictEqual([]);
 
     serve(repositories(1));
     await bob.stars.sync();
 
-    await expect(bob.stars.list({})).resolves.toMatchObject([{ tags: [] }]);
+    await expect(bob.stars.list({})).resolves.toMatchObject({
+      items: [{ tags: [] }],
+    });
 
     serve([]);
     await bob.stars.sync();
@@ -452,7 +523,7 @@ describe("D1 library", () => {
         .insert(starTag)
         .values({
           userId: ownedTag.userId,
-          starId: before[0].id,
+          starId: before.items[0].id,
           tagId: other.id,
         })
         .run()

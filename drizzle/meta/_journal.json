@@ -15,6 +15,13 @@
       "when": 1798455737380,
       "tag": "0001_account_provider",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798461694593,
+      "tag": "0002_star_sort_search",
+      "breakpoints": true
     }
   ]
 }

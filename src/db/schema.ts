@@ -102,6 +102,8 @@ export const star = sqliteTable(
     fullName: text("full_name").notNull(),
     ownerLogin: text("owner_login").notNull(),
     description: text("description"),
+    searchName: text("search_name"),
+    searchDescription: text("search_description"),
     htmlUrl: text("html_url").notNull(),
     language: text("language"),
     isPrivate: integer("is_private", { mode: "boolean" }).notNull(),
@@ -111,6 +113,7 @@ export const star = sqliteTable(
     isMirror: integer("is_mirror", { mode: "boolean" }),
     isSponsorable: integer("is_sponsorable", { mode: "boolean" }),
     stargazersCount: integer("stargazers_count").notNull(),
+    githubCreatedAt: timestamp("github_created_at"),
     starredAt: timestamp("starred_at").notNull(),
     isStarred: integer("is_starred", { mode: "boolean" })
       .default(true)
@@ -122,6 +125,24 @@ export const star = sqliteTable(
     uniqueIndex("star_id_userId_idx").on(table.id, table.userId),
     uniqueIndex("star_userId_githubRepoId_idx").on(
       table.userId,
+      table.githubRepoId
+    ),
+    index("star_user_starredAt_idx").on(
+      table.userId,
+      table.isStarred,
+      table.starredAt,
+      table.githubRepoId
+    ),
+    index("star_user_stargazersCount_idx").on(
+      table.userId,
+      table.isStarred,
+      table.stargazersCount,
+      table.githubRepoId
+    ),
+    index("star_user_githubCreatedAt_idx").on(
+      table.userId,
+      table.isStarred,
+      table.githubCreatedAt,
       table.githubRepoId
     ),
   ]

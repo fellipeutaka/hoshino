@@ -222,10 +222,13 @@ describe("Neon to D1 cutover", () => {
 
     await expect(
       call(list, {}, { context: { headers } })
-    ).resolves.toMatchObject([
-      { id: "s2", starredAt: new Date("2025-01-01T00:00:00.123Z") },
-      { id: "s1", starredAt: new Date("2025-01-01T00:00:00.123Z") },
-    ]);
+    ).resolves.toMatchObject({
+      items: [
+        { id: "s2", starredAt: new Date("2025-01-01T00:00:00.123Z") },
+        { id: "s1", starredAt: new Date("2025-01-01T00:00:00.123Z") },
+      ],
+      total: 2,
+    });
   });
 
   it("rejects timestamps beyond safe integer microseconds before writing any rows", async () => {

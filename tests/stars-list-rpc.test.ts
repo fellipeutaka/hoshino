@@ -1,45 +1,34 @@
 import { call } from "@orpc/server";
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { db } from "#/db/index.ts";
+import { star, starTag, user, userTag } from "#/db/schema.ts";
 import { auth } from "#/server/auth.ts";
-import { createListProcedure } from "#/server/router/stars.ts";
-import type { StarListItem } from "#/server/router/stars.ts";
+import { createListProcedure, facets, list } from "#/server/router/stars.ts";
+import type { ListStars } from "#/server/router/stars.ts";
 
-interface ListStarsInput {
-  userId: string;
-  search?: string;
-  ownerLogin?: string;
-  languages?: string[];
-  tagIds?: string[];
-  includeUntagged?: boolean;
-  isPrivate?: boolean;
-  isFork?: boolean;
-  isSource?: boolean;
-  isTemplate?: boolean;
-  isArchived?: boolean;
-  isMirror?: boolean;
-  isSponsorable?: boolean;
-}
+import { resetDatabase } from "./fixtures/d1.ts";
 
 const getSession = vi.spyOn(auth.api, "getSession");
 const userId = "stars-list-rpc-user";
 const otherUserId = "stars-list-rpc-other";
 const now = new Date("2026-08-20T12:00:00.000Z");
 
-function createStar(
-  id: string,
-  repositoryUserId: string,
-  language: string | null
-): StarListItem {
+const older = new Date("2020-01-01T00:00:00Z");
+
+function createStar(githubRepoId: number, language: string | null) {
+  const name = language?.toLowerCase() ?? "no-language";
+
   return {
-    id,
-    userId: repositoryUserId,
-    githubRepoId: Number(id.replaceAll(/\D/gu, "")) || 1,
-    name: `${id}-library`,
-    fullName: `acme/${id}-library`,
+    id: `${userId}-${name}`,
+    userId,
+    githubRepoId,
+    name: `${name}-library`,
+    fullName: `acme/${name}-library`,
     ownerLogin: "acme",
     description: `A library for ${language ?? "untyped"} projects.`,
-    htmlUrl: `https://github.com/acme/${id}-library`,
+    htmlUrl: `https://github.com/acme/${name}-library`,
     language,
     isPrivate: false,
     isFork: false,
@@ -49,41 +38,84 @@ function createStar(
     isSponsorable: false,
     stargazersCount: 1,
     starredAt: now,
-    isStarred: true,
     syncedAt: now,
-    tags: [],
-  };
+  } satisfies typeof star.$inferInsert;
 }
-
-const repositories: StarListItem[] = [
-  createStar(`${userId}-typescript`, userId, "TypeScript"),
-  createStar(`${userId}-python`, userId, "Python"),
-  createStar(`${userId}-go`, userId, "Go"),
-  createStar(`${userId}-no-language`, userId, null),
-  createStar(`${otherUserId}-typescript`, otherUserId, "TypeScript"),
-];
 
 const personalTag = { id: "tag-personal", name: "Personal" };
 const laterTag = { id: "tag-later", name: "Later" };
 
-const taggedRepositories: StarListItem[] = [
-  { ...repositories[0], tags: [personalTag] },
-  { ...repositories[1], tags: [laterTag] },
-  {
-    ...repositories[2],
-    isArchived: true,
+async function seedLibrary() {
+  await db.insert(user).values(
+    [userId, otherUserId].map((id) => ({
+      id,
+      name: id,
+      email: `${id}@example.com`,
+      updatedAt: now,
+    }))
+  );
+
+  const typescript = {
+    ...createStar(4, "TypeScript"),
+    githubCreatedAt: older,
+    stargazersCount: 30,
+  };
+
+  const python = {
+    ...createStar(3, "Python"),
+    githubCreatedAt: now,
+    stargazersCount: 0,
+  };
+
+  const go = {
+    ...createStar(2, "Go"),
+    githubCreatedAt: older,
     ownerLogin: "other-owner",
-    tags: [personalTag, laterTag],
-  },
-  { ...repositories[3], tags: [] },
-];
+    isArchived: true,
+  };
+
+  const laterSync = new Date(now.getTime() + 1000);
+
+  await db.batch([
+    db.insert(star).values([typescript, python, go, createStar(1, null)]),
+    db.insert(star).values([
+      {
+        ...createStar(5, "Rust"),
+        ownerLogin: "removed",
+        isStarred: false,
+        syncedAt: laterSync,
+      },
+      {
+        ...createStar(4, "Swift"),
+        ownerLogin: "other-user",
+        userId: otherUserId,
+        syncedAt: laterSync,
+      },
+    ]),
+    db.insert(userTag).values(
+      [personalTag, laterTag].map((tag) => ({
+        ...tag,
+        userId,
+        normalizedName: tag.name.toLowerCase(),
+      }))
+    ),
+    db.insert(starTag).values([
+      { userId, starId: typescript.id, tagId: personalTag.id },
+      { userId, starId: python.id, tagId: laterTag.id },
+      { userId, starId: go.id, tagId: personalTag.id },
+      { userId, starId: go.id, tagId: laterTag.id },
+    ]),
+  ]);
+}
 
 const authenticatedContext = {
   context: { headers: new Headers() },
 };
 
 describe("stars list RPC", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await resetDatabase();
+    await seedLibrary();
     getSession.mockReset();
     getSession.mockResolvedValue({
       session: {
@@ -108,29 +140,46 @@ describe("stars list RPC", () => {
     });
   });
 
-  it("returns the authenticated user's repositories matching any selected language", async () => {
-    const listStars = vi.fn<(input: ListStarsInput) => Promise<StarListItem[]>>(
-      async ({ userId: requestedUserId, search, ownerLogin, languages }) => {
-        await Promise.resolve();
-
-        return repositories.filter(
-          (repository) =>
-            repository.userId === requestedUserId &&
-            (!search ||
-              repository.name.includes(search) ||
-              repository.description?.includes(search)) &&
-            (!ownerLogin || repository.ownerLogin === ownerLogin) &&
-            (!languages?.length ||
-              (repository.language !== null &&
-                languages.includes(repository.language)))
-        );
-      }
-    );
-
+  it("normalizes selections and forwards filters with the authenticated identity", async () => {
+    const emptyPage = { items: [], total: 0, pageSize: 25 };
+    const listStars = vi.fn<ListStars>().mockResolvedValue(emptyPage);
     const procedure = createListProcedure(listStars);
 
-    const result = await call(
+    const input = {
+      search: "library",
+      page: 3,
+      sort: "stars-asc",
+      ownerLogin: "acme",
+      isPrivate: true,
+      isFork: false,
+      isSource: true,
+      isTemplate: false,
+      isArchived: true,
+      isMirror: true,
+      isSponsorable: false,
+    } as const;
+
+    await call(
       procedure,
+      {
+        ...input,
+        languages: [" TypeScript ", "Python", " TypeScript"],
+        tagIds: [" tag-personal ", "tag-personal", ""],
+      },
+      authenticatedContext
+    );
+
+    expect(listStars).toHaveBeenCalledWith({
+      userId,
+      ...input,
+      languages: ["TypeScript", "Python"],
+      tagIds: [personalTag.id],
+    });
+  });
+
+  it("matches any selected language and leaves an empty selection inactive", async () => {
+    const selected = await call(
+      list,
       {
         search: "library",
         ownerLogin: "acme",
@@ -139,163 +188,180 @@ describe("stars list RPC", () => {
       authenticatedContext
     );
 
-    expect(result.map(({ id }) => id)).toStrictEqual([
-      `${userId}-typescript`,
-      `${userId}-python`,
+    expect(selected.items.map(({ language }) => language)).toStrictEqual([
+      "TypeScript",
+      "Python",
     ]);
-    expect(listStars).toHaveBeenCalledWith({
-      userId,
-      search: "library",
-      ownerLogin: "acme",
-      languages: ["TypeScript", "Python"],
-    });
-  });
 
-  it("leaves the language constraint inactive for an empty selection", async () => {
-    const listStars = vi.fn<(input: ListStarsInput) => Promise<StarListItem[]>>(
-      async ({ userId: requestedUserId, languages }) => {
-        await Promise.resolve();
+    const all = await call(list, { languages: [] }, authenticatedContext);
 
-        return repositories.filter(
-          (repository) =>
-            repository.userId === requestedUserId &&
-            (!languages?.length ||
-              (repository.language !== null &&
-                languages.includes(repository.language)))
-        );
-      }
-    );
-
-    const procedure = createListProcedure(listStars);
-
-    const result = await call(
-      procedure,
-      { languages: [] },
-      authenticatedContext
-    );
-
-    expect(result.map(({ id }) => id)).toContain(`${userId}-no-language`);
-    expect(listStars).toHaveBeenCalledWith({ userId, languages: [] });
-  });
-
-  it("passes repository attribute filters to the list operation", async () => {
-    const listStars = vi.fn<(input: ListStarsInput) => Promise<StarListItem[]>>(
-      async () => await Promise.resolve([])
-    );
-
-    const procedure = createListProcedure(listStars);
-
-    await expect(
-      call(
-        procedure,
-        {
-          isPrivate: true,
-          isFork: false,
-          isSource: true,
-          isTemplate: false,
-          isArchived: true,
-          isMirror: true,
-          isSponsorable: false,
-        },
-        authenticatedContext
-      )
-    ).resolves.toStrictEqual([]);
-
-    expect(listStars).toHaveBeenCalledWith({
-      userId,
-      isPrivate: true,
-      isFork: false,
-      isSource: true,
-      isTemplate: false,
-      isArchived: true,
-      isMirror: true,
-      isSponsorable: false,
-    });
+    expect(all.total).toBe(4);
+    expect(all.items[0]).not.toHaveProperty("searchName");
+    expect(all.items[0]).not.toHaveProperty("searchDescription");
+    expect(all.items.map(({ language }) => language)).toContain(null);
   });
 
   it("returns retained tags after a repository is re-starred", async () => {
-    const restarredRepository = {
-      ...repositories[0],
-      tags: [{ id: "tag-1", name: "Personal" }],
-    } satisfies StarListItem;
-
-    const listStars = vi.fn<(input: ListStarsInput) => Promise<StarListItem[]>>(
-      async () => await Promise.resolve([restarredRepository])
-    );
-
-    const procedure = createListProcedure(listStars);
+    const id = `${userId}-typescript`;
+    await db.update(star).set({ isStarred: false }).where(eq(star.id, id));
+    const filter = { languages: ["TypeScript"] };
 
     await expect(
-      call(procedure, {}, authenticatedContext)
-    ).resolves.toStrictEqual([restarredRepository]);
-  });
+      call(list, filter, authenticatedContext)
+    ).resolves.toMatchObject({
+      items: [],
+      total: 0,
+    });
 
-  it("returns only active repositories from the authenticated library", async () => {
-    const inactiveRepository = {
-      ...repositories[0],
-      id: `${userId}-inactive`,
-      isStarred: false,
-      tags: [personalTag],
-    } satisfies StarListItem;
-
-    const activeRepository = {
-      ...repositories[1],
-      isStarred: true,
-      tags: [laterTag],
-    } satisfies StarListItem;
-
-    const listStars = vi.fn<(input: ListStarsInput) => Promise<StarListItem[]>>(
-      async ({ userId: requestedUserId }) =>
-        await Promise.resolve(
-          [inactiveRepository, activeRepository].filter(
-            (repository) =>
-              repository.userId === requestedUserId && repository.isStarred
-          )
-        )
-    );
-
-    const procedure = createListProcedure(listStars);
+    await db.update(star).set({ isStarred: true }).where(eq(star.id, id));
 
     await expect(
-      call(procedure, {}, authenticatedContext)
-    ).resolves.toStrictEqual([activeRepository]);
+      call(list, filter, authenticatedContext)
+    ).resolves.toMatchObject({
+      items: [{ id, tags: [personalTag] }],
+      total: 1,
+    });
   });
+
+  it.each([
+    { sort: "starred", expected: [4, 3, 2, 1] },
+    { sort: "stars-desc", expected: [4, 2, 1, 3] },
+    { sort: "stars-asc", expected: [3, 1, 2, 4] },
+    { sort: "created-desc", expected: [3, 4, 2, 1] },
+    { sort: "created-asc", expected: [2, 4, 3, 1] },
+  ] as const)(
+    "orders by $sort with stable ties and unknown dates last",
+    async ({ sort, expected }) => {
+      const page = await call(list, { sort }, authenticatedContext);
+
+      expect(page.items.map(({ githubRepoId }) => githubRepoId)).toStrictEqual(
+        expected
+      );
+      expect(page.total).toBe(4);
+    }
+  );
+
+  it("paginates literal Unicode matches, including legacy rows, before loading tags", async () => {
+    const extra = Array.from({ length: 51 }, (_, index) => {
+      const githubRepoId = 10 + index;
+      const matches = index % 2 === 0;
+      const description = matches ? "ÉTOILE_100%" : "ETOILEX1000";
+      const legacy = index % 4 === 0;
+      const repo = createStar(githubRepoId, "Go");
+
+      return db.insert(star).values({
+        ...repo,
+        id: `extra-${githubRepoId}`,
+        description,
+        searchName: legacy ? null : repo.name,
+        searchDescription: legacy ? null : description.toLowerCase(),
+      });
+    });
+
+    const [firstInsert, ...rest] = extra;
+    await db.batch([
+      firstInsert,
+      ...rest,
+      db
+        .insert(starTag)
+        .values({ userId, tagId: laterTag.id, starId: "extra-10" }),
+    ]);
+
+    const input = {
+      search: " e\u0301toile_100% ",
+      languages: ["Go"],
+      sort: "stars-desc" as const,
+    };
+
+    const first = await call(list, input, authenticatedContext);
+
+    const second = await call(
+      list,
+      { ...input, page: 2 },
+      authenticatedContext
+    );
+
+    expect(first).toMatchObject({ total: 26, pageSize: 25 });
+    expect(first.items).toHaveLength(25);
+    expect(second).toMatchObject({
+      total: 26,
+      items: [{ githubRepoId: 10, tags: [laterTag] }],
+    });
+    expect(
+      [...first.items, ...second.items].map(({ githubRepoId }) => githubRepoId)
+    ).toStrictEqual(Array.from({ length: 26 }, (_, index) => 60 - 2 * index));
+    await expect(
+      call(list, { ...input, page: 3 }, authenticatedContext)
+    ).resolves.toStrictEqual({
+      items: [],
+      total: 26,
+      pageSize: 25,
+    });
+  });
+
+  it("includes distinct facets and sync time from the active library only", async () => {
+    await expect(
+      call(facets, undefined, authenticatedContext)
+    ).resolves.toStrictEqual({
+      owners: ["acme", "other-owner"],
+      languages: ["Go", "Python", "TypeScript"],
+      lastSyncedAt: now,
+    });
+  });
+
+  it("returns empty facets when all of the user's stars are inactive", async () => {
+    await db
+      .update(star)
+      .set({ isStarred: false })
+      .where(eq(star.userId, userId));
+
+    await expect(
+      call(facets, undefined, authenticatedContext)
+    ).resolves.toStrictEqual({
+      owners: [],
+      languages: [],
+      lastSyncedAt: null,
+    });
+  });
+
+  it.each([0, -1, 1.5, Number.MAX_SAFE_INTEGER])(
+    "rejects invalid page %s",
+    async (page) => {
+      await expect(
+        call(list, { page }, authenticatedContext)
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    }
+  );
 
   const tagFilterCases = [
     {
       name: "one selected tag",
       input: { tagIds: [" tag-personal ", "tag-personal"] },
-      expectedInput: { tagIds: ["tag-personal"] },
       expectedIds: [`${userId}-typescript`, `${userId}-go`],
     },
     {
       name: "several selected tags with OR semantics",
       input: { tagIds: ["tag-personal", "tag-later"] },
-      expectedInput: { tagIds: ["tag-personal", "tag-later"] },
       expectedIds: [`${userId}-typescript`, `${userId}-python`, `${userId}-go`],
     },
     {
       name: "combines the tag group with the owner filter",
       input: { ownerLogin: "acme", tagIds: ["tag-personal"] },
-      expectedInput: { ownerLogin: "acme", tagIds: ["tag-personal"] },
       expectedIds: [`${userId}-typescript`],
     },
     {
       name: "combines the tag group with a repository attribute filter",
       input: { isArchived: true, tagIds: ["tag-personal"] },
-      expectedInput: { isArchived: true, tagIds: ["tag-personal"] },
       expectedIds: [`${userId}-go`],
     },
     {
       name: "only untagged repositories",
       input: { includeUntagged: true },
-      expectedInput: { includeUntagged: true },
       expectedIds: [`${userId}-no-language`],
     },
     {
       name: "tags and untagged repositories as one OR group",
       input: { tagIds: ["tag-personal"], includeUntagged: true },
-      expectedInput: { tagIds: ["tag-personal"], includeUntagged: true },
       expectedIds: [
         `${userId}-typescript`,
         `${userId}-go`,
@@ -305,7 +371,6 @@ describe("stars list RPC", () => {
     {
       name: "an empty tag selection",
       input: { tagIds: [], includeUntagged: false },
-      expectedInput: { tagIds: [], includeUntagged: false },
       expectedIds: [
         `${userId}-typescript`,
         `${userId}-python`,
@@ -320,73 +385,17 @@ describe("stars list RPC", () => {
         languages: ["TypeScript"],
         tagIds: ["tag-personal", "tag-later"],
       },
-      expectedInput: {
-        search: "typescript",
-        languages: ["TypeScript"],
-        tagIds: ["tag-personal", "tag-later"],
-      },
       expectedIds: [`${userId}-typescript`],
     },
-  ] satisfies {
-    name: string;
-    input: Omit<ListStarsInput, "userId">;
-    expectedInput: Omit<ListStarsInput, "userId">;
-    expectedIds: string[];
-  }[];
+  ];
 
   it.each(tagFilterCases)(
-    "applies the $name selection at the authenticated list seam",
-    async ({ input, expectedInput, expectedIds }) => {
-      const listStars = vi.fn<
-        (input: ListStarsInput) => Promise<StarListItem[]>
-      >(
-        async ({
-          userId: requestedUserId,
-          search,
-          ownerLogin,
-          languages,
-          tagIds,
-          includeUntagged,
-          isArchived,
-        }) => {
-          await Promise.resolve();
+    "applies the $name selection to both the count and the page",
+    async ({ input, expectedIds }) => {
+      const page = await call(list, input, authenticatedContext);
 
-          return taggedRepositories.filter((repository) => {
-            const matchesTagGroup =
-              (!tagIds?.length && !includeUntagged) ||
-              Boolean(
-                tagIds?.some((tagId) =>
-                  repository.tags.some((tag) => tag.id === tagId)
-                )
-              ) ||
-              Boolean(includeUntagged && repository.tags.length === 0);
-
-            return (
-              repository.userId === requestedUserId &&
-              (!search ||
-                repository.name.includes(search) ||
-                repository.description?.includes(search)) &&
-              (!ownerLogin || repository.ownerLogin === ownerLogin) &&
-              (!languages?.length ||
-                (repository.language !== null &&
-                  languages.includes(repository.language))) &&
-              (isArchived === undefined ||
-                repository.isArchived === isArchived) &&
-              matchesTagGroup
-            );
-          });
-        }
-      );
-
-      const procedure = createListProcedure(listStars);
-
-      const result = await call(procedure, input, authenticatedContext);
-
-      expect(result.map(({ id }) => id)).toStrictEqual(expectedIds);
-      expect(listStars).toHaveBeenCalledWith({
-        userId,
-        ...expectedInput,
-      });
+      expect(page.items.map(({ id }) => id)).toStrictEqual(expectedIds);
+      expect(page.total).toBe(expectedIds.length);
     }
   );
 });

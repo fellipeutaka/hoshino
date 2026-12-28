@@ -20,6 +20,7 @@ export const githubStarredRepo = {
     archived: false,
     mirror_url: null,
     stargazers_count: 7,
+    created_at: "2025-06-18T04:45:00Z",
   },
 };
 
