@@ -4,7 +4,7 @@ import {
   sensitiveSessionMiddleware,
 } from "better-auth/api";
 import { deleteSessionCookie } from "better-auth/cookies";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "#/db/index.ts";
@@ -16,20 +16,34 @@ const recentSignIn = 5 * 60_000;
 async function deleteAccount(userId: string, lifetime: number) {
   const storage = await resolveAuthStorageStub();
 
-  if (!(await storage.beginAccountDeletion(userId, lifetime))) {
+  const blockedUntil = await storage.beginAccountDeletion(userId, lifetime);
+
+  if (blockedUntil === null) {
     return false;
   }
 
   try {
-    // One D1 statement cascades to credentials, stars, tags and assignments.
-    await db.delete(user).where(eq(user.id, userId));
-  } catch {
-    await storage.cancelAccountDeletion(userId);
+    // Check time inside the cascading statement so a queued request cannot
+    // start deleting after sign-ins resume. Reserve 30s for D1 execution.
+    const result = await db
+      .delete(user)
+      .where(
+        and(
+          eq(user.id, userId),
+          sql`unixepoch('subsec') * 1000 < ${blockedUntil - 30_000}`
+        )
+      );
 
-    return false;
+    if (result.meta.changes > 0) {
+      return true;
+    }
+  } catch {
+    // Release the guard for a fresh sign-in on either failure or timeout.
   }
 
-  return true;
+  await storage.cancelAccountDeletion(userId, blockedUntil);
+
+  return false;
 }
 
 export const accountDeletion = {

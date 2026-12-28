@@ -213,6 +213,38 @@ describe("Hoshino account deletion", () => {
     }
   );
 
+  it("allows a fresh sign-in and retry if the Worker stops just after revocation", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const alice = await signedIn();
+    const storage = exports.AuthStorage.getByName("better-auth");
+
+    // The Worker disappeared without reaching D1 or releasing the guard.
+    await storage.beginAccountDeletion(alice.userId, 604_800);
+    vi.setSystemTime(Date.now() + 61_000);
+
+    const previous = await request("get-session", alice.cookie);
+
+    await expect(previous.json()).resolves.toBeNull();
+
+    const retry = await signedIn();
+
+    expect(retry.userId).toBe(alice.userId);
+    await expect(retry.remove()).resolves.toMatchObject({ status: 200 });
+  });
+
+  it("does not delete the profile if D1 receives the request after the deadline", async () => {
+    // D1 uses its own clock. Start the Worker far enough in the past that
+    // the request reaches SQLite after its sign-in guard has expired.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() - 120_000);
+    const alice = await signedIn();
+
+    await expect(alice.remove()).resolves.toMatchObject({ status: 503 });
+    await expect(db.select({ id: user.id }).from(user)).resolves.toStrictEqual([
+      { id: alice.userId },
+    ]);
+  });
+
   it("allows a fresh sign-in once D1 recovers from an outage during deletion", async () => {
     const alice = await signedIn();
 

@@ -33,12 +33,14 @@ export class AuthStorage extends DurableObject {
 
   async beginAccountDeletion(userId: string, lifetime: number) {
     const blocked = `deleting-account-${userId}`;
-    const expiresAt = Date.now() + lifetime * 1000;
-    await this.#scheduleCleanup(expiresAt);
+    // A stopped Worker cannot release its guard. Bound the pause on new
+    // sign-ins separately from the lifetime of the revoked cookies.
+    const blockedUntil = Date.now() + 60_000;
+    await this.#scheduleCleanup(blockedUntil);
 
     // Only the request that installed the guard may release it on failure.
     if (this.get(blocked)) {
-      return false;
+      return null;
     }
 
     // Better Auth stores the session index and token records independently.
@@ -50,33 +52,41 @@ export class AuthStorage extends DurableObject {
         `active-sessions-${userId}`,
         userId
       );
-      // Keep rejecting late writes until any session issued during deletion
-      // has expired. A creation-time cutoff alone misses concurrent sign-ins.
-      // The cutoff also covers reads that already fetched a cached token.
+      // Better Auth checks this cutoff on reads. Even a callback that writes
+      // its session after the guard expires cannot restore an old cookie.
       this.sql.exec(
         `INSERT OR REPLACE INTO entries (key, value, expires_at)
          VALUES (?, '1', ?), (?, ?, ?)`,
         blocked,
-        expiresAt,
+        blockedUntil,
         `revoked-sessions-before-${userId}`,
-        String(Date.now() + 1),
-        expiresAt
+        String(blockedUntil),
+        blockedUntil + lifetime * 1000
       );
     });
 
-    return true;
+    return blockedUntil;
   }
 
-  cancelAccountDeletion(userId: string) {
+  cancelAccountDeletion(userId: string, blockedUntil: number) {
     // D1 may still be unavailable. Let a fresh sign-in retry, but revoke
     // everything started before the failure, including in-flight callbacks.
     this.ctx.storage.transactionSync(() => {
+      const removed = this.sql.exec(
+        "DELETE FROM entries WHERE key = ? AND expires_at = ?",
+        `deleting-account-${userId}`,
+        blockedUntil
+      );
+
+      if (!removed.rowsWritten) {
+        return;
+      }
+
       this.sql.exec(
         "UPDATE entries SET value = ? WHERE key = ?",
         String(Date.now() + 1),
         `revoked-sessions-before-${userId}`
       );
-      this.delete(`deleting-account-${userId}`);
     });
   }
 
