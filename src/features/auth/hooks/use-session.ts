@@ -23,5 +23,5 @@ export function useSession() {
     [queryClient]
   );
 
-  return { user: data?.user, isPending };
+  return { user: data?.user, sessionId: data?.session.id, isPending };
 }

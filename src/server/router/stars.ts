@@ -55,6 +55,14 @@ export function createManualSyncProcedure(
           });
         }
 
+        // The star owner FK guards the entire D1 batch if deletion won the race.
+        if (
+          error instanceof Error &&
+          error.message.includes("SQLITE_CONSTRAINT_FOREIGNKEY")
+        ) {
+          throw new ORPCError("UNAUTHORIZED");
+        }
+
         throw error;
       }
     });

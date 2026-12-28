@@ -31,6 +31,30 @@ export class AuthStorage extends DurableObject {
     this.sql.exec("DELETE FROM entries WHERE key = ?", key);
   }
 
+  async revokeUserSessions(userId: string, lifetime: number) {
+    const now = Date.now();
+    const expiresAt = now + lifetime * 1000;
+    // Better Auth stores the session index and token records independently.
+    // Match the owner too, so a concurrent index update cannot hide a device.
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec(
+        `DELETE FROM entries WHERE key = ?
+           OR CASE WHEN json_valid(value) THEN json_extract(value, '$.session.userId') END = ?`,
+        `active-sessions-${userId}`,
+        userId
+      );
+      // Better Auth checks this cutoff on every read, including refreshes
+      // that started before deletion and wrote their cached session late.
+      this.sql.exec(
+        "INSERT OR REPLACE INTO entries (key, value, expires_at) VALUES (?, ?, ?)",
+        `revoked-sessions-before-${userId}`,
+        String(now + 1),
+        expiresAt
+      );
+    });
+    await this.#scheduleCleanup(expiresAt);
+  }
+
   getAndDelete(key: string) {
     const [entry] = this.sql.exec<{ value: string }>(
       `DELETE FROM entries WHERE ${liveEntry} RETURNING value`,
