@@ -257,6 +257,25 @@ async function assertSignedOut(app: Miniflare, cookie = "") {
   assert.equal(await session.json(), null);
 }
 
+void test("anonymous crawlers can fetch the 1200 × 630 social preview directly", async () => {
+  const response = await worker.dispatchFetch(
+    `${canonical}/social-preview.png`,
+    {
+      redirect: "manual",
+    }
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "image/png");
+
+  const png = Buffer.from(await response.arrayBuffer());
+  assert.ok(png.length < 1_000_000, "GitHub requires an image under 1 MB");
+  assert.equal(png.toString("hex", 0, 8), "89504e470d0a1a0a");
+  // The PNG IHDR chunk starts with the width and height in big-endian order.
+  assert.equal(png.readUInt32BE(16), 1200);
+  assert.equal(png.readUInt32BE(20), 630);
+});
+
 void test("the canonical origin serves the app, static assets and protected APIs directly", async () => {
   const page = await worker.dispatchFetch(canonical, { redirect: "manual" });
   assert.equal(page.status, 200);
@@ -290,6 +309,95 @@ void test("the canonical origin serves the privacy policy without a session", as
   const html = await page.text();
   assert.match(html, /<title>Privacy policy · Hoshino<\/title>/u);
   assert.match(html, /mailto:fellipeutaka@gmail\.com/u);
+});
+
+void test("the web manifest opens Hoshino at home without any user data in the URL", async () => {
+  const response = await worker.dispatchFetch(`${canonical}/manifest.json`, {
+    redirect: "manual",
+  });
+
+  assert.equal(response.status, 200);
+  assert.match(
+    response.headers.get("content-type") ?? "",
+    /^application\/(?:manifest\+)?json\b/u
+  );
+  assert.partialDeepStrictEqual(await response.json(), {
+    name: "Hoshino",
+    short_name: "Hoshino",
+    description:
+      "Search, filter, and organize your starred GitHub repositories.",
+    id: "/",
+    scope: "/",
+    start_url: "/",
+    display: "standalone",
+    theme_color: "#171717",
+    background_color: "#ffffff",
+  });
+});
+
+void test("the web manifest offers standard and maskable Hoshino icons", async () => {
+  const response = await worker.dispatchFetch(`${canonical}/manifest.json`);
+
+  const descriptor = z.object({
+    src: z.string(),
+    sizes: z.string(),
+    type: z.literal("image/png"),
+    purpose: z.string().default("any"),
+  });
+
+  const { icons } = z
+    .object({ icons: z.array(descriptor) })
+    .parse(await response.json());
+
+  assert.deepEqual(
+    new Set(icons.map(({ src, sizes, purpose }) => [src, sizes, purpose])),
+    new Set([
+      ["/logo192.png", "192x192", "any"],
+      ["/logo512.png", "512x512", "any"],
+      ["/maskable-512.png", "512x512", "maskable"],
+    ])
+  );
+
+  await Promise.all(
+    icons.map(async (icon) => {
+      const asset = await worker.dispatchFetch(canonical + icon.src, {
+        redirect: "manual",
+      });
+
+      assert.equal(asset.status, 200);
+      assert.equal(asset.headers.get("content-type"), icon.type);
+      // PNG's IHDR chunk stores width and height as big-endian integers.
+      const png = Buffer.from(await asset.arrayBuffer());
+      assert.equal(
+        `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`,
+        icon.sizes
+      );
+    })
+  );
+});
+
+void test("the server-rendered home head links the web manifest and matches its theme", async () => {
+  const page = await worker.dispatchFetch(canonical, { redirect: "manual" });
+  const html = await page.text();
+  const [head] = html.split("</head>");
+
+  assert.match(
+    head,
+    /<link\b(?=[^>]*\srel="manifest")[^>]*\shref="\/manifest\.json"/u
+  );
+
+  const response = await worker.dispatchFetch(`${canonical}/manifest.json`);
+
+  const manifest = z
+    .object({ theme_color: z.string() })
+    .parse(await response.json());
+
+  const theme =
+    /<meta\b(?=[^>]*\sname="theme-color")[^>]*\scontent="(?<color>[^"]+)"/u.exec(
+      head
+    );
+
+  assert.equal(theme?.groups?.color, manifest.theme_color);
 });
 
 async function githubCallback(

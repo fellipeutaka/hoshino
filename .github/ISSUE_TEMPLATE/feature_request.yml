@@ -1,0 +1,29 @@
+name: Feature request
+description: Suggest a way to improve Hoshino.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Found a security vulnerability?** [Report it privately](https://github.com/fellipeutaka/hoshino/blob/main/SECURITY.md#report-a-vulnerability) instead of opening an issue.
+
+        Do not share tokens, cookies, private repository details, personal tags or unredacted screenshots.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do in Hoshino, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: What would you like to be able to do, and how would that help?
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: Current workaround
+      description: How do you work around the problem today, if at all?
