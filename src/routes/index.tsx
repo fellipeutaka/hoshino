@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Activity } from "react";
 
 import { Button, buttonVariants } from "#/components/ui/button.tsx";
@@ -45,6 +45,15 @@ function Home() {
           >
             GitHub
           </a>
+          <Link
+            className={buttonVariants({
+              className: "min-h-11",
+              variant: "link",
+            })}
+            to="/privacy"
+          >
+            Privacy policy
+          </Link>
           {!isPending && <AuthButton user={user} />}
           {!isPending && user && (
             <>

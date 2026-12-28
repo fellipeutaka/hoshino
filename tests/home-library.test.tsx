@@ -8,16 +8,16 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
 } from "@testing-library/react";
-import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Toaster } from "#/components/ui/toast.tsx";
 import { authClient } from "#/lib/auth-client.ts";
 import { Route } from "#/routes/index.tsx";
+
+import { renderRoute } from "./render-route.tsx";
 
 const { session, sync, tags } = vi.hoisted(() => {
   const getSession = vi.fn<typeof fetch>();
@@ -71,18 +71,17 @@ function signedIn(name: string) {
 }
 
 async function openLibrary() {
-  if (!Route.options.component) {
-    throw new Error("Missing home route component");
-  }
-
   session.mockResolvedValueOnce(signedIn("Ada"));
   tags.mockResolvedValue([{ id: "1", name: "Ada only" }]);
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      {createElement(Route.options.component)}
-      <Toaster />
-    </QueryClientProvider>
-  );
+  const client = new QueryClient();
+  renderRoute("/", Route, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>
+        {children}
+        <Toaster />
+      </QueryClientProvider>
+    ),
+  });
   act(() => {
     authClient.$store.notify("$sessionSignal");
   });
