@@ -1,0 +1,207 @@
+import { symmetricEncrypt } from "better-auth/crypto";
+import { describe, beforeEach, expect, it } from "vitest";
+import type { z } from "zod";
+
+import { db } from "#/db/index.ts";
+
+import { transfer } from "../scripts/cutover/transfer.ts";
+import type { rowSchema } from "../scripts/cutover/transfer.ts";
+import { resetDatabase } from "./fixtures/github-auth.ts";
+
+const secret = "synthetic-cutover-secret";
+const timestamps = {
+  created_at: "2025-01-01T00:00:00",
+  updated_at: "2025-01-01T00:00:00",
+};
+
+async function snapshot() {
+  const repository = {
+    user_id: "alice",
+    name: "café",
+    full_name: "alice/café",
+    owner_login: "alice",
+    description: "Alice's test",
+    html_url: "https://example.org",
+    language: null,
+    is_private: true,
+    is_fork: false,
+    is_template: null,
+    is_archived: false,
+    is_mirror: null,
+    is_sponsorable: null,
+    stargazers_count: 10,
+    starred_at: "2025-01-01T00:00:00.345",
+    synced_at: "2025-01-02T00:00:00",
+  };
+  return {
+    user: ["alice", "bob"].map((id) => ({
+      id,
+      name: id,
+      email: `${id}@example.org`,
+      email_verified: true,
+      image: null,
+      ...timestamps,
+    })),
+    account: [
+      {
+        id: "a",
+        issuer: "local:oauth:github",
+        user_id: "alice",
+        account_id: "123",
+        provider_id: "github",
+        access_token: await symmetricEncrypt({
+          key: secret,
+          data: "synthetic",
+        }),
+        refresh_token: null,
+        id_token: null,
+        access_token_expires_at: null,
+        refresh_token_expires_at: null,
+        scope: "repo",
+        password: null,
+        ...timestamps,
+      },
+    ],
+    verification: [],
+    star: [
+      {
+        ...repository,
+        id: "s1",
+        github_repo_id: 5_000_000_001,
+        is_starred: false,
+      },
+      {
+        ...repository,
+        id: "s2",
+        github_repo_id: 5_000_000_002,
+        is_starred: true,
+      },
+    ],
+    user_tag: [
+      {
+        id: "t",
+        user_id: "alice",
+        name: "Later",
+        normalized_name: "later",
+        ...timestamps,
+      },
+    ],
+    star_tag: [
+      {
+        user_id: "alice",
+        star_id: "s1",
+        tag_id: "t",
+        created_at: timestamps.created_at,
+      },
+    ],
+  };
+}
+
+async function query(sql: string, params: string[]) {
+  const result = await db.$client
+    .prepare(sql)
+    .bind(...params)
+    .all<z.infer<typeof rowSchema>>();
+  return result.results;
+}
+
+describe("Neon to D1 cutover", () => {
+  beforeEach(resetDatabase);
+
+  it("preserves encrypted credentials and a tagged inactive star", async () => {
+    const source = await snapshot();
+    await transfer(source, query, secret, "import");
+    await expect(
+      query("SELECT access_token FROM account", [])
+    ).resolves.toStrictEqual([
+      { access_token: source.account[0].access_token },
+    ]);
+    await expect(
+      query(
+        "SELECT github_repo_id, is_starred, starred_at, is_template, tag_id FROM star JOIN star_tag ON star.id=star_id",
+        []
+      )
+    ).resolves.toStrictEqual([
+      {
+        github_repo_id: 5_000_000_001,
+        is_starred: 0,
+        starred_at: 1_735_689_600_345,
+        is_template: null,
+        tag_id: "t",
+      },
+    ]);
+  });
+
+  it("rejects an incomplete library and resumes only while the existing data matches", async () => {
+    const source = await snapshot();
+    await transfer(source, query, secret, "import");
+    await query("DELETE FROM star_tag", []);
+    await expect(transfer(source, query, secret, "verify")).rejects.toThrow(
+      "star_tag"
+    );
+    await expect(transfer(source, query, secret, "import")).rejects.toThrow(
+      "not empty"
+    );
+    await transfer(source, query, secret, "resume");
+    await expect(
+      query("SELECT star_id FROM star_tag", [])
+    ).resolves.toStrictEqual([{ star_id: "s1" }]);
+    await query("UPDATE account SET access_token='changed'", []);
+    await expect(transfer(source, query, secret, "resume")).rejects.toThrow(
+      "account"
+    );
+    await expect(
+      query("SELECT access_token FROM account", [])
+    ).resolves.toStrictEqual([{ access_token: "changed" }]);
+  });
+
+  it("rejects a cross-user assignment", async () => {
+    const source = await snapshot();
+    source.star_tag[0].user_id = "bob";
+    await expect(transfer(source, query, secret, "import")).rejects.toThrow(
+      /foreign key/iu
+    );
+    await expect(transfer(source, query, secret, "verify")).rejects.toThrow(
+      "star_tag"
+    );
+  });
+
+  it("resumes the same snapshot after a later chunk fails", async () => {
+    const source = await snapshot();
+    const [, original] = source.star;
+    for (let index = 3; index <= 201; index += 1) {
+      source.star.push({
+        ...original,
+        id: `s${index}`,
+        github_repo_id: 5_000_000_000 + index,
+      });
+    }
+    await query(
+      "CREATE TRIGGER interrupt BEFORE INSERT ON star WHEN NEW.id = 's101' BEGIN SELECT RAISE(ABORT, 'interrupted'); END",
+      []
+    );
+    await expect(transfer(source, query, secret, "import")).rejects.toThrow(
+      "interrupted"
+    );
+    await expect(
+      query("SELECT count(*) AS total FROM star", [])
+    ).resolves.toStrictEqual([{ total: 100 }]);
+    await query("DROP TRIGGER interrupt", []);
+    await transfer(source, query, secret, "resume");
+    await expect(
+      transfer(source, query, secret, "verify")
+    ).resolves.toMatchObject({
+      user: 2,
+      star: 201,
+      star_tag: 1,
+    });
+  });
+
+  it("stops before writing if the Better Auth secret cannot read the source credentials", async () => {
+    const source = await snapshot();
+    await expect(
+      transfer(source, query, "wrong-key", "import")
+    ).rejects.toThrow("Better Auth secret");
+    await expect(query("SELECT id FROM user", [])).resolves.toStrictEqual([]);
+  });
+});
