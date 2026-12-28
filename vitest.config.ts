@@ -1,10 +1,9 @@
-import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { configDefaults, defineConfig } from "vitest/config";
 
 import type { Env } from "#/config/env.ts";
 
 const env = {
-  DATABASE_URL: "postgres://postgres:postgres@db.localtest.me:4445/hoshino",
   BETTER_AUTH_URL: "http://localhost:3000",
   BETTER_AUTH_SECRET: "vitest-test-secret",
   GITHUB_CLIENT_ID: "vitest-client-id",
@@ -12,7 +11,13 @@ const env = {
   NODE_ENV: "test",
 } satisfies Env;
 
-const workersTests = ["tests/**/*.workers.test.ts"];
+const workersTests = [
+  "tests/**/*.workers.test.ts",
+  "tests/*-rpc.test.ts",
+  "tests/github-oauth.test.ts",
+  "tests/manual-star-sync.test.ts",
+  "tests/star-repository.test.ts",
+];
 
 export default defineConfig({
   resolve: {
@@ -33,17 +38,17 @@ export default defineConfig({
         extends: true,
         plugins: [
           cloudflareTest({
+            config: true,
+            miniflare: { bindings: env, d1Databases: { DB: "hoshino-test" } },
             main: "./src/server/auth-storage.ts",
-            miniflare: {
-              compatibilityDate: "2025-09-02",
-              compatibilityFlags: ["nodejs_compat", "enable_ctx_exports"],
-              additionalUnboundDurableObjects: [
-                { className: "AuthStorage", useSQLite: true },
-              ],
-            },
           }),
         ],
-        test: { name: "workers", include: workersTests, env },
+        test: {
+          name: "workers",
+          include: workersTests,
+          env,
+          provide: { migrations: await readD1Migrations("./drizzle") },
+        },
       },
     ],
   },

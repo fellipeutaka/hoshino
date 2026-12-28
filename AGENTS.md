@@ -13,7 +13,7 @@ Feature-based. `src/`:
 
 - `server/` — server-only code, never bundled to browser. `auth.ts` (better-auth config), `router/` (oRPC procedures, one file per domain + `index.ts` aggregator), `middleware/` (auth/context middleware).
 - `orpc.ts` — client-side oRPC glue (`createTanstackQueryUtils`). Imported by `features/*/queries.ts`, not by `server/`.
-- `db/` — drizzle client (`index.ts`, neon-http driver for CF Workers compat) + `schema.ts`.
+- `db/` — drizzle client (`index.ts`, D1 driver with the Worker DB binding) + `schema.ts`.
 - `features/<domain>/` — one dir per domain (e.g. `stars`, `tags`, `auth`). Each owns:
   - `schemas.ts` — zod input/output schemas
   - `queries.ts` — `orpc.<domain>.*.queryOptions()`/`.mutationOptions()` wrappers, not called inline in components
@@ -23,6 +23,8 @@ Feature-based. `src/`:
 - `routes/` — thin, wires `features/*` into TanStack Router file routes
 
 Rule: `server/` never imports from `features/` or client code. New backend code → `server/`. New domain UI/query code → `features/<domain>/`.
+
+Use `pnpm run db:migrate` for local D1. Worker tests use isolated D1 migrations and SQLite-backed AuthStorage. Never point local tests at production or commit cutover exports. See `docs/d1-cutover.md` for operator-only steps.
 
 ## Agent skills
 

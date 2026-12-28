@@ -38,21 +38,13 @@ export function normalizeUserTagName(name: string): string {
   return name.trim().toLowerCase();
 }
 
-export function isUniqueConstraintViolation(error: Error): boolean {
-  let currentError: Error | undefined = error;
-
-  while (currentError) {
-    if ("code" in currentError && currentError.code === "23505") {
-      return true;
-    }
-
-    currentError =
-      currentError instanceof DrizzleQueryError
-        ? currentError.cause
-        : undefined;
-  }
-
-  return false;
+function isTagNameConflict(error: Error) {
+  return (
+    error instanceof DrizzleQueryError &&
+    error.cause?.message.includes(
+      "UNIQUE constraint failed: user_tag.user_id, user_tag.normalized_name"
+    )
+  );
 }
 
 export const databaseUserTagStore: UserTagStore = {
@@ -80,7 +72,7 @@ export const databaseUserTagStore: UserTagStore = {
 
       return tag;
     } catch (error) {
-      if (error instanceof Error && isUniqueConstraintViolation(error)) {
+      if (error instanceof Error && isTagNameConflict(error)) {
         throw new UserTagNameConflictError();
       }
 
@@ -102,7 +94,7 @@ export const databaseUserTagStore: UserTagStore = {
 
       return tag;
     } catch (error) {
-      if (error instanceof Error && isUniqueConstraintViolation(error)) {
+      if (error instanceof Error && isTagNameConflict(error)) {
         throw new UserTagNameConflictError();
       }
 

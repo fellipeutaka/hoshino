@@ -1,26 +1,10 @@
-import { neon, neonConfig } from "@neondatabase/serverless";
-import { drizzle } from "drizzle-orm/neon-http";
-
-import { env } from "#/config/env.ts";
+import { env } from "cloudflare:workers";
+import { drizzle } from "drizzle-orm/d1";
 
 import * as schema from "./schema.ts";
 
-if (env.NODE_ENV !== "production") {
-  const proxyPort = env.NODE_ENV === "test" ? 4445 : 4444;
-  const localHost = "db.localtest.me";
-
-  neonConfig.fetchEndpoint = (host) => {
-    const [protocol, port] =
-      host === localHost ? ["http", proxyPort] : ["https", 443];
-    return `${protocol}://${host}:${port}/sql`;
-  };
-
-  const { hostname } = new URL(env.DATABASE_URL);
-  neonConfig.useSecureWebSocket = hostname !== localHost;
-  neonConfig.wsProxy = (host) =>
-    host === localHost ? `${host}:${proxyPort}/v2` : `${host}/v2`;
+if (!env.DB) {
+  throw new Error("Missing Worker D1 binding DB");
 }
 
-const sql = neon(env.DATABASE_URL);
-
-export const db = drizzle(sql, { schema });
+export const db = drizzle(env.DB, { schema });

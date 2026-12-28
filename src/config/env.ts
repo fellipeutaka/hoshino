@@ -5,7 +5,6 @@ import { z } from "zod";
 const client = {} satisfies StandardSchemaDictionary;
 
 const server = {
-  DATABASE_URL: z.url(),
   SERVER_URL: z.url().optional(),
   BETTER_AUTH_URL: z.url(),
   BETTER_AUTH_SECRET: z.string().min(1),
@@ -36,9 +35,6 @@ function serverRuntimeEnv(schema: StandardSchemaDictionary) {
  * inlines `VITE_`-prefixed keys into the browser/SSR bundle) so client and
  * server render the same value — reading it from `process.env` instead causes
  * a hydration mismatch (server has it, browser doesn't).
- *
- * Drizzle runs outside Vite, so it falls back to the environment loaded by
- * dotenvx.
  */
 function clientRuntimeEnv<T extends StandardSchemaDictionary>(
   schema: T
