@@ -281,6 +281,86 @@ void test("the canonical origin serves the app, static assets and protected APIs
   assert.equal(rpc.status, 401);
 });
 
+void test("the web manifest opens Hoshino at home without any user data in the URL", async () => {
+  const response = await worker.dispatchFetch(`${canonical}/manifest.json`, {
+    redirect: "manual",
+  });
+
+  assert.equal(response.status, 200);
+  assert.match(
+    response.headers.get("content-type") ?? "",
+    /^application\/(?:manifest\+)?json\b/u
+  );
+  assert.partialDeepStrictEqual(await response.json(), {
+    name: "Hoshino",
+    short_name: "Hoshino",
+    description:
+      "Search, filter, and organize your starred GitHub repositories.",
+    id: "/",
+    scope: "/",
+    start_url: "/",
+    display: "standalone",
+    theme_color: "#171717",
+    background_color: "#ffffff",
+  });
+});
+
+void test("the web manifest offers standard and maskable Hoshino icons", async () => {
+  const response = await worker.dispatchFetch(`${canonical}/manifest.json`);
+
+  const descriptor = z.object({
+    src: z.string(),
+    sizes: z.string(),
+    type: z.literal("image/png"),
+    purpose: z.string().default("any"),
+  });
+
+  const { icons } = z
+    .object({ icons: z.array(descriptor) })
+    .parse(await response.json());
+
+  assert.deepEqual(
+    new Set(icons.map(({ src, sizes, purpose }) => [src, sizes, purpose])),
+    new Set([
+      ["/logo192.png", "192x192", "any"],
+      ["/logo512.png", "512x512", "any"],
+      ["/maskable-512.png", "512x512", "maskable"],
+    ])
+  );
+
+  await Promise.all(
+    icons.map(async (icon) => {
+      const asset = await worker.dispatchFetch(canonical + icon.src, {
+        redirect: "manual",
+      });
+
+      assert.equal(asset.status, 200);
+      assert.equal(asset.headers.get("content-type"), icon.type);
+      // PNG's IHDR chunk stores width and height as big-endian integers.
+      const png = Buffer.from(await asset.arrayBuffer());
+      assert.equal(
+        `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`,
+        icon.sizes
+      );
+    })
+  );
+});
+
+void test("the server-rendered home head links the web manifest and matches its theme", async () => {
+  const page = await worker.dispatchFetch(canonical, { redirect: "manual" });
+  const html = await page.text();
+  const [head] = html.split("</head>");
+
+  assert.match(
+    head,
+    /<link\b(?=[^>]*\srel="manifest")[^>]*\shref="\/manifest\.json"/u
+  );
+  assert.match(
+    head,
+    /<meta\b(?=[^>]*\sname="theme-color")[^>]*\scontent="#171717"/u
+  );
+});
+
 async function githubCallback(
   app: Miniflare,
   origin: string,
