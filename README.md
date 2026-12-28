@@ -44,6 +44,8 @@ The Worker uses one D1 binding (`DB`) for users, account links, verification rec
 
 For an existing Neon installation, **follow the [cutover and rollback guide](docs/d1-cutover.md) before serving traffic**. A schema migration alone creates an empty library.
 
+See the [monitoring runbook](docs/monitoring.md) for failure checks, usage thresholds and incident response.
+
 ## Verify a build
 
 ```sh

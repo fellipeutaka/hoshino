@@ -37,6 +37,34 @@ function githubRateLimitData(retryAt: string | undefined, expiresAt: number) {
     : { retryAt };
 }
 
+function reportManualSync(
+  outcome:
+    | "success"
+    | "partial"
+    | "github_rate_limited"
+    | "reconnect_required"
+    | "local_throttled"
+    | "service_failure"
+) {
+  console.info({ event: "manual_sync", outcome });
+}
+
+function syncFailureOutcome(error: ORPCError<string, unknown> | undefined) {
+  if (error?.code === "SYNC_COOLDOWN") {
+    return "local_throttled";
+  }
+
+  if (error?.code === "GITHUB_RATE_LIMITED") {
+    return "github_rate_limited";
+  }
+
+  if (error?.code === "PRECONDITION_FAILED") {
+    return "reconnect_required";
+  }
+
+  return "service_failure";
+}
+
 export function createManualSyncProcedure(
   manualStarSync: ManualStarSync = productionManualStarSync
 ) {
@@ -56,6 +84,16 @@ export function createManualSyncProcedure(
         }),
       },
     })
+    .use(async ({ next }) => {
+      try {
+        return await next();
+      } catch (error) {
+        reportManualSync(
+          syncFailureOutcome(error instanceof ORPCError ? error : undefined)
+        );
+        throw error;
+      }
+    })
     .handler(async ({ context, errors }) => {
       const storage = exports.AuthStorage.getByName(
         `manual-sync:${context.user.id}`
@@ -74,6 +112,8 @@ export function createManualSyncProcedure(
 
       try {
         const { count, partial } = await manualStarSync(context.user.id);
+
+        reportManualSync(partial ? "partial" : "success");
 
         return { count, partial };
       } catch (error) {
