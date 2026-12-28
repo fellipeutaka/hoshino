@@ -8,8 +8,19 @@ import { useSession } from "#/features/auth/hooks/use-session.ts";
 import { StarList } from "#/features/stars/components/star-list.tsx";
 import { SyncButton } from "#/features/stars/components/sync-button.tsx";
 import { starsSyncMutationOptions } from "#/features/stars/queries.ts";
+import { pageMetadata, publicOrigin } from "#/lib/page-metadata.ts";
 
-export const Route = createFileRoute("/")({ component: Home });
+export const Route = createFileRoute("/")({
+  component: Home,
+  loader: () => publicOrigin(),
+  head: ({ loaderData }) =>
+    pageMetadata(loaderData, {
+      path: "/",
+      title: "Hoshino — Search, tag and filter your GitHub stars",
+      description:
+        "Search your GitHub stars, tag repositories and combine filters for owner, language and repository type.",
+    }),
+});
 
 function Home() {
   const { user, sessionId, isPending } = useSession();
