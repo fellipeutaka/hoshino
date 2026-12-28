@@ -12,6 +12,7 @@
     "build": "cf build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:domain": "node --test tests/custom-domain.ts",
     "cf-typegen": "cf workers types",
     "type-check": "pnpm run cf-typegen && tsc --noEmit",
     "deploy": "cf deploy",
