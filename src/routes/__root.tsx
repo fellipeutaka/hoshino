@@ -23,6 +23,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
         rel: "stylesheet",
         href: appCss,
       },
+      { rel: "manifest", href: "/manifest.json" },
       { rel: "icon", href: "/favicon.ico" },
       {
         rel: "icon",
@@ -39,6 +40,10 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
     meta: [
       {
         charSet: "utf-8",
+      },
+      {
+        name: "theme-color",
+        content: "#171717",
       },
       {
         name: "viewport",
