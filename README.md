@@ -2,6 +2,24 @@
 
 Hoshino organizes your GitHub stars. Sync repositories, tag them, and combine filters for owner, language, and repository attributes.
 
+## Export your library
+
+Sign in and choose **Export library (JSON)** below the repository list. The download includes every page, regardless of filters, and uses the stored sync snapshot and your current tags. It leaves the library unchanged and makes no GitHub requests.
+
+**Keep the file private.** It can contain private repository details, personal tags and repositories you previously unstarred.
+
+`GET /api/library/export` requires a valid session and returns `401` without one. The response is a UTF-8 JSON attachment named `hoshino-library.json` with `Cache-Control: private, no-store`. It excludes account records, credentials and cookies.
+
+The top-level object has `version: 1` and three arrays. An empty library has three empty arrays.
+
+| Array | Contents |
+| --- | --- |
+| `repositories` | One record per numeric GitHub repository ID (`githubRepoId`), with `name`, `fullName`, `ownerLogin`, `htmlUrl`, `description`, `language`, `stargazersCount`, `isPrivate`, `isFork`, `isTemplate`, `isArchived`, `isMirror`, `isSponsorable`, `githubCreatedAt`, `starredAt`, `syncedAt` and `isStarred`. |
+| `tags` | Each tag's string `id` and original `name`, including tags with no assignments. |
+| `assignments` | Each `githubRepoId` and `tagId` pair links a repository to a tag by its `id`. A repository may have multiple tags and a tag may belong to multiple repositories. |
+
+Dates are ISO 8601 strings in UTC. Unavailable metadata appears as `null`. An inactive record has `isStarred: false`. Hoshino retains its last known details and tag assignments in case you star it again.
+
 ## Local development
 
 Use a current Node.js LTS release and pnpm 12.31.0. The project includes the Cloudflare CLI (`cf`). Local development needs no Cloudflare login, database URL or separate database process.

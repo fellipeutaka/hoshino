@@ -45,6 +45,7 @@ import { userTagsQueryOptions } from "#/features/tags/queries.ts";
 
 import { AttributeFilters } from "./attribute-filters.tsx";
 import { LanguageFilter } from "./language-filter.tsx";
+import { LibraryExport } from "./library-export.tsx";
 import { OwnerFilter } from "./owner-filter.tsx";
 import { StarPagination } from "./star-pagination.tsx";
 import { StarRepositoryCardContainer } from "./star-repository-card-container.tsx";
@@ -410,6 +411,7 @@ export function StarList() {
           onPageChange={changePage}
         />
       )}
+      <LibraryExport />
     </section>
   );
 }
