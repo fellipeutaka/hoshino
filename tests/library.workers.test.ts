@@ -11,6 +11,7 @@ import router from "#/server/router/index.ts";
 import { resetDatabase } from "./fixtures/d1.ts";
 import { secondGithub, signIn, stubSignIn } from "./fixtures/github-auth.ts";
 import { githubStarredRepo } from "./fixtures/github-stars.ts";
+import { advancePastCooldown, useSyncClock } from "./fixtures/sync-cooldown.ts";
 
 // Misina captures fetch when the production GitHub client is imported.
 const githubFetch = vi.hoisted(() => {
@@ -26,10 +27,6 @@ async function library() {
   return createRouterClient(router, {
     context: { headers: new Headers({ cookie }) },
   });
-}
-
-function advancePastCooldown() {
-  vi.setSystemTime(Date.now() + 60_000);
 }
 
 async function requestSync(cookie: string) {
@@ -177,10 +174,7 @@ describe("D1 library", () => {
   });
 
   it("admits only one concurrent manual sync across sessions of the same user", async () => {
-    vi.useFakeTimers({
-      toFake: ["Date"],
-      now: new Date("2030-01-01T00:00:00.000Z"),
-    });
+    const deadline = useSyncClock();
     const first = await signIn();
     const second = await signIn();
     const pages = serve([]);
@@ -202,14 +196,14 @@ describe("D1 library", () => {
         defined: true,
         code: "SYNC_COOLDOWN",
         message: "Manual sync cooldown active",
-        data: { retryAt: "2030-01-01T00:00:30.000Z" },
+        data: { retryAt: deadline.toISOString() },
       },
     });
     expect(pages).toStrictEqual([1]);
   });
 
-  it("keeps tagged stars usable without contacting GitHub during a cooldown", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+  it("keeps tagged starred repositories usable without contacting GitHub during a cooldown", async () => {
+    useSyncClock();
     const client = await library();
     const { stars, tag } = await syncWithKeepTag(client);
     const before = await stars.list({});
@@ -230,10 +224,7 @@ describe("D1 library", () => {
   });
 
   it("lets a second user sync immediately and the first retry at the configured deadline", async () => {
-    vi.useFakeTimers({
-      toFake: ["Date"],
-      now: new Date("2030-01-01T00:00:00.000Z"),
-    });
+    const deadline = useSyncClock();
     const { alice, bob } = await separateLibraries();
     const pages = serve([]);
 
@@ -242,14 +233,14 @@ describe("D1 library", () => {
       partial: false,
     });
 
-    vi.setSystemTime(Date.now() + 29_999);
+    vi.setSystemTime(deadline.getTime() - 1);
 
     await expect(alice.stars.sync()).rejects.toMatchObject({
       code: "SYNC_COOLDOWN",
-      data: { retryAt: "2030-01-01T00:00:30.000Z" },
+      data: { retryAt: deadline.toISOString() },
     });
 
-    vi.setSystemTime(Date.now() + 1);
+    vi.setSystemTime(deadline);
 
     expect(pages).toStrictEqual([1]);
     await expect(alice.stars.sync()).resolves.toStrictEqual({
@@ -528,10 +519,7 @@ describe("D1 library", () => {
   });
 
   it("retains the tagged snapshot and returns HTTP 429 with retry timing on a sixth-page rate limit", async () => {
-    vi.useFakeTimers({
-      toFake: ["Date"],
-      now: new Date("2030-01-01T00:00:00Z"),
-    });
+    useSyncClock();
     const cookie = await signIn();
     const headers = new Headers({ cookie, "content-type": "application/json" });
     const client = createRouterClient(router, { context: { headers } });

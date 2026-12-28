@@ -24,6 +24,7 @@ import {
   stubSignIn,
   expectNoCredentials,
 } from "./fixtures/github-auth.ts";
+import { advancePastCooldown } from "./fixtures/sync-cooldown.ts";
 
 // Misina captures fetch when the production GitHub client is imported.
 const githubFetch = vi.hoisted(() => {
@@ -237,7 +238,7 @@ describe("GitHub OAuth", () => {
     ]);
 
     // Reconnecting does not reset the user's manual sync cooldown.
-    vi.setSystemTime(Date.now() + 60_000);
+    advancePastCooldown();
     const synced = await syncRequest(newCookie);
 
     expect(synced.ok).toBeTruthy();

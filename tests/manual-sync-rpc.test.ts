@@ -22,6 +22,7 @@ import type {
 } from "#/server/stars/manual-sync.ts";
 
 import { sixPageGithub } from "./fixtures/github-stars.ts";
+import { advancePastCooldown, useSyncClock } from "./fixtures/sync-cooldown.ts";
 
 // Misina captures fetch when the default GitHub client is created at import time.
 const githubFetch = vi.hoisted(() => {
@@ -109,7 +110,9 @@ async function syncOverHttp(github = createGithubStarredRepoSource()) {
   return { status: response.status, body };
 }
 
-function expectedRateLimit(retryAt?: string) {
+function expectedRateLimit(
+  data: { retryAt?: string; cooldownUntil?: string } = {}
+) {
   return {
     status: 429,
     body: {
@@ -118,7 +121,7 @@ function expectedRateLimit(retryAt?: string) {
         status: 429,
         defined: true,
         message: "GitHub API rate limit exceeded",
-        data: retryAt ? { retryAt } : {},
+        data,
       },
     },
   };
@@ -127,10 +130,7 @@ function expectedRateLimit(retryAt?: string) {
 describe("manual sync RPC", () => {
   beforeEach(async () => {
     await reset();
-    vi.useFakeTimers({
-      toFake: ["Date"],
-      now: new Date("2030-01-01T00:00:00Z"),
-    });
+    useSyncClock();
     githubFetch.mockReset();
     getSession.mockReset();
     manualStarSync.mockReset();
@@ -154,9 +154,55 @@ describe("manual sync RPC", () => {
     );
 
     await expect(syncOverHttp()).resolves.toStrictEqual(
-      expectedRateLimit("2030-01-01T00:00:30.000Z")
+      expectedRateLimit({ retryAt: "2030-01-01T00:00:30.000Z" })
     );
     expect(githubFetch).toHaveBeenCalledOnce();
+  });
+
+  it("preserves GitHub's retry time and reports a later local cooldown separately", async () => {
+    const result = await syncWithPageSixFailure({
+      status: 429,
+      statusText: "Too Many Requests",
+      headers: { "Retry-After": "10" },
+      data: null,
+    });
+
+    expect(result).toStrictEqual(
+      expectedRateLimit({
+        retryAt: "2030-01-01T00:00:10.000Z",
+        cooldownUntil: "2030-01-01T00:00:30.000Z",
+      })
+    );
+  });
+
+  it("does not extend the local cooldown to GitHub's later retry time", async () => {
+    githubFetch.mockResolvedValue(
+      new Response(null, {
+        status: 429,
+        headers: { "Retry-After": "300" },
+      })
+    );
+
+    await expect(syncOverHttp()).resolves.toStrictEqual(
+      expectedRateLimit({ retryAt: "2030-01-01T00:05:00.000Z" })
+    );
+    await expect(syncOverHttp()).resolves.toMatchObject({
+      status: 429,
+      body: {
+        json: {
+          code: "SYNC_COOLDOWN",
+          data: { retryAt: "2030-01-01T00:00:30.000Z" },
+        },
+      },
+    });
+    expect(githubFetch).toHaveBeenCalledOnce();
+
+    advancePastCooldown();
+
+    await expect(syncOverHttp()).resolves.toStrictEqual(
+      expectedRateLimit({ retryAt: "2030-01-01T00:05:30.000Z" })
+    );
+    expect(githubFetch).toHaveBeenCalledTimes(2);
   });
 
   it("rejects a truncated successful GitHub page without changing the snapshot", async () => {
@@ -196,7 +242,9 @@ describe("manual sync RPC", () => {
       data: null,
     });
 
-    expect(result).toStrictEqual(expectedRateLimit("2030-01-01T00:01:30.000Z"));
+    expect(result).toStrictEqual(
+      expectedRateLimit({ retryAt: "2030-01-01T00:01:30.000Z" })
+    );
   });
 
   it("reports the primary reset time for a 403 with exhausted quota", async () => {
@@ -210,7 +258,9 @@ describe("manual sync RPC", () => {
       data: null,
     });
 
-    expect(result).toStrictEqual(expectedRateLimit("2030-01-01T01:00:00.000Z"));
+    expect(result).toStrictEqual(
+      expectedRateLimit({ retryAt: "2030-01-01T01:00:00.000Z" })
+    );
   });
 
   it.each<Record<string, string>>([
@@ -247,7 +297,9 @@ describe("manual sync RPC", () => {
       data: null,
     });
 
-    expect(result).toStrictEqual(expectedRateLimit("2030-01-01T00:05:00.000Z"));
+    expect(result).toStrictEqual(
+      expectedRateLimit({ retryAt: "2030-01-01T00:05:00.000Z" })
+    );
   });
 
   it.each<Record<string, string>>([{}, { "Retry-After": "garbage" }])(

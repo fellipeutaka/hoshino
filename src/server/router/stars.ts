@@ -27,6 +27,16 @@ import type { ManualStarSync } from "#/server/stars/manual-sync.ts";
 import { toUserTagSummary } from "#/server/tags/user-tag.ts";
 import type { UserTagSummary } from "#/server/tags/user-tag.ts";
 
+function githubRateLimitData(retryAt: string | undefined, expiresAt: number) {
+  if (!retryAt) {
+    return {};
+  }
+
+  return expiresAt > Date.parse(retryAt)
+    ? { retryAt, cooldownUntil: new Date(expiresAt).toISOString() }
+    : { retryAt };
+}
+
 export function createManualSyncProcedure(
   manualStarSync: ManualStarSync = productionManualStarSync
 ) {
@@ -40,7 +50,10 @@ export function createManualSyncProcedure(
       GITHUB_RATE_LIMITED: {
         status: 429,
         message: "GitHub API rate limit exceeded",
-        data: z.object({ retryAt: z.iso.datetime().optional() }),
+        data: z.object({
+          retryAt: z.iso.datetime().optional(),
+          cooldownUntil: z.iso.datetime().optional(),
+        }),
       },
     })
     .handler(async ({ context, errors }) => {
@@ -48,14 +61,14 @@ export function createManualSyncProcedure(
         `manual-sync:${context.user.id}`
       );
 
-      const retryAt = await storage.startCooldown(
+      const cooldown = await storage.startCooldown(
         "sync",
         env.MANUAL_SYNC_COOLDOWN_SECONDS
       );
 
-      if (retryAt !== null) {
+      if (!cooldown.started) {
         throw errors.SYNC_COOLDOWN({
-          data: { retryAt: new Date(retryAt).toISOString() },
+          data: { retryAt: new Date(cooldown.expiresAt).toISOString() },
         });
       }
 
@@ -66,7 +79,7 @@ export function createManualSyncProcedure(
       } catch (error) {
         if (error instanceof GithubRateLimitError) {
           throw errors.GITHUB_RATE_LIMITED({
-            data: error.retryAt ? { retryAt: error.retryAt } : {},
+            data: githubRateLimitData(error.retryAt, cooldown.expiresAt),
           });
         }
 

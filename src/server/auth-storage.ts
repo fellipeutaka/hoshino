@@ -43,6 +43,10 @@ export class AuthStorage extends DurableObject {
 
   async set(key: string, value: string, ttl?: number) {
     const expiresAt = ttl === undefined ? null : Date.now() + ttl * 1000;
+    await this.#writeEntry(key, value, expiresAt);
+  }
+
+  async #writeEntry(key: string, value: string, expiresAt: number | null) {
     this.sql.exec(
       "INSERT OR REPLACE INTO entries (key, value, expires_at) VALUES (?, ?, ?)",
       key,
@@ -56,20 +60,23 @@ export class AuthStorage extends DurableObject {
   }
 
   async startCooldown(key: string, ttl: number) {
-    // The live check and set's SQLite write both run before the first await.
+    // The live check and SQLite write both run before the first await.
+    const now = Date.now();
+
     const [active] = this.sql.exec<{ expires_at: number }>(
       "SELECT expires_at FROM entries WHERE key = ? AND expires_at > ?",
       key,
-      Date.now()
+      now
     );
 
     if (active) {
-      return active.expires_at;
+      return { started: false, expiresAt: active.expires_at };
     }
 
-    await this.set(key, "1", ttl);
+    const expiresAt = now + ttl * 1000;
+    await this.#writeEntry(key, "1", expiresAt);
 
-    return null;
+    return { started: true, expiresAt };
   }
 
   async increment(key: string, ttl: number) {

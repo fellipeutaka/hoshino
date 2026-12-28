@@ -14,6 +14,11 @@ import type { client } from "#/lib/orpc.ts";
 
 const request = vi.fn<typeof globalThis.fetch>();
 
+const retryTime = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "medium",
+});
+
 function renderSyncButton() {
   const link = new RPCLink({ url: "http://localhost/api/rpc", fetch: request });
   const orpc = createTanstackQueryUtils(createORPCClient<typeof client>(link));
@@ -33,12 +38,18 @@ function renderSyncButton() {
   return screen.getByRole("button", { name: "Sync starred repos" });
 }
 
-function rateLimit(data: { retryAt?: string }) {
+function rateLimit(
+  data: { retryAt?: string; cooldownUntil?: string },
+  code: "GITHUB_RATE_LIMITED" | "SYNC_COOLDOWN" = "GITHUB_RATE_LIMITED"
+) {
   return Response.json(
     {
       json: {
-        code: "GITHUB_RATE_LIMITED",
-        message: "GitHub API rate limit exceeded",
+        code,
+        message:
+          code === "SYNC_COOLDOWN"
+            ? "Manual sync cooldown active"
+            : "GitHub API rate limit exceeded",
         status: 429,
         defined: true,
         data,
@@ -59,25 +70,11 @@ describe("manual sync feedback", () => {
     vi.useFakeTimers({ now: new Date(2030, 0, 2, 15, 4, 0) });
     const retryAt = new Date(2030, 0, 2, 15, 4, 30, 250);
 
-    const localTime = new Intl.DateTimeFormat(undefined, {
-      dateStyle: "medium",
-      timeStyle: "medium",
-    }).format(new Date(2030, 0, 2, 15, 4, 31));
+    const localTime = retryTime.format(new Date(2030, 0, 2, 15, 4, 31));
 
     request
       .mockResolvedValueOnce(
-        Response.json(
-          {
-            json: {
-              code: "SYNC_COOLDOWN",
-              message: "Manual sync cooldown active",
-              status: 429,
-              defined: true,
-              data: { retryAt: retryAt.toISOString() },
-            },
-          },
-          { status: 429 }
-        )
+        rateLimit({ retryAt: retryAt.toISOString() }, "SYNC_COOLDOWN")
       )
       .mockResolvedValueOnce(
         Response.json({ json: { count: 1, partial: false } })
@@ -105,13 +102,69 @@ describe("manual sync feedback", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("suggests the later Hoshino deadline when GitHub allows a retry sooner", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2030, 0, 2, 15, 4) });
+    const cooldownUntil = new Date(2030, 0, 2, 15, 4, 30);
+    request.mockResolvedValueOnce(
+      rateLimit({
+        retryAt: new Date(2030, 0, 2, 15, 4, 10).toISOString(),
+        cooldownUntil: cooldownUntil.toISOString(),
+      })
+    );
+
+    fireEvent.click(renderSyncButton());
+    const alert = await screen.findByRole("alert");
+    const localTime = retryTime.format(cooldownUntil);
+
+    expect(alert.textContent).toContain("GitHub rate limit reached.");
+    expect(alert.textContent).toContain(
+      `Try syncing again after ${localTime}.`
+    );
+  });
+
+  it.each([
+    {
+      scenario: "keeps the later GitHub deadline",
+      retryAt: new Date(2030, 0, 2, 15, 9).toISOString(),
+      expected: new Date(2030, 0, 2, 15, 9),
+    },
+    {
+      scenario: "uses the local deadline if GitHub's time was invalid",
+      retryAt: "invalid",
+      expected: new Date(2030, 0, 2, 15, 4, 30),
+    },
+  ])(
+    "$scenario when a manual retry hits Hoshino's cooldown",
+    async ({ retryAt, expected }) => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(2030, 0, 2, 15, 4) });
+      request
+        .mockResolvedValueOnce(rateLimit({ retryAt }))
+        .mockResolvedValueOnce(
+          rateLimit(
+            { retryAt: new Date(2030, 0, 2, 15, 4, 30).toISOString() },
+            "SYNC_COOLDOWN"
+          )
+        );
+      const button = renderSyncButton();
+
+      fireEvent.click(button);
+      await screen.findByText("GitHub rate limit reached.");
+      fireEvent.click(button);
+      await screen.findByText("Hoshino limits how often you can sync.");
+
+      const localTime = retryTime.format(expected);
+
+      expect(screen.getByRole("alert").textContent).toContain(
+        `Try syncing again after ${localTime}.`
+      );
+      expect(request).toHaveBeenCalledTimes(2);
+    }
+  );
+
   it("shows the local retry time and leaves sync available for a manual retry", async () => {
     const retryDate = new Date(2099, 0, 2, 15, 4, 5);
 
-    const localTime = new Intl.DateTimeFormat(undefined, {
-      dateStyle: "medium",
-      timeStyle: "medium",
-    }).format(retryDate);
+    const localTime = retryTime.format(retryDate);
 
     request.mockResolvedValueOnce(
       rateLimit({ retryAt: retryDate.toISOString() })
