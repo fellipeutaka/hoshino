@@ -25,14 +25,12 @@ const githubFetch = vi.hoisted(() => {
   return fetch;
 });
 
-function libraryFor(cookie: string) {
+async function library(sessionCookie?: string) {
+  const cookie = sessionCookie ?? (await signIn());
+
   return createRouterClient(router, {
     context: { headers: new Headers({ cookie }) },
   });
-}
-
-async function library() {
-  return libraryFor(await signIn());
 }
 
 const largeId = 5_000_000_001;
@@ -131,7 +129,7 @@ async function syncTaggedSnapshot() {
   repos[4].repo.archived = true;
   const pages = serve(repos);
   const cookie = await signIn();
-  const client = libraryFor(cookie);
+  const client = await library(cookie);
   await expectEmptyLibrary(client);
 
   expect(pages).toHaveLength(0);
