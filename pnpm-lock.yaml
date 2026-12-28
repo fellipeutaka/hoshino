@@ -320,6 +320,9 @@ importers:
       lefthook:
         specifier: ^2.3.3
         version: 2.3.3
+      miniflare:
+        specifier: 5.20261217.1
+        version: 5.20261217.1(@types/node@26.6.12)
       oxc-transform-react:
         specifier: ^0.164.0
         version: 0.164.0

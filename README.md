@@ -26,6 +26,8 @@ The Worker uses one D1 binding (`DB`) for users, account links, verification rec
 
 For an existing Neon installation, **follow the [cutover and rollback guide](docs/d1-cutover.md) before serving traffic**. A schema migration alone creates an empty library.
 
+For the upstream move to `hoshino.fellipeutaka.com`, follow the [custom domain and rollback guide](docs/custom-domain.md). After the switch, sign in again with the same GitHub account to reopen your library. Browser cookies stay on the previous host.
+
 ## Verify a build
 
 ```sh
