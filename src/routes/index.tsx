@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Activity } from "react";
 
 import { buttonVariants } from "#/components/ui/button.tsx";
 import { Separator } from "#/components/ui/separator.tsx";
 import { AuthButton } from "#/features/auth/components/auth-button.tsx";
 import { DeleteAccount } from "#/features/auth/components/delete-account.tsx";
+import { SessionCheckError } from "#/features/auth/components/session-check-error.tsx";
 import { SignedOutHome } from "#/features/auth/components/signed-out-home.tsx";
 import { useSession } from "#/features/auth/hooks/use-session.ts";
 import { StarList } from "#/features/stars/components/star-list.tsx";
@@ -24,10 +26,12 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const { user, sessionId, isPending } = useSession();
+  const { user, retainedUserId, sessionId, isPending, retry } = useSession();
+  const signedOut = !isPending && !retainedUserId;
+  const verifiedUser = isPending ? undefined : user;
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-12 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
+    <main className="mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-6xl flex-col gap-12 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
       <header className="border-border flex flex-col gap-6 border-b pb-6 md:flex-row md:items-end md:justify-between">
         <div className="flex max-w-2xl flex-col gap-3">
           <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">
@@ -43,7 +47,7 @@ function Home() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <a
             aria-label="Hoshino source repository on GitHub"
             className={buttonVariants({
@@ -65,32 +69,37 @@ function Home() {
           >
             Privacy policy
           </Link>
-          {isPending ? (
+          {isPending && (
             <output className="text-muted-foreground py-3 text-sm">
               Checking your session…
             </output>
-          ) : (
-            <AuthButton user={user} />
           )}
-          {user && (
-            <>
-              <Separator
-                className="hidden h-5 md:block"
-                orientation="vertical"
-              />
-              <SyncButton key={user.id} options={starsSyncMutationOptions()} />
-            </>
+          {(signedOut || verifiedUser) && <AuthButton user={verifiedUser} />}
+          {verifiedUser && (
+            <Separator className="hidden h-5 md:block" orientation="vertical" />
+          )}
+          {retainedUserId && (
+            <SyncButton
+              key={retainedUserId}
+              hidden={!verifiedUser}
+              options={starsSyncMutationOptions()}
+            />
           )}
         </div>
       </header>
 
-      {!isPending && !user && <SignedOutHome />}
-      {user && <StarList key={user.id} />}
-      {user && sessionId && (
+      {!isPending && retry && <SessionCheckError retry={retry} />}
+      {signedOut && <SignedOutHome />}
+      {user && (
+        <Activity mode={isPending ? "hidden" : "visible"}>
+          <StarList key={user.id} />
+        </Activity>
+      )}
+      {verifiedUser && sessionId && (
         <footer className="text-muted-foreground flex justify-end border-t pt-4">
           <DeleteAccount
             key={sessionId}
-            name={user.name}
+            name={verifiedUser.name}
             sessionId={sessionId}
           />
         </footer>

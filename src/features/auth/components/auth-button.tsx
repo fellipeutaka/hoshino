@@ -1,19 +1,31 @@
 import { LogInIcon, LogOutIcon } from "lucide-react";
 
 import { Button } from "#/components/ui/button.tsx";
-import { signInWithGitHub } from "#/features/auth/lib/session.ts";
+import {
+  invalidateSession,
+  signInWithGitHub,
+} from "#/features/auth/lib/session.ts";
 import { authClient } from "#/lib/auth-client.ts";
 
 function handleSignOut() {
-  void authClient.signOut();
+  void authClient.signOut({
+    // invalidateSession also signals other tabs and cancels pending session checks.
+    fetchOptions: { disableSignal: true, onSuccess: invalidateSession },
+  });
 }
 
 export function AuthButton({ user }: { user?: { name: string } }) {
   if (user) {
     return (
-      <Button onClick={handleSignOut} size="sm" type="button" variant="outline">
+      <Button
+        className="h-auto min-h-7 max-w-full whitespace-normal"
+        onClick={handleSignOut}
+        size="sm"
+        type="button"
+        variant="outline"
+      >
         <LogOutIcon aria-hidden="true" data-icon="inline-start" />
-        Sign out ({user.name})
+        <span className="min-w-0 wrap-anywhere">Sign out ({user.name})</span>
       </Button>
     );
   }
