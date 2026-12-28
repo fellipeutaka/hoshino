@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/server";
+import { env, exports } from "cloudflare:workers";
 import {
   and,
   asc,
@@ -25,6 +26,16 @@ import { GithubReconnectRequiredError } from "#/server/stars/manual-sync.ts";
 import type { ManualStarSync } from "#/server/stars/manual-sync.ts";
 import { toUserTagSummary } from "#/server/tags/user-tag.ts";
 import type { UserTagSummary } from "#/server/tags/user-tag.ts";
+
+function githubRateLimitData(retryAt: string | undefined, expiresAt: number) {
+  if (!retryAt) {
+    return {};
+  }
+
+  return expiresAt > Date.parse(retryAt)
+    ? { retryAt, cooldownUntil: new Date(expiresAt).toISOString() }
+    : { retryAt };
+}
 
 function reportManualSync(
   outcome:
@@ -59,10 +70,18 @@ export function createManualSyncProcedure(
 ) {
   return authorized
     .errors({
+      SYNC_COOLDOWN: {
+        status: 429,
+        message: "Manual sync cooldown active",
+        data: z.object({ retryAt: z.iso.datetime() }),
+      },
       GITHUB_RATE_LIMITED: {
         status: 429,
         message: "GitHub API rate limit exceeded",
-        data: z.object({ retryAt: z.iso.datetime().optional() }),
+        data: z.object({
+          retryAt: z.iso.datetime().optional(),
+          cooldownUntil: z.iso.datetime().optional(),
+        }),
       },
     })
     .use(async ({ next }) => {
@@ -76,6 +95,21 @@ export function createManualSyncProcedure(
       }
     })
     .handler(async ({ context, errors }) => {
+      const storage = exports.AuthStorage.getByName(
+        `manual-sync:${context.user.id}`
+      );
+
+      const cooldown = await storage.startCooldown(
+        "sync",
+        env.MANUAL_SYNC_COOLDOWN_SECONDS
+      );
+
+      if (!cooldown.started) {
+        throw errors.SYNC_COOLDOWN({
+          data: { retryAt: new Date(cooldown.expiresAt).toISOString() },
+        });
+      }
+
       try {
         const { count, partial } = await manualStarSync(context.user.id);
 
@@ -85,7 +119,7 @@ export function createManualSyncProcedure(
       } catch (error) {
         if (error instanceof GithubRateLimitError) {
           throw errors.GITHUB_RATE_LIMITED({
-            data: error.retryAt ? { retryAt: error.retryAt } : {},
+            data: githubRateLimitData(error.retryAt, cooldown.expiresAt),
           });
         }
 

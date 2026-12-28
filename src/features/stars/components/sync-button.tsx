@@ -18,11 +18,15 @@ const retryTime = new Intl.DateTimeFormat(undefined, {
   timeStyle: "medium",
 });
 
-function rateLimitDescription(retryAt?: string) {
-  const date = retryAt ? new Date(retryAt) : null;
+function rateLimitDescription(githubRetryAt = "", cooldownUntil = "") {
+  const deadline = Math.max(
+    Date.parse(githubRetryAt) || 0,
+    Date.parse(cooldownUntil) || 0
+  );
 
-  if (date && date.getTime() > Date.now()) {
-    const time = retryTime.format(date);
+  if (deadline > Date.now()) {
+    // The display omits milliseconds. Never suggest a time before the deadline.
+    const time = retryTime.format(Math.ceil(deadline / 1000) * 1000);
 
     return `Your library is unchanged. Try syncing again after ${time}.`;
   }
@@ -36,9 +40,13 @@ export function SyncButton({
   options: ReturnType<typeof starsSyncMutationOptions>;
 }) {
   const queryClient = useQueryClient();
-  const mutation = useMutation(options);
+  const mutation = useMutation({ ...options, retry: false });
 
-  const [rateLimit, setRateLimit] = useState<string | null>(null);
+  const [rateLimit, setRateLimit] = useState<{
+    title: string;
+    githubRetryAt?: string;
+    cooldownUntil?: string;
+  } | null>(null);
 
   return (
     <>
@@ -50,9 +58,22 @@ export function SyncButton({
             onError: (error) => {
               if (
                 isDefinedError(error) &&
-                error.code === "GITHUB_RATE_LIMITED"
+                (error.code === "GITHUB_RATE_LIMITED" ||
+                  error.code === "SYNC_COOLDOWN")
               ) {
-                setRateLimit(rateLimitDescription(error.data.retryAt));
+                setRateLimit(
+                  error.code === "SYNC_COOLDOWN"
+                    ? {
+                        title: "Hoshino limits how often you can sync.",
+                        githubRetryAt: rateLimit?.githubRetryAt,
+                        cooldownUntil: error.data.retryAt,
+                      }
+                    : {
+                        title: "GitHub rate limit reached.",
+                        githubRetryAt: error.data.retryAt,
+                        cooldownUntil: error.data.cooldownUntil,
+                      }
+                );
 
                 return;
               }
@@ -98,11 +119,12 @@ export function SyncButton({
           variant="outline"
         >
           <ItemContent className="min-w-0">
-            <ItemTitle className="line-clamp-none">
-              GitHub rate limit reached.
-            </ItemTitle>
+            <ItemTitle className="line-clamp-none">{rateLimit.title}</ItemTitle>
             <ItemDescription className="text-foreground line-clamp-none">
-              {rateLimit}
+              {rateLimitDescription(
+                rateLimit.githubRetryAt,
+                rateLimit.cooldownUntil
+              )}
             </ItemDescription>
           </ItemContent>
         </Item>
