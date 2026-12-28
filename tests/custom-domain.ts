@@ -7,6 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { readD1Migrations } from "@cloudflare/vitest-plugin";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
+import { JSDOM } from "jsdom";
 import { Miniflare, Response as WorkerResponse } from "miniflare";
 import type { MiniflareOptions, Request as WorkerRequest } from "miniflare";
 import { z } from "zod";
@@ -38,18 +39,19 @@ const config = z
   })
   .parse(JSON.parse(readFileSync(`${output}/worker.config.json`, "utf-8")));
 
-function githubResponse(request: WorkerRequest) {
+function githubResponse(
+  request: WorkerRequest,
+  star: typeof githubStarredRepo
+) {
   const { origin, pathname } = new URL(request.url);
 
   switch (origin + pathname) {
     case "https://api.github.com/user/starred": {
-      return WorkerResponse.json([githubStarredRepo]);
+      return WorkerResponse.json([star]);
     }
 
     case "https://api.github.com/graphql": {
-      const nodes = [
-        { id: githubStarredRepo.repo.node_id, hasSponsorshipsEnabled: false },
-      ];
+      const nodes = [{ id: star.repo.node_id, hasSponsorshipsEnabled: false }];
 
       return WorkerResponse.json({ data: { nodes } });
     }
@@ -60,7 +62,10 @@ function githubResponse(request: WorkerRequest) {
   }
 }
 
-function workerOptions(origin: string): MiniflareOptions {
+function workerOptions(
+  origin: string,
+  star = githubStarredRepo
+): MiniflareOptions {
   const { mainModule } = config.manifest;
 
   return {
@@ -107,7 +112,7 @@ function workerOptions(origin: string): MiniflareOptions {
         dev: {
           outboundService: {
             type: "fetcher",
-            handler: githubResponse,
+            handler: (request) => githubResponse(request, star),
           },
         },
       },
@@ -120,9 +125,10 @@ const migrationQueries = migrations.flatMap(({ queries }) => queries);
 
 async function startWorker(
   origin: string,
-  context: TestContext | typeof test = test
+  context: TestContext | typeof test = test,
+  star = githubStarredRepo
 ) {
-  const app = new Miniflare(workerOptions(origin));
+  const app = new Miniflare(workerOptions(origin, star));
   context.after(async () => {
     await app.dispose();
   });
@@ -256,6 +262,177 @@ async function assertSignedOut(app: Miniflare, cookie = "") {
   assert.equal(session.status, 200);
   assert.equal(await session.json(), null);
 }
+
+void test("robots.txt leaves the home and preview crawlable and excludes the API", async () => {
+  const response = await worker.dispatchFetch(`${canonical}/robots.txt`, {
+    redirect: "manual",
+  });
+
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") ?? "", /^text\/plain\b/u);
+
+  const text = await response.text();
+
+  const rules = text
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("#"));
+
+  assert.deepEqual(rules, ["User-agent: *", "Disallow: /api/"]);
+});
+
+void test("auth, RPC and private downloads discourage indexing without weakening session checks", async (t) => {
+  const app = await startWorker(canonical, t);
+  const { cookie } = await signIn(app, canonical);
+
+  async function check(
+    path: string,
+    status: number,
+    session = "",
+    body?: string
+  ) {
+    const response = await app.dispatchFetch(canonical + path, {
+      method: body ? "POST" : "GET",
+      headers: { cookie: session, "content-type": "application/json" },
+      body,
+      redirect: "manual",
+    });
+
+    assert.equal(response.status, status, path);
+    assert.equal(response.headers.get("x-robots-tag"), "noindex", path);
+    await response.body?.cancel();
+  }
+
+  await Promise.all([
+    check("/api/auth/get-session", 200, cookie),
+    check("/api/rpc/stars/list", 401, "", "{}"),
+    check("/api/library/export", 401),
+    check("/api/library/export", 200, cookie),
+  ]);
+});
+
+async function homeHead(app: Miniflare, url: string, cookie = "") {
+  const page = await app.dispatchFetch(url, {
+    headers: { cookie },
+    redirect: "manual",
+  });
+
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get("content-type") ?? "", /^text\/html\b/u);
+  assert.doesNotMatch(page.headers.get("x-robots-tag") ?? "", /noindex|none/iu);
+
+  // Parse only the HTML sent by the Worker. JSDOM leaves scripts disabled.
+  return new JSDOM(await page.text()).window.document.head;
+}
+
+function single(head: HTMLHeadElement, selector: string) {
+  const matches = head.querySelectorAll(selector);
+  assert.equal(matches.length, 1, `Expected one ${selector}`);
+
+  return matches[0];
+}
+
+void test("the indexable home describes GitHub stars and links to the configured public origin", async (t) => {
+  const app = await startWorker("https://stars.example.org/", t);
+
+  const head = await homeHead(
+    app,
+    "https://alias.example.org/?ownerLogin=secret"
+  );
+
+  assert.match(single(head, "title").textContent, /Hoshino.*GitHub stars/u);
+
+  const description = single(head, 'meta[name="description"]').getAttribute(
+    "content"
+  );
+
+  assert.match(description ?? "", /search.*tag.*combine filters/iu);
+  assert.equal(
+    single(head, 'link[rel="canonical"]').getAttribute("href"),
+    "https://stars.example.org/"
+  );
+  assert.doesNotMatch(
+    head.innerHTML,
+    /TanStack Start Starter|fellipeutaka|secret/u
+  );
+
+  for (const directive of head.querySelectorAll(
+    'meta[name="robots"], meta[name="googlebot"]'
+  )) {
+    assert.doesNotMatch(
+      directive.getAttribute("content") ?? "",
+      /noindex|none/iu
+    );
+  }
+});
+
+void test("self-hosted link previews stay public even with a session and private stars", async (t) => {
+  const origin = "https://stars.example.org";
+
+  const app = await startWorker(origin, t, {
+    ...githubStarredRepo,
+    repo: {
+      ...githubStarredRepo.repo,
+      private: true,
+      name: "secret-project",
+      full_name: "fellipeutaka/secret-project",
+      html_url: "https://github.com/fellipeutaka/secret-project",
+    },
+  });
+
+  const head = await homeHead(app, origin);
+  const { cookie, rpc } = await signIn(app, origin);
+  await rpc.stars.sync();
+
+  const library = await rpc.stars.list({ isPrivate: true });
+  assert.equal(library.total, 1);
+
+  const signedIn = await homeHead(
+    app,
+    `${origin}/?ownerLogin=hidden-owner&isPrivate=true`,
+    cookie
+  );
+
+  assert.equal(signedIn.innerHTML, head.innerHTML);
+
+  const meta = (key: string) => {
+    const attribute = key.startsWith("og:") ? "property" : "name";
+
+    const value = single(head, `meta[${attribute}="${key}"]`).getAttribute(
+      "content"
+    );
+
+    assert.ok(value, key);
+
+    return value;
+  };
+
+  assert.equal(meta("og:type"), "website");
+  assert.equal(meta("og:url"), "https://stars.example.org/");
+  assert.equal(
+    meta("og:image"),
+    "https://stars.example.org/social-preview.png"
+  );
+  assert.equal(meta("og:image:width"), "1200");
+  assert.equal(meta("og:image:height"), "630");
+  assert.match(meta("og:image:alt"), /Hoshino.*GitHub stars/u);
+  assert.equal(meta("twitter:card"), "summary_large_image");
+
+  for (const platform of ["og", "twitter"]) {
+    assert.equal(meta(`${platform}:title`), single(head, "title").textContent);
+    assert.equal(meta(`${platform}:description`), meta("description"));
+  }
+
+  assert.equal(meta("twitter:image"), meta("og:image"));
+  assert.equal(meta("twitter:image:alt"), meta("og:image:alt"));
+
+  const preview = await app.dispatchFetch(meta("og:image"), {
+    redirect: "manual",
+  });
+
+  assert.equal(preview.status, 200);
+  assert.equal(preview.headers.get("content-type"), "image/png");
+});
 
 void test("anonymous crawlers can fetch the 1200 × 630 social preview directly", async () => {
   const response = await worker.dispatchFetch(

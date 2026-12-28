@@ -6,7 +6,20 @@ import { legacyResponse } from "#/server/public-origin.ts";
 export { AuthStorage } from "#/server/auth-storage.ts";
 
 export default {
-  fetch(request: Request): Response | Promise<Response> {
-    return legacyResponse(request, env.BETTER_AUTH_URL) ?? start.fetch(request);
+  async fetch(request: Request): Promise<Response> {
+    const response =
+      legacyResponse(request, env.BETTER_AUTH_URL) ??
+      (await start.fetch(request));
+
+    const { pathname } = new URL(request.url);
+
+    if (pathname !== "/api" && !pathname.startsWith("/api/")) {
+      return response;
+    }
+
+    const apiResponse = new Response(response.body, response);
+    apiResponse.headers.set("X-Robots-Tag", "noindex");
+
+    return apiResponse;
   },
 };
