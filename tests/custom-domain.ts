@@ -207,6 +207,16 @@ for (const [name, value] of [
   });
 }
 
+void test("a trailing slash in the configured origin still retires the old API", async (t) => {
+  const app = await startWorker(`${canonical}/`, t);
+
+  const response = await app.dispatchFetch(`${legacy}/api/auth/get-session`, {
+    redirect: "manual",
+  });
+
+  await assertLegacyResponse(response, 410);
+});
+
 void test("a HEAD request to the old home also redirects safely", async () => {
   const response = await worker.dispatchFetch(legacy, {
     method: "HEAD",

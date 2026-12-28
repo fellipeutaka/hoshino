@@ -60,13 +60,12 @@ function isVisit({ method, headers }: Request) {
 }
 
 export function legacyResponse(request: Request, authUrl: string) {
-  if (authUrl !== canonicalOrigin) {
-    return null;
-  }
-
   const url = new URL(request.url);
 
-  if (url.hostname !== "hoshino.fellipeutaka.workers.dev") {
+  if (
+    url.hostname !== "hoshino.fellipeutaka.workers.dev" ||
+    new URL(authUrl).origin !== canonicalOrigin
+  ) {
     return null;
   }
 

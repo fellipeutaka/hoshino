@@ -57,6 +57,8 @@ Track progress in the linked GitHub issues. For a requirement marked `(none yet)
 - **Issue**: [#39](https://github.com/fellipeutaka/hoshino/issues/39)
 - **Description**: Deploy Hoshino to Cloudflare Workers in @fellipeutaka’s personal Cloudflare account for global low-latency access. Use the Cloudflare CLI (`cf`) with `cloudflare.config.ts` and verify the target account before publishing.
 
+After the [custom domain cutover](custom-domain.md) ([#56](https://github.com/fellipeutaka/hoshino/issues/56)), serve the existing Worker at `https://hoshino.fellipeutaka.com`. Redirect ordinary visits to the old home without forwarding URL parameters, credentials, callbacks or API requests. Returning users sign in again with the same GitHub account and retain their library and tags.
+
 #### NFR-003: GitHub API rate limit handling
 
 - **Issue**: [#38](https://github.com/fellipeutaka/hoshino/issues/38)

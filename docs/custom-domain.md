@@ -22,7 +22,7 @@ pnpm run test:domain
 
 The suite checks redirects and rejected requests on the old host, the home page and favicon on the new host, and OAuth callbacks on both hosts and localhost. It signs in on the old host, syncs a starred repository and assigns a tag. It then changes `BETTER_AUTH_URL` on the same instance, keeping D1 and SQLite-backed `AuthStorage`. A fresh sign-in with the same GitHub account must recover the tagged library **before sync**. The suite also checks manual sync, combined filters and session revocation on the new host. It cannot verify DNS, TLS or a real GitHub login. Discard rehearsal builds before deployment.
 
-The typed `cf` configuration declares the [Custom Domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) only for production builds with `HOSHINO_CUSTOM_DOMAIN=1`. Keep this build flag on for subsequent upstream deployments, including maintenance. It keeps `workersDev` enabled for old bookmarks and disables preview URLs. The application starts retiring the old host only when the deployed `BETTER_AUTH_URL` is exactly `https://hoshino.fellipeutaka.com` (no trailing slash). Leave the flag unset for forks and local development.
+The typed `cf` configuration declares the [Custom Domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) only for production builds with `HOSHINO_CUSTOM_DOMAIN=1`. Keep this build flag on for subsequent upstream deployments, including maintenance. It keeps `workersDev` enabled for old bookmarks and disables preview URLs. The application starts retiring the old host only when the deployed `BETTER_AUTH_URL` has the origin `https://hoshino.fellipeutaka.com`. Leave the flag unset for forks and local development.
 
 ## Preflight
 
