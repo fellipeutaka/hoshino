@@ -1,34 +1,10 @@
 // @vitest-environment jsdom
 
-import { createORPCClient } from "@orpc/client";
-import { createTanstackQueryUtils } from "@orpc/tanstack-query";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { QueryClient } from "@tanstack/react-query";
+import { fireEvent, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 
-import { authClient } from "#/lib/auth-client.ts";
-import { Route } from "#/routes/index.tsx";
-
-import { renderRoute } from "./render-route.tsx";
-
-// Better Auth captures fetch when creating the client.
-const request = vi.hoisted(() => {
-  const fetchMock = vi.fn<typeof fetch>();
-  vi.stubGlobal("fetch", fetchMock);
-
-  return fetchMock;
-});
-
-// oxlint-disable-next-line anti-slop/no-module-mocking -- The server RPC client imports cloudflare:workers, which is unavailable in jsdom.
-vi.mock(import("#/lib/orpc.ts"), () => {
-  const client = createORPCClient<typeof import("#/lib/orpc.ts").client>({
-    call() {
-      throw new Error("Unexpected RPC request");
-    },
-  });
-
-  return { client, orpc: createTanstackQueryUtils(client) };
-});
+import { renderHome, request } from "./render-home.tsx";
 
 function sourceLink() {
   const link = screen.getByRole("link", {
@@ -61,11 +37,6 @@ function expectHeaderLinks() {
 }
 
 describe("home route header", () => {
-  afterEach(() => {
-    cleanup();
-    vi.unstubAllGlobals();
-  });
-
   it("keeps the source link focused and privacy policy available across session changes", async () => {
     request
       .mockResolvedValueOnce(
@@ -81,11 +52,7 @@ describe("home route header", () => {
       defaultOptions: { queries: { enabled: false } },
     });
 
-    renderRoute("/", Route, {
-      wrapper: ({ children }) => (
-        <QueryClientProvider client={client}>{children}</QueryClientProvider>
-      ),
-    });
+    renderHome(client);
 
     sourceLink().focus();
 
@@ -99,7 +66,9 @@ describe("home route header", () => {
 
     expectHeaderLinks();
 
-    await screen.findByRole("button", { name: "Sign out (Ada)" });
+    const signOut = await screen.findByRole("button", {
+      name: "Sign out (Ada)",
+    });
 
     expect(screen.getByRole("searchbox", { name: "Search" })).toBeDefined();
 
@@ -107,9 +76,7 @@ describe("home route header", () => {
 
     expectHeaderLinks();
 
-    await act(async () => {
-      await authClient.signOut();
-    });
+    fireEvent.click(signOut);
 
     await screen.findByRole("button", { name: "Sign in with GitHub" });
 
