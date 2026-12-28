@@ -1,11 +1,16 @@
+import type { Account, DBAdapter } from "better-auth";
 import { and, eq, notInArray, sql } from "drizzle-orm";
 import { createMisina } from "misina";
 import { z } from "zod";
 
 import { db } from "#/db/index.ts";
-import { account, star } from "#/db/schema.ts";
+import { star } from "#/db/schema.ts";
+import { auth } from "#/server/auth.ts";
 
-import { createManualStarSync } from "./manual-sync.ts";
+import {
+  createManualStarSync,
+  GithubReconnectRequiredError,
+} from "./manual-sync.ts";
 import type {
   GithubAccountSource,
   GithubStarredRepoList,
@@ -177,9 +182,7 @@ function parseGithubStarredRepoPage(
   const result = z.array(githubStarredRepoSchema).safeParse(data);
 
   if (!result.success) {
-    throw new Error("GitHub API returned malformed starred repository page", {
-      cause: result.error,
-    });
+    throw new Error("GitHub API returned malformed starred repository page");
   }
 
   return result.data;
@@ -193,23 +196,27 @@ async function fetchAllStarredRepos(
   let url: string | null = "https://api.github.com/user/starred?per_page=100";
 
   while (url) {
-    // oxlint-disable-next-line no-await-in-loop
-    const response = await githubApiClient.get(url, {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        Accept: "application/vnd.github.star+json",
-        "User-Agent": "hoshino",
-      },
-    });
+    let response: GithubApiResponse;
+    try {
+      // oxlint-disable-next-line no-await-in-loop
+      response = await githubApiClient.get(url, {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          Accept: "application/vnd.github.star+json",
+          "User-Agent": "hoshino",
+        },
+      });
+    } catch {
+      // Transport errors can include request headers.
+      throw new Error("GitHub connection lost");
+    }
 
     if (isRateLimitResponse(response)) {
       throw new Error("GitHub API rate limit exceeded");
     }
 
     if (response.status < 200 || response.status >= 300) {
-      throw new Error(
-        `GitHub API request failed: ${response.status} ${response.statusText}`
-      );
+      throw new Error(`GitHub API request failed: ${response.status}`);
     }
 
     const page = parseGithubStarredRepoPage(response.data);
@@ -360,15 +367,46 @@ async function fetchSponsorshipEligibility(
   return { eligibility, partial };
 }
 
-const githubAccountSource: GithubAccountSource = {
-  getAccessToken: async (userId) => {
-    const githubAccount = await db.query.account.findFirst({
-      where: and(eq(account.userId, userId), eq(account.providerId, "github")),
-    });
+interface GithubAccountAuth {
+  $context: Promise<{ adapter: Pick<DBAdapter, "findMany"> }>;
+  api: Pick<typeof auth.api, "getAccessToken">;
+}
 
-    return githubAccount?.accessToken ?? null;
-  },
-};
+export function createGithubAccountSource(
+  authServer: GithubAccountAuth
+): GithubAccountSource {
+  return {
+    getAccessToken: async (userId) => {
+      const { adapter } = await authServer.$context;
+      const links = await adapter.findMany<Pick<Account, "id" | "updatedAt">>({
+        model: "account",
+        where: [
+          { field: "userId", value: userId },
+          { field: "providerId", value: "github" },
+          { field: "accessToken", operator: "ne", value: null },
+        ],
+        select: ["id", "updatedAt"],
+      });
+      const [account] = links.toSorted(
+        (a, b) =>
+          b.updatedAt.getTime() - a.updatedAt.getTime() ||
+          a.id.localeCompare(b.id)
+      );
+      if (!account) {
+        throw new GithubReconnectRequiredError();
+      }
+
+      // Better Auth expects the local account row ID, not GitHub's numeric ID.
+      const { accessToken } = await authServer.api.getAccessToken({
+        body: { userId, accountId: account.id },
+      });
+      if (!accessToken) {
+        throw new GithubReconnectRequiredError();
+      }
+      return accessToken;
+    },
+  };
+}
 
 export function createGithubStarredRepoSource(
   githubApiClient: GithubApiClient = productionGithubApiClient
@@ -488,7 +526,7 @@ function createMarkMissingStarsQuery(
 const starRepository = createStarRepository(databaseStarRecordStore);
 
 export const manualStarSync = createManualStarSync({
-  account: githubAccountSource,
+  account: createGithubAccountSource(auth),
   github: createGithubStarredRepoSource(),
   stars: starRepository,
 });
