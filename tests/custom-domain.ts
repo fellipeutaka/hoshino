@@ -348,7 +348,7 @@ for (const [path, status] of [
   });
 }
 
-async function homeHead(app: Miniflare, url: string, cookie = "") {
+async function pageHead(app: Miniflare, url: string, cookie = "") {
   const page = await app.dispatchFetch(url, {
     headers: { cookie },
     redirect: "manual",
@@ -369,47 +369,84 @@ function single(head: HTMLHeadElement, selector: string) {
   return matches[0];
 }
 
-void test("the indexable home describes GitHub stars and links to the configured public origin", async (t) => {
-  const app = await startWorker("https://stars.example.org/", t);
+for (const { path, title, description } of [
+  {
+    path: "/",
+    title: /Hoshino.*GitHub stars/u,
+    description: /search.*tag.*combine filters/iu,
+  },
+  {
+    path: "/privacy",
+    title: /^Privacy policy · Hoshino$/u,
+    description: /GitHub.*data/iu,
+  },
+]) {
+  void test(`${path} has an indexable, self-hosted preview on the configured origin`, async (t) => {
+    const app = await startWorker("https://stars.example.org/", t);
 
-  const head = await homeHead(
-    app,
-    "https://alias.example.org/?ownerLogin=secret"
-  );
-
-  assert.match(single(head, "title").textContent, /Hoshino.*GitHub stars/u);
-
-  const description = single(head, 'meta[name="description"]').getAttribute(
-    "content"
-  );
-
-  assert.match(description ?? "", /search.*tag.*combine filters/iu);
-  assert.equal(
-    single(head, 'link[rel="canonical"]').getAttribute("href"),
-    "https://stars.example.org/"
-  );
-  assert.equal(
-    single(head, 'meta[property="og:url"]').getAttribute("content"),
-    "https://stars.example.org/"
-  );
-  assert.equal(
-    single(head, 'meta[property="og:image"]').getAttribute("content"),
-    "https://stars.example.org/social-preview.png"
-  );
-  assert.doesNotMatch(
-    head.innerHTML,
-    /TanStack Start Starter|fellipeutaka|secret/u
-  );
-
-  for (const directive of head.querySelectorAll(
-    'meta[name="robots"], meta[name="googlebot"]'
-  )) {
-    assert.doesNotMatch(
-      directive.getAttribute("content") ?? "",
-      /noindex|none/iu
+    const head = await pageHead(
+      app,
+      `https://alias.example.org${path}?ownerLogin=secret`
     );
-  }
-});
+
+    const url = `https://stars.example.org${path}`;
+    assert.equal(
+      single(head, 'link[rel="canonical"]').getAttribute("href"),
+      url
+    );
+    assert.doesNotMatch(
+      head.innerHTML,
+      /TanStack Start Starter|alias\.example|fellipeutaka|secret/u
+    );
+
+    for (const directive of head.querySelectorAll(
+      'meta[name="robots"], meta[name="googlebot"]'
+    )) {
+      assert.doesNotMatch(
+        directive.getAttribute("content") ?? "",
+        /noindex|none/iu
+      );
+    }
+
+    const meta = (key: string) => {
+      const attribute = key.startsWith("og:") ? "property" : "name";
+
+      const value = single(head, `meta[${attribute}="${key}"]`).getAttribute(
+        "content"
+      );
+
+      assert.ok(value, key);
+
+      return value;
+    };
+
+    assert.match(single(head, "title").textContent, title);
+    assert.match(meta("description"), description);
+    assert.equal(meta("og:type"), "website");
+    assert.equal(meta("og:url"), url);
+    assert.equal(
+      meta("og:image"),
+      "https://stars.example.org/social-preview.png"
+    );
+    assert.equal(meta("og:image:width"), "1200");
+    assert.equal(meta("og:image:height"), "630");
+    assert.match(meta("og:image:alt"), /Hoshino.*GitHub stars/u);
+    assert.equal(meta("twitter:card"), "summary_large_image");
+
+    for (const platform of ["og", "twitter"]) {
+      assert.equal(
+        meta(`${platform}:title`),
+        single(head, "title").textContent
+      );
+      assert.equal(meta(`${platform}:description`), meta("description"));
+    }
+
+    assert.equal(meta("twitter:image"), meta("og:image"));
+    assert.equal(meta("twitter:image:alt"), meta("og:image:alt"));
+
+    await fetchPreview(app, meta("og:image"));
+  });
+}
 
 void test("self-hosted link previews stay public even with a session and private stars", async (t) => {
   const origin = "https://stars.example.org";
@@ -425,53 +462,20 @@ void test("self-hosted link previews stay public even with a session and private
     },
   });
 
-  const head = await homeHead(app, origin);
+  const head = await pageHead(app, origin);
   const { cookie, rpc } = await signIn(app, origin);
   await rpc.stars.sync();
 
   const library = await rpc.stars.list({ isPrivate: true });
   assert.equal(library.total, 1);
 
-  const signedIn = await homeHead(
+  const signedIn = await pageHead(
     app,
     `${origin}/?ownerLogin=hidden-owner&isPrivate=true`,
     cookie
   );
 
   assert.equal(signedIn.innerHTML, head.innerHTML);
-
-  const meta = (key: string) => {
-    const attribute = key.startsWith("og:") ? "property" : "name";
-
-    const value = single(head, `meta[${attribute}="${key}"]`).getAttribute(
-      "content"
-    );
-
-    assert.ok(value, key);
-
-    return value;
-  };
-
-  assert.equal(meta("og:type"), "website");
-  assert.equal(meta("og:url"), "https://stars.example.org/");
-  assert.equal(
-    meta("og:image"),
-    "https://stars.example.org/social-preview.png"
-  );
-  assert.equal(meta("og:image:width"), "1200");
-  assert.equal(meta("og:image:height"), "630");
-  assert.match(meta("og:image:alt"), /Hoshino.*GitHub stars/u);
-  assert.equal(meta("twitter:card"), "summary_large_image");
-
-  for (const platform of ["og", "twitter"]) {
-    assert.equal(meta(`${platform}:title`), single(head, "title").textContent);
-    assert.equal(meta(`${platform}:description`), meta("description"));
-  }
-
-  assert.equal(meta("twitter:image"), meta("og:image"));
-  assert.equal(meta("twitter:image:alt"), meta("og:image:alt"));
-
-  await fetchPreview(app, meta("og:image"));
 });
 
 async function fetchPreview(app: Miniflare, url: string) {

@@ -101,6 +101,6 @@ After the [custom domain cutover](custom-domain.md) ([#56](https://github.com/fe
 
 [Issue #59](https://github.com/fellipeutaka/hoshino/issues/59)
 
-Keep the home page and social preview crawlable. The server-rendered home must explain how to search, tag and combine filters for GitHub stars. Its canonical link, Open Graph metadata and large-image Twitter card must use the configured public origin, even when visitors use an alias or reload the route. Exclude session data, library details and filter values from metadata.
+Keep the home page, privacy policy and social preview crawlable. The home page must explain how to search, tag and combine filters for GitHub stars. Render a distinct title, description and canonical link for each public page on the server. Canonical links, Open Graph metadata and large-image Twitter cards must use the configured public origin, even when visitors use an alias or reload the route. Exclude session data, library details and filter values from metadata.
 
 Disallow API crawling in `robots.txt` and send `X-Robots-Tag: noindex` on authentication, RPC and library export responses for every path spelling the router accepts. Continue to enforce authentication for private data.
