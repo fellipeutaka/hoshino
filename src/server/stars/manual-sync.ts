@@ -17,7 +17,7 @@ export interface StarredRepo {
 }
 
 export interface GithubAccountSource {
-  getAccessToken: (userId: string) => Promise<string | null>;
+  getAccessToken: (userId: string) => Promise<string>;
 }
 
 export interface GithubStarredRepoSource {
@@ -64,10 +64,6 @@ export function createManualStarSync({
 }: ManualStarSyncDependencies): ManualStarSync {
   return async (userId) => {
     const accessToken = await account.getAccessToken(userId);
-
-    if (!accessToken) {
-      throw new GithubReconnectRequiredError();
-    }
 
     const { repos, partial } = await github.list(accessToken);
     await stars.reconcile(userId, repos, !partial);

@@ -1,3 +1,4 @@
+import type { Account, DBAdapter } from "better-auth";
 import { and, eq, notInArray, sql } from "drizzle-orm";
 import { createMisina } from "misina";
 import { z } from "zod";
@@ -6,7 +7,10 @@ import { db } from "#/db/index.ts";
 import { star } from "#/db/schema.ts";
 import { auth } from "#/server/auth.ts";
 
-import { createManualStarSync } from "./manual-sync.ts";
+import {
+  createManualStarSync,
+  GithubReconnectRequiredError,
+} from "./manual-sync.ts";
 import type {
   GithubAccountSource,
   GithubStarredRepoList,
@@ -363,29 +367,43 @@ async function fetchSponsorshipEligibility(
   return { eligibility, partial };
 }
 
+interface GithubAccountAuth {
+  $context: Promise<{ adapter: Pick<DBAdapter, "findMany"> }>;
+  api: Pick<typeof auth.api, "getAccessToken">;
+}
+
 export function createGithubAccountSource(
-  authServer: typeof auth
+  authServer: GithubAccountAuth
 ): GithubAccountSource {
   return {
     getAccessToken: async (userId) => {
       const { adapter } = await authServer.$context;
-      const account = await adapter.findOne<{ id: string }>({
+      const links = await adapter.findMany<Pick<Account, "id" | "updatedAt">>({
         model: "account",
         where: [
           { field: "userId", value: userId },
           { field: "providerId", value: "github" },
+          { field: "accessToken", operator: "ne", value: null },
         ],
-        select: ["id"],
+        select: ["id", "updatedAt"],
       });
+      const [account] = links.toSorted(
+        (a, b) =>
+          b.updatedAt.getTime() - a.updatedAt.getTime() ||
+          a.id.localeCompare(b.id)
+      );
       if (!account) {
-        return null;
+        throw new GithubReconnectRequiredError();
       }
 
       // Better Auth expects the local account row ID, not GitHub's numeric ID.
       const { accessToken } = await authServer.api.getAccessToken({
         body: { userId, accountId: account.id },
       });
-      return accessToken || null;
+      if (!accessToken) {
+        throw new GithubReconnectRequiredError();
+      }
+      return accessToken;
     },
   };
 }
