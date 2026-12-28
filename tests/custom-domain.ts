@@ -481,6 +481,24 @@ void test("the web manifest offers standard and maskable Hoshino icons", async (
   );
 });
 
+void test("home supports display cutouts, keyboard resizing and pinch zoom", async () => {
+  const page = await worker.dispatchFetch(canonical);
+  const html = await page.text();
+  const [head] = html.split("</head>");
+
+  const viewport =
+    /<meta\b(?=[^>]*\sname="viewport")[^>]*\scontent="(?<value>[^"]+)"/u.exec(
+      head
+    );
+
+  const settings = viewport?.groups?.value ?? "";
+
+  assert.match(settings, /width=device-width/u);
+  assert.match(settings, /viewport-fit=cover/u);
+  assert.match(settings, /interactive-widget=resizes-content/u);
+  assert.doesNotMatch(settings, /user-scalable=no|maximum-scale/u);
+});
+
 void test("the server-rendered home head links the web manifest and matches its theme", async () => {
   const page = await worker.dispatchFetch(canonical, { redirect: "manual" });
   const html = await page.text();

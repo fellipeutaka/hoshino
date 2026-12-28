@@ -56,7 +56,7 @@ export function StarSort({ value, onValueChange }: StarSortProps) {
               <Select.List>
                 {Object.entries(sortLabels).map(([key, label]) => (
                   <Select.Item
-                    className="data-highlighted:bg-accent data-highlighted:text-accent-foreground flex cursor-default items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden select-none"
+                    className="data-highlighted:bg-accent data-highlighted:text-accent-foreground touch:min-h-11 flex cursor-default items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden select-none"
                     key={key}
                     value={key}
                   >

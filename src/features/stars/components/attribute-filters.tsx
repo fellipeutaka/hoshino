@@ -119,7 +119,7 @@ export function AttributeFilters({
             >
               {filterOptions.map((option) => (
                 <label
-                  className="text-muted-foreground inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium"
+                  className="text-muted-foreground touch:min-h-11 inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium"
                   key={option.value}
                 >
                   <RadioGroupItem value={option.value} />
