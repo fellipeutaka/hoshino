@@ -26,6 +26,34 @@ import type { ManualStarSync } from "#/server/stars/manual-sync.ts";
 import { toUserTagSummary } from "#/server/tags/user-tag.ts";
 import type { UserTagSummary } from "#/server/tags/user-tag.ts";
 
+function reportManualSync(
+  outcome:
+    | "success"
+    | "partial"
+    | "github_rate_limited"
+    | "reconnect_required"
+    | "local_throttled"
+    | "service_failure"
+) {
+  console.info({ event: "manual_sync", outcome });
+}
+
+function syncFailureOutcome(error: ORPCError<string, unknown> | undefined) {
+  if (error?.code === "SYNC_COOLDOWN") {
+    return "local_throttled";
+  }
+
+  if (error?.code === "GITHUB_RATE_LIMITED") {
+    return "github_rate_limited";
+  }
+
+  if (error?.code === "PRECONDITION_FAILED") {
+    return "reconnect_required";
+  }
+
+  return "service_failure";
+}
+
 export function createManualSyncProcedure(
   manualStarSync: ManualStarSync = productionManualStarSync
 ) {
@@ -37,9 +65,21 @@ export function createManualSyncProcedure(
         data: z.object({ retryAt: z.iso.datetime().optional() }),
       },
     })
+    .use(async ({ next }) => {
+      try {
+        return await next();
+      } catch (error) {
+        reportManualSync(
+          syncFailureOutcome(error instanceof ORPCError ? error : undefined)
+        );
+        throw error;
+      }
+    })
     .handler(async ({ context, errors }) => {
       try {
         const { count, partial } = await manualStarSync(context.user.id);
+
+        reportManualSync(partial ? "partial" : "success");
 
         return { count, partial };
       } catch (error) {

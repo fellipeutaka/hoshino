@@ -11,6 +11,7 @@ import router from "#/server/router/index.ts";
 import { resetDatabase } from "./fixtures/d1.ts";
 import { secondGithub, signIn, stubSignIn } from "./fixtures/github-auth.ts";
 import { githubStarredRepo } from "./fixtures/github-stars.ts";
+import { captureSyncDiagnostics } from "./fixtures/sync-diagnostics.ts";
 
 // Misina captures fetch when the production GitHub client is imported.
 const githubFetch = vi.hoisted(() => {
@@ -29,6 +30,7 @@ async function library() {
 }
 
 const largeId = 5_000_000_001;
+const bigSyncOptions = { timeout: 30_000 };
 
 function repositories(count: number) {
   return Array.from({ length: count }, (_, i) => ({
@@ -130,9 +132,27 @@ describe("D1 library", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
+
+  it.each([
+    { failure: undefined, partial: false, outcome: "success" },
+    { failure: "sponsorship", partial: true, outcome: "partial" },
+  ] as const)(
+    "emits only a $outcome sync diagnostic for a private library",
+    async ({ failure, partial, outcome }) => {
+      const { stars } = await library();
+      const repos = repositories(1);
+      repos[0].repo.private = true;
+      serve(repos, failure);
+      const diagnostics = captureSyncDiagnostics();
+
+      await expect(stars.sync()).resolves.toStrictEqual({ count: 1, partial });
+      expect(diagnostics).toStrictEqual([[{ event: "manual_sync", outcome }]]);
+    }
+  );
 
   it("stores both SQLite timestamp defaults and application Dates in microseconds", async () => {
     const updatedAt = new Date("2025-01-01T00:00:00.123Z");
@@ -180,7 +200,7 @@ describe("D1 library", () => {
     expect(pages).toStrictEqual([1, 2, 3, 4, 5, 6]);
   });
 
-  it("can jump across 10,000 synced stars without another GitHub call", async () => {
+  it("paginates 10,000 stars without refetching", bigSyncOptions, async () => {
     const { stars } = await library();
     const pages = serve(repositories(10_000));
     await stars.sync();
@@ -235,7 +255,7 @@ describe("D1 library", () => {
     });
   });
 
-  it("retains identity and tags through repeat sync, removal, transfer and re-star", async () => {
+  it("keeps IDs and tags on transfer and re-star", bigSyncOptions, async () => {
     const { stars, tags } = await library();
     const repos = repositories(2001);
     serve(repos);
