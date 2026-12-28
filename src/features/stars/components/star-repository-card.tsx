@@ -1,5 +1,17 @@
+import { StarIcon } from "lucide-react";
+
+import { Item, ItemContent, ItemDescription } from "#/components/ui/item.tsx";
+
+import { LanguageIcon } from "./language-icon.tsx";
 import { RepositoryTagControl } from "./repository-tag-control.tsx";
 import type { RepositoryTagControlProps } from "./repository-tag-control.tsx";
+
+const starCount = new Intl.NumberFormat("en-US");
+
+const repositoryDate = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium",
+  timeZone: "UTC",
+});
 
 export interface StarRepositoryCardProps extends Omit<
   RepositoryTagControlProps,
@@ -8,34 +20,69 @@ export interface StarRepositoryCardProps extends Omit<
   fullName: string;
   htmlUrl: string;
   description: string | null;
+  stargazersCount: number;
+  language: string | null;
+  githubCreatedAt: Date | null;
+  starredAt: Date;
 }
 
 export function StarRepositoryCard({
   fullName,
   htmlUrl,
   description,
+  stargazersCount,
+  language,
+  githubCreatedAt,
+  starredAt,
   ...tagControlProps
 }: StarRepositoryCardProps) {
   return (
-    <li className="border-border bg-card flex w-full list-none flex-wrap items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="line-clamp-1 flex w-fit items-center gap-2 text-sm leading-snug font-medium">
-          <a
-            className="underline-offset-2 hover:underline"
-            href={htmlUrl}
-            rel="noreferrer"
-            target="_blank"
-          >
-            {fullName}
-          </a>
-        </div>
+    <Item className="bg-card list-none" render={<li />} variant="outline">
+      <ItemContent className="min-w-0">
+        <a
+          className="focus-visible:ring-ring w-fit max-w-full rounded-sm leading-snug font-medium wrap-anywhere underline-offset-2 hover:underline focus-visible:ring-2"
+          href={htmlUrl}
+          rel="noreferrer"
+          target="_blank"
+        >
+          {fullName}
+        </a>
         {description && (
-          <p className="text-muted-foreground line-clamp-2 text-left text-sm leading-normal font-normal">
+          <ItemDescription className="wrap-anywhere">
             {description}
-          </p>
+          </ItemDescription>
         )}
+        <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums">
+          <span className="inline-flex items-center gap-1">
+            <StarIcon aria-hidden="true" className="size-3.5" />
+            {starCount.format(stargazersCount)}
+            <span className="sr-only">
+              {stargazersCount === 1 ? " star" : " stars"}
+            </span>
+          </span>
+          {language && (
+            <span className="inline-flex items-center gap-1">
+              <LanguageIcon language={language} />
+              {language}
+            </span>
+          )}
+          {githubCreatedAt && (
+            <span>
+              Created{" "}
+              <time dateTime={githubCreatedAt.toISOString()}>
+                {repositoryDate.format(githubCreatedAt)}
+              </time>
+            </span>
+          )}
+          <span>
+            Starred{" "}
+            <time dateTime={starredAt.toISOString()}>
+              {repositoryDate.format(starredAt)}
+            </time>
+          </span>
+        </div>
         <RepositoryTagControl {...tagControlProps} repositoryName={fullName} />
-      </div>
-    </li>
+      </ItemContent>
+    </Item>
   );
 }

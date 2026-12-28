@@ -13,6 +13,7 @@ export interface StarredRepo {
   isMirror: boolean | null;
   isSponsorable: boolean | null;
   stargazersCount: number;
+  githubCreatedAt: Date | null;
   starredAt: Date;
 }
 

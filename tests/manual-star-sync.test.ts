@@ -116,6 +116,7 @@ const syncedRepo = {
   isMirror: false,
   isSponsorable: null,
   stargazersCount: 7,
+  githubCreatedAt: new Date("2025-06-18T04:45:00Z"),
   starredAt: new Date("2026-08-20T12:00:00.000Z"),
 } satisfies StarredRepo;
 
@@ -368,6 +369,7 @@ describe("Manual Star Sync", () => {
         await Promise.resolve();
 
         const {
+          created_at: _createdAt,
           is_template: _isTemplate,
           mirror_url: _mirrorUrl,
           ...repoWithoutOptionalAttributes
@@ -401,6 +403,7 @@ describe("Manual Star Sync", () => {
       repos: [
         {
           ...syncedRepo,
+          githubCreatedAt: null,
           isTemplate: null,
           isMirror: null,
           isSponsorable: false,

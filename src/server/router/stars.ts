@@ -1,5 +1,18 @@
 import { ORPCError } from "@orpc/server";
-import { and, eq, exists, inArray, notExists, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count as countRows,
+  desc,
+  eq,
+  exists,
+  inArray,
+  isNull,
+  max,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 import { caseFold } from "unicode-case-folding";
 import { z } from "zod";
 
@@ -49,7 +62,18 @@ export function createManualSyncProcedure(
 
 export const sync = createManualSyncProcedure();
 
+const pageSize = 25;
+
 const starsListInputSchema = z.object({
+  page: z
+    .number()
+    .int()
+    .positive()
+    .max(Math.floor(Number.MAX_SAFE_INTEGER / pageSize))
+    .optional(),
+  sort: z
+    .enum(["starred", "stars-desc", "stars-asc", "created-desc", "created-asc"])
+    .optional(),
   search: z.string().trim().optional(),
   ownerLogin: z.string().trim().optional(),
   languages: z
@@ -71,29 +95,38 @@ const starsListInputSchema = z.object({
   isSponsorable: z.boolean().optional(),
 });
 
-type StarRow = Omit<typeof star.$inferSelect, "syncId">;
+type StarRow = Omit<
+  typeof star.$inferSelect,
+  "syncId" | "searchName" | "searchDescription"
+>;
 
 export interface StarListItem extends StarRow {
   tags: UserTagSummary[];
 }
 
-interface ListStarsInput {
-  userId: string;
-  search?: string;
-  ownerLogin?: string;
-  languages?: string[];
-  tagIds?: string[];
-  includeUntagged?: boolean;
-  isPrivate?: boolean;
-  isFork?: boolean;
-  isSource?: boolean;
-  isTemplate?: boolean;
-  isArchived?: boolean;
-  isMirror?: boolean;
-  isSponsorable?: boolean;
+type ListStarsInput = z.infer<typeof starsListInputSchema> & { userId: string };
+
+export type ListStars = (input: ListStarsInput) => Promise<{
+  items: StarListItem[];
+  total: number;
+  pageSize: number;
+}>;
+
+function activeLibrary(userId: string) {
+  return and(eq(star.userId, userId), eq(star.isStarred, true));
 }
 
-type ListStars = (input: ListStarsInput) => Promise<StarListItem[]>;
+// The unique GitHub ID breaks ties in the same direction as the index scan.
+const starOrder = {
+  starred: [desc(star.starredAt), desc(star.githubRepoId)],
+  "stars-desc": [desc(star.stargazersCount), desc(star.githubRepoId)],
+  "stars-asc": [asc(star.stargazersCount), asc(star.githubRepoId)],
+  "created-desc": [desc(star.githubCreatedAt), desc(star.githubRepoId)],
+  "created-asc": [
+    sql`${asc(star.githubCreatedAt)} nulls last`,
+    asc(star.githubRepoId),
+  ],
+};
 
 // Each selection occupies one of D1's 100 parameters, regardless of length.
 function selectedValues(values: string[]) {
@@ -104,7 +137,37 @@ function includesSearchTerm(text: string | null, term: string) {
   return text !== null && caseFold(text.normalize()).includes(term);
 }
 
+// SQLite LIKE only folds ASCII. Sync stores normalized, case-folded fields
+// for literal instr() searches. Only pre-migration rows need Worker folding.
+async function searchFilter(userId: string, search: string) {
+  const term = caseFold(search.normalize());
+
+  const legacy = await db
+    .select({ id: star.id, name: star.name, description: star.description })
+    .from(star)
+    .where(and(activeLibrary(userId), isNull(star.searchName)));
+
+  const matchingIds = legacy.flatMap(({ id, name, description }) =>
+    includesSearchTerm(name, term) || includesSearchTerm(description, term)
+      ? [id]
+      : []
+  );
+
+  return or(
+    sql`instr(${star.searchName}, ${term}) > 0`,
+    sql`instr(${star.searchDescription}, ${term}) > 0`,
+    matchingIds.length
+      ? and(
+          isNull(star.searchName),
+          inArray(star.id, selectedValues(matchingIds))
+        )
+      : undefined
+  );
+}
+
 const listStarsFromDatabase: ListStars = async ({
+  page = 1,
+  sort = "starred",
   userId,
   search,
   ownerLogin,
@@ -149,53 +212,52 @@ const listStarsFromDatabase: ListStars = async ({
         )
       : undefined;
 
-  const stars = await db.query.star.findMany({
-    columns: { syncId: false },
-    where: and(
-      eq(star.userId, userId),
-      eq(star.isStarred, true),
-      ownerLogin ? eq(star.ownerLogin, ownerLogin) : undefined,
-      languages?.length
-        ? inArray(star.language, selectedValues(languages))
-        : undefined,
-      tagFilter,
-      isPrivate === undefined ? undefined : eq(star.isPrivate, isPrivate),
-      isFork === undefined ? undefined : eq(star.isFork, isFork),
-      isSource === undefined ? undefined : eq(star.isFork, !isSource),
-      isTemplate === undefined ? undefined : eq(star.isTemplate, isTemplate),
-      isArchived === undefined ? undefined : eq(star.isArchived, isArchived),
-      isMirror === undefined ? undefined : eq(star.isMirror, isMirror),
-      isSponsorable === undefined
-        ? undefined
-        : eq(star.isSponsorable, isSponsorable)
-    ),
-    with: {
-      tagAssignments: {
-        where: eq(starTag.userId, userId),
-        with: {
-          tag: true,
+  const where = and(
+    activeLibrary(userId),
+    search ? await searchFilter(userId, search) : undefined,
+    ownerLogin ? eq(star.ownerLogin, ownerLogin) : undefined,
+    languages?.length
+      ? inArray(star.language, selectedValues(languages))
+      : undefined,
+    tagFilter,
+    isPrivate === undefined ? undefined : eq(star.isPrivate, isPrivate),
+    isFork === undefined ? undefined : eq(star.isFork, isFork),
+    isSource === undefined ? undefined : eq(star.isFork, !isSource),
+    isTemplate === undefined ? undefined : eq(star.isTemplate, isTemplate),
+    isArchived === undefined ? undefined : eq(star.isArchived, isArchived),
+    isMirror === undefined ? undefined : eq(star.isMirror, isMirror),
+    isSponsorable === undefined
+      ? undefined
+      : eq(star.isSponsorable, isSponsorable)
+  );
+
+  // Read the count and page in the same D1 transaction, including when a sync
+  // or tag change has just removed the last item from the requested page.
+  const [[{ total }], stars] = await db.batch([
+    db.select({ total: countRows() }).from(star).where(where),
+    db.query.star.findMany({
+      columns: { syncId: false, searchName: false, searchDescription: false },
+      where,
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
+      orderBy: starOrder[sort],
+      with: {
+        tagAssignments: {
+          where: eq(starTag.userId, userId),
+          with: {
+            tag: true,
+          },
         },
       },
-    },
-    orderBy: (fields, { desc }) => desc(fields.starredAt),
-  });
+    }),
+  ]);
 
-  // SQLite LIKE folds ASCII only and D1 limits pattern length. Apply literal
-  // Unicode search in the Worker after D1 has scoped and filtered the library.
-  const term = search && caseFold(search.normalize());
-
-  const matches = term
-    ? stars.filter(
-        ({ name, description }) =>
-          includesSearchTerm(name, term) ||
-          includesSearchTerm(description, term)
-      )
-    : stars;
-
-  return matches.map(({ tagAssignments, ...starRow }) => ({
+  const items = stars.map(({ tagAssignments, ...starRow }) => ({
     ...starRow,
     tags: tagAssignments.map(({ tag }) => toUserTagSummary(tag)),
   }));
+
+  return { items, total, pageSize };
 };
 
 // FR-003: full-text search — repos by name/description, scoped to the caller's stars.
@@ -213,7 +275,38 @@ export function createListProcedure(
 
 export const list = createListProcedure();
 
+// Filter options describe the entire active library, independently of the page.
+export const facets = authorized.handler(async ({ context }) => {
+  const where = activeLibrary(context.user.id);
+
+  const [owners, languages, [{ lastSyncedAt }]] = await db.batch([
+    db
+      .selectDistinct({ owner: star.ownerLogin })
+      .from(star)
+      .where(where)
+      .orderBy(asc(star.ownerLogin)),
+    db
+      .selectDistinct({ language: star.language })
+      .from(star)
+      .where(where)
+      .orderBy(asc(star.language)),
+    db
+      .select({ lastSyncedAt: max(star.syncedAt) })
+      .from(star)
+      .where(where),
+  ]);
+
+  return {
+    owners: owners.map(({ owner }) => owner),
+    languages: languages.flatMap(({ language }) =>
+      language ? [language] : []
+    ),
+    lastSyncedAt,
+  };
+});
+
 export default {
+  facets,
   sync,
   list,
 };

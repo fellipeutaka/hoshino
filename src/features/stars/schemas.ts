@@ -1,6 +1,18 @@
 import { z } from "zod";
 
+const starSortSchema = z.enum([
+  "starred",
+  "stars-desc",
+  "stars-asc",
+  "created-desc",
+  "created-asc",
+]);
+
+export type StarSortValue = z.infer<typeof starSortSchema>;
+
 export const starsListInputSchema = z.object({
+  page: z.int().positive().optional(),
+  sort: starSortSchema.optional(),
   search: z.string().trim().optional(),
   // FR-004: filter by repo owner/organization
   ownerLogin: z.string().trim().optional(),
