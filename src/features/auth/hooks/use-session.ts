@@ -5,20 +5,30 @@ import { flushSync } from "react-dom";
 
 import { authClient } from "#/lib/auth-client.ts";
 
+import { usePublicAnalytics } from "./use-public-analytics.ts";
+
 type SessionState = Pick<ReturnType<typeof authClient.useSession>, "data">;
 
 export function useSession() {
   const queryClient = useQueryClient();
 
-  const { data, error, isPending, isRefetching, refetch } =
-    authClient.useSession();
+  const session = authClient.useSession();
+  const { error, refetch } = session;
 
-  const [isInitialCheck, setIsInitialCheck] = useState(isPending);
+  const [isInitialCheck, setIsInitialCheck] = useState(session.isPending);
   const [suspended, setSuspended] = useState(false);
+  const isChecking = suspended || session.isPending || session.isRefetching;
+
+  const { reload, scriptPending } = usePublicAnalytics({
+    ...session,
+    isPending: isChecking,
+  });
+
+  const data = reload ? null : session.data;
 
   // Better Auth marks anonymous refreshes as pending again. Keep the public
   // page mounted after the first check, but always reverify retained accounts.
-  if (isInitialCheck && !isPending) {
+  if (isInitialCheck && !session.isPending) {
     setIsInitialCheck(false);
   }
 
@@ -83,9 +93,8 @@ export function useSession() {
     retainedUserId: data?.user.id,
     user: error ? undefined : data?.user,
     sessionId: error ? undefined : data?.session.id,
-    isPending:
-      isInitialCheck ||
-      (data !== null && (suspended || isPending || isRefetching)),
+    isPending: reload || isInitialCheck || (data !== null && isChecking),
+    scriptPending,
     retry: error ? refetch : undefined,
   };
 }
