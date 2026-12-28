@@ -2,7 +2,7 @@ import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { userTag } from "#/db/schema.ts";
-import { auth } from "#/lib/auth.ts";
+import { auth } from "#/server/auth.ts";
 import {
   createCreateProcedure,
   createDeleteProcedure,

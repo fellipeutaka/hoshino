@@ -50,6 +50,13 @@ export interface ManualStarSyncResult {
 
 export type ManualStarSync = (userId: string) => Promise<ManualStarSyncResult>;
 
+export class GithubReconnectRequiredError extends Error {
+  constructor() {
+    super("Sign out and sign in with GitHub again to reconnect your account.");
+    this.name = "GithubReconnectRequiredError";
+  }
+}
+
 export function createManualStarSync({
   account,
   github,
@@ -59,7 +66,7 @@ export function createManualStarSync({
     const accessToken = await account.getAccessToken(userId);
 
     if (!accessToken) {
-      throw new Error("No GitHub account connected");
+      throw new GithubReconnectRequiredError();
     }
 
     const { repos, partial } = await github.list(accessToken);

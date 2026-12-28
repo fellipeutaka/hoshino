@@ -7,7 +7,7 @@ import { runDurableObjectAlarm } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { auth } from "#/lib/auth.ts";
+import { auth } from "#/server/auth.ts";
 import { secondaryStorage } from "#/server/secondary-storage.ts";
 
 describe("Better Auth secondary storage", () => {

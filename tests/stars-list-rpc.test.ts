@@ -1,7 +1,7 @@
 import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { auth } from "#/lib/auth.ts";
+import { auth } from "#/server/auth.ts";
 import { createListProcedure } from "#/server/router/stars.ts";
 import type { StarListItem } from "#/server/router/stars.ts";
 

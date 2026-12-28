@@ -425,7 +425,7 @@ describe("Manual Star Sync", () => {
     expect(readCatalog()).toStrictEqual([syncedRepo]);
   });
 
-  it("leaves the previous catalog untouched when a later page request fails", async () => {
+  it("hides request credentials and leaves the previous catalog untouched when a later page fails", async () => {
     const persistedCatalog: StarredRepo[] = [syncedRepo];
     const readCatalog = () => [...persistedCatalog];
     let persistenceCalls = 0;
@@ -437,7 +437,7 @@ describe("Manual Star Sync", () => {
           requestedUrls.push(url);
 
           if (requestedUrls.length === 2) {
-            throw new Error("GitHub connection lost");
+            throw new Error("Network failure with Bearer server-only-token");
           }
 
           await Promise.resolve();
@@ -455,7 +455,7 @@ describe("Manual Star Sync", () => {
       }
     );
 
-    await expect(sync("user-123")).rejects.toThrow("GitHub connection lost");
+    await expect(sync("user-123")).rejects.toThrow(/^GitHub connection lost$/u);
 
     expect(requestedUrls).toHaveLength(2);
     expect(persistenceCalls).toBe(0);
@@ -476,7 +476,7 @@ describe("Manual Star Sync", () => {
         { message: "upstream failure" },
         {
           status: 500,
-          statusText: "Internal Server Error",
+          statusText: "Upstream error with Bearer server-only-token",
         }
       ),
     ];
@@ -503,7 +503,7 @@ describe("Manual Star Sync", () => {
     );
 
     await expect(sync("user-123")).rejects.toThrow(
-      "GitHub API request failed: 500 Internal Server Error"
+      /^GitHub API request failed: 500$/u
     );
 
     expect(requestCount).toBe(2);
