@@ -2,9 +2,9 @@ import { Link } from "@tanstack/react-router";
 
 export function PrivacyPolicy() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-8 px-4 py-6 leading-7 sm:px-6 lg:py-10">
+    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-8 px-4 py-6 sm:px-6 lg:py-10">
       <header className="border-border space-y-3 border-b pb-6">
-        <Link className="underline underline-offset-4" to="/">
+        <Link className="text-primary underline underline-offset-4" to="/">
           Back to Hoshino
         </Link>
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
@@ -92,7 +92,7 @@ export function PrivacyPolicy() {
         <p>
           To stop future GitHub access, revoke Hoshino in{" "}
           <a
-            className="underline underline-offset-4"
+            className="text-primary underline underline-offset-4"
             href="https://github.com/settings/applications"
             rel="noreferrer"
           >
@@ -109,6 +109,10 @@ export function PrivacyPolicy() {
           all sessions and removes your profile, stored credentials, active and
           inactive repositories, tags and assignments from D1. Signing in again
           starts an empty library.
+        </p>
+        <p>
+          If Hoshino can’t confirm deletion, your data may remain. You may need
+          to sign in again to check your account and retry deletion.
         </p>
         <p>
           Deletion leaves your GitHub account, repositories, stars and OAuth
@@ -128,14 +132,31 @@ export function PrivacyPolicy() {
         <p>
           AuthStorage, a Cloudflare Durable Object backed by SQLite, stores
           sessions with a copy of your profile, IP address and browser details
-          when available. It also holds temporary sign-in checks and request
-          limits, including the sync cooldown.
+          when available.
         </p>
         <p>
+          The following AuthStorage records can outlast account deletion until
+          they expire.
+        </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            The sign-in verification record is separate from the five-minute
+            cookie and lasts up to 10 minutes.
+          </li>
+          <li>
+            Authentication rate limit counters expire after 10 or 60 seconds,
+            depending on the endpoint.
+          </li>
+          <li>
+            The per-user sync cooldown lasts 60 seconds by default and can be
+            configured for up to 24 hours.
+          </li>
+        </ul>
+        <p>
           When deletion starts, AuthStorage blocks new sessions for the old
-          account for one minute. It keeps the internal account ID and a cutoff
-          time for seven more days to reject old sessions. Expired entries are
-          ignored and scheduled for removal.
+          account for up to one minute. It keeps the internal account ID and a
+          cutoff time for seven more days to reject old sessions. Expired
+          entries are ignored and scheduled for removal.
         </p>
       </section>
 
@@ -157,7 +178,7 @@ export function PrivacyPolicy() {
       <footer className="border-border border-t pt-6">
         For privacy questions or help with your data, email{" "}
         <a
-          className="wrap-anywhere underline underline-offset-4"
+          className="text-primary wrap-anywhere underline underline-offset-4"
           href="mailto:fellipeutaka@gmail.com"
         >
           fellipeutaka@gmail.com

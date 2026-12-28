@@ -3,18 +3,13 @@
 import { createORPCClient } from "@orpc/client";
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  createRouter,
-  createRootRoute,
-  createMemoryHistory,
-  RouterContextProvider,
-} from "@tanstack/react-router";
-import { act, cleanup, render, screen } from "@testing-library/react";
-import { createElement } from "react";
+import { act, cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { authClient } from "#/lib/auth-client.ts";
 import { Route } from "#/routes/index.tsx";
+
+import { renderRoute } from "./render-route.tsx";
 
 // Better Auth captures fetch when creating the client.
 const request = vi.hoisted(() => {
@@ -71,26 +66,15 @@ describe("home route header", () => {
       .mockResolvedValueOnce(Response.json({ success: true }))
       .mockResolvedValueOnce(Response.json(null));
 
-    if (!Route.options.component) {
-      throw new Error("Missing home route component");
-    }
-
     const client = new QueryClient({
       defaultOptions: { queries: { enabled: false } },
     });
 
-    const router = createRouter({
-      routeTree: createRootRoute(),
-      history: createMemoryHistory(),
+    renderRoute("/", Route, {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
     });
-
-    render(
-      <QueryClientProvider client={client}>
-        <RouterContextProvider router={router}>
-          {createElement(Route.options.component)}
-        </RouterContextProvider>
-      </QueryClientProvider>
-    );
 
     sourceLink().focus();
 

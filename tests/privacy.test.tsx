@@ -1,32 +1,14 @@
 // @vitest-environment jsdom
 
-import {
-  createRouter,
-  createRootRoute,
-  createMemoryHistory,
-  RouterContextProvider,
-} from "@tanstack/react-router";
-import { cleanup, render, screen } from "@testing-library/react";
-import { createElement } from "react";
+import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { Route } from "#/routes/privacy.tsx";
 
+import { renderRoute } from "./render-route.tsx";
+
 function readPolicy() {
-  if (!Route.options.component) {
-    throw new Error("Missing privacy route component");
-  }
-
-  const router = createRouter({
-    routeTree: createRootRoute(),
-    history: createMemoryHistory({ initialEntries: ["/privacy"] }),
-  });
-
-  render(
-    <RouterContextProvider router={router}>
-      {createElement(Route.options.component)}
-    </RouterContextProvider>
-  );
+  renderRoute("/privacy", Route);
 }
 
 describe("public privacy policy", () => {
@@ -68,6 +50,30 @@ describe("public privacy policy", () => {
         .getByRole("link", { name: "GitHub’s authorized OAuth apps" })
         .getAttribute("href")
     ).toBe("https://github.com/settings/applications");
+  });
+
+  it("explains the sign-in delay and how to retry an unconfirmed deletion", () => {
+    readPolicy();
+
+    expect(screen.getByText(/new sessions.*up to one minute/iu)).toBeDefined();
+    expect(
+      screen.getByText(/data may remain.*may need to sign in again.*retry/iu)
+    ).toBeDefined();
+  });
+
+  it("distinguishes the sign-in cookie from temporary records that can outlast deletion", () => {
+    readPolicy();
+
+    expect(
+      screen.getByText(/verification.*five-minute cookie.*up to 10 minutes/iu)
+    ).toBeDefined();
+    expect(screen.getByText(/counters.*10 or 60 seconds/iu)).toBeDefined();
+    expect(
+      screen.getByText(/sync cooldown.*60 seconds by default.*24 hours/iu)
+    ).toBeDefined();
+    expect(
+      screen.getByText(/records can outlast account deletion/iu)
+    ).toBeDefined();
   });
 
   it("distinguishes Cloudflare recovery windows for library and session data", () => {
