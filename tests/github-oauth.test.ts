@@ -14,7 +14,10 @@ import {
   createGithubAccountSource,
   createGithubStarredRepoSource,
 } from "#/server/stars/manual-sync-adapters.ts";
-import { createManualStarSync } from "#/server/stars/manual-sync.ts";
+import {
+  createManualStarSync,
+  GithubReconnectRequiredError,
+} from "#/server/stars/manual-sync.ts";
 import type { StarRepository } from "#/server/stars/manual-sync.ts";
 
 const accounts: Account[] = [];
@@ -23,21 +26,30 @@ const testAuth = createAuth({ database: memoryAdapter(store) });
 
 const accessToken = "synthetic-github-access";
 const refreshToken = "synthetic-github-refresh";
+const rotatedAccess = "rotated-synthetic-access";
+const rotatedRefresh = "rotated-synthetic-refresh";
 const email = "alice@example.com";
+const firstGithub = { id: 123, login: "alice", accessToken, refreshToken };
+const secondGithub = {
+  id: 456,
+  login: "alice-work",
+  accessToken: "second-synthetic-access",
+  refreshToken: "second-synthetic-refresh",
+};
 
-function githubResponse(input: RequestInfo | URL) {
+function githubResponse(input: RequestInfo | URL, github = firstGithub) {
   const url = input instanceof Request ? input.url : String(input);
   switch (url) {
     case "https://github.com/login/oauth/access_token": {
       return Response.json({
-        access_token: accessToken,
-        refresh_token: refreshToken,
+        access_token: github.accessToken,
+        refresh_token: github.refreshToken,
         scope: "repo",
         token_type: "bearer",
       });
     }
     case "https://api.github.com/user": {
-      return Response.json({ id: 123, login: "alice", email });
+      return Response.json({ id: github.id, login: github.login, email });
     }
     case "https://api.github.com/user/emails": {
       return Response.json([{ email, verified: true, primary: true }]);
@@ -57,6 +69,24 @@ function cookies(response: Response) {
     .getSetCookie()
     .map((cookie) => cookie.split(";")[0])
     .join("; ");
+}
+
+async function expectNoCredentials(response: Response) {
+  const output =
+    JSON.stringify([...response.headers]) + (await response.clone().text());
+  for (const secret of [
+    accessToken,
+    refreshToken,
+    rotatedAccess,
+    rotatedRefresh,
+    secondGithub.accessToken,
+    secondGithub.refreshToken,
+    env.GITHUB_CLIENT_SECRET,
+    env.BETTER_AUTH_SECRET,
+  ]) {
+    expect(output).not.toContain(secret);
+  }
+  expect(cookies(response)).not.toContain("account_data");
 }
 
 function starredRepo(id: number, isPrivate: boolean) {
@@ -97,13 +127,7 @@ async function request(
       body: JSON.stringify(body),
     })
   );
-  const output =
-    JSON.stringify([...response.headers]) + (await response.clone().text());
-  expect(output).not.toContain(accessToken);
-  expect(output).not.toContain(refreshToken);
-  expect(output).not.toContain(env.GITHUB_CLIENT_SECRET);
-  expect(output).not.toContain(env.BETTER_AUTH_SECRET);
-  expect(cookies(response)).not.toContain("account_data");
+  await expectNoCredentials(response);
   return response;
 }
 
@@ -125,6 +149,23 @@ async function signIn() {
   const callback = await callbackRequest();
   expect(callback.headers.get("location")).toBe("/");
   return cookies(callback);
+}
+
+async function signInWithTwoGithubAccounts() {
+  const firstCookie = await signIn();
+  await request("sign-out", firstCookie, {});
+  vi.stubGlobal(
+    "fetch",
+    async (input: RequestInfo | URL) =>
+      await Promise.resolve(githubResponse(input, secondGithub))
+  );
+  const secondCookie = await signIn();
+  const [first] = store.account;
+  expect(store.account).toMatchObject([
+    { accountId: "123", userId: first.userId },
+    { accountId: "456", userId: first.userId },
+  ]);
+  return secondCookie;
 }
 
 async function syncRequest(cookie: string, expectedAccess = accessToken) {
@@ -167,11 +208,7 @@ async function syncRequest(cookie: string, expectedAccess = accessToken) {
   if (!result.matched) {
     throw new Error("Sync route missing");
   }
-  const output =
-    JSON.stringify([...result.response.headers]) +
-    (await result.response.clone().text());
-  expect(output).not.toContain(expectedAccess);
-  expect(output).not.toContain(refreshToken);
+  await expectNoCredentials(result.response);
   return { response: result.response, reconcile };
 }
 
@@ -256,6 +293,13 @@ describe("GitHub OAuth", () => {
     );
   });
 
+  it("requires a reconnect when the user has no GitHub link", async () => {
+    const source = createGithubAccountSource(testAuth);
+    await expect(source.getAccessToken("unlinked-user")).rejects.toBeInstanceOf(
+      GithubReconnectRequiredError
+    );
+  });
+
   it("tells users with cleared credentials how to reconnect and reuses their account", async () => {
     const cookie = await signIn();
     const [account] = store.account;
@@ -280,6 +324,44 @@ describe("GitHub OAuth", () => {
     expect(synced.response.ok).toBeTruthy();
   });
 
+  it("syncs with the most recently updated connected GitHub account", async () => {
+    const cookie = await signInWithTwoGithubAccounts();
+    store.account[0].updatedAt = new Date(0);
+    const { response } = await syncRequest(cookie, secondGithub.accessToken);
+    await expect(response.json()).resolves.toStrictEqual({
+      json: { count: 2, partial: false },
+    });
+  });
+
+  it("breaks ties between equally recent GitHub links by local account ID", async () => {
+    const cookie = await signInWithTwoGithubAccounts();
+    const [first, second] = store.account;
+    first.id = "z-link";
+    second.id = "a-link";
+    first.updatedAt = second.updatedAt;
+    const { response } = await syncRequest(cookie, secondGithub.accessToken);
+    expect(response.status).toBe(200);
+  });
+
+  it("syncs after reconnecting the second GitHub account linked to the same verified email", async () => {
+    const secondCookie = await signInWithTwoGithubAccounts();
+    await request("sign-out", secondCookie, {});
+    for (const account of store.account) {
+      account.accessToken = null;
+      account.refreshToken = null;
+    }
+
+    const cookie = await signIn();
+    // A newer timestamp on the cleared link must not make it eligible.
+    store.account[0].updatedAt = new Date(
+      store.account[1].updatedAt.getTime() + 1
+    );
+    const { response } = await syncRequest(cookie, secondGithub.accessToken);
+    await expect(response.json()).resolves.toStrictEqual({
+      json: { count: 2, partial: false },
+    });
+  });
+
   it("does not log or redirect with a token exchange error body", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal(
@@ -302,8 +384,6 @@ describe("GitHub OAuth", () => {
     const cookie = await signIn();
     const [account] = store.account;
     account.accessTokenExpiresAt = new Date(0);
-    const rotatedRefresh = "rotated-synthetic-refresh";
-    const rotatedAccess = "rotated-synthetic-access";
     const exchange = async (_input: RequestInfo | URL, init: RequestInit) => {
       if (
         !(init.body instanceof URLSearchParams) ||
