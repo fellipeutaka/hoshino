@@ -21,32 +21,36 @@ test.after(async () => {
   await browser.close();
 });
 
+function isAppRequest(request: Request, origin: string) {
+  const url = new URL(request.url());
+
+  return url.origin === origin && !url.pathname.startsWith("/cdn-cgi/");
+}
+
 async function visit(t: TestContext, origin = canonical) {
   const context = await browser.newContext({ serviceWorkers: "block" });
   const page = await context.newPage();
   t.after(async () => {
+    // Finish intercepted Worker fetches before the test disposes Miniflare.
+    await context.unrouteAll({ behavior: "wait" });
     await context.close();
   });
   const app = await startWorker(origin, t);
   page.setDefaultTimeout(10_000);
   const analytics: Request[] = [];
   page.on("request", (request) => {
-    const url = new URL(request.url());
-
-    if (request.url().startsWith("https://github.com/login/oauth/authorize?")) {
-      return;
-    }
-
-    if (url.origin !== origin || url.pathname.startsWith("/cdn-cgi/")) {
+    if (
+      !isAppRequest(request, origin) &&
+      !request.url().startsWith("https://github.com/login/oauth/authorize?")
+    ) {
       analytics.push(request);
     }
   });
 
-  await page.context().route("**/*", async (route) => {
+  await context.route("**/*", async (route) => {
     const request = route.request();
-    const url = new URL(request.url());
 
-    if (url.origin === origin && !url.pathname.startsWith("/cdn-cgi/")) {
+    if (isAppRequest(request, origin)) {
       const response = await app.dispatchFetch(request.url(), {
         method: request.method(),
         headers: await request.allHeaders(),
@@ -96,14 +100,27 @@ async function visit(t: TestContext, origin = canonical) {
   return { page, analytics };
 }
 
+async function waitForSignedOut(page: Page) {
+  await page.getByRole("button", { name: "Sign in with GitHub" }).waitFor();
+  await page.waitForLoadState("networkidle");
+}
+
+async function visitPolicyAndReturn(page: Page) {
+  const landing = await page.evaluate(() => performance.timeOrigin);
+  await page.getByRole("link", { name: "Privacy policy" }).click();
+  await page.getByRole("link", { name: "Back to Hoshino" }).click();
+  await waitForSignedOut(page);
+  assert.equal(await page.evaluate(() => performance.timeOrigin), landing);
+}
+
 void test(
   "a build without explicit activation stays silent on the canonical host",
   { skip: Boolean(beacon) },
   async (t) => {
     const { page, analytics } = await visit(t);
     await page.goto(canonical);
-    await page.getByRole("button", { name: "Sign in with GitHub" }).waitFor();
-    await page.waitForLoadState("networkidle");
+    await waitForSignedOut(page);
+    await visitPolicyAndReturn(page);
     assert.deepEqual(
       analytics.map((r) => r.url()),
       []
@@ -117,20 +134,24 @@ void test(
   async (t) => {
     const { page, analytics } = await visit(t);
     await page.goto(canonical, { referer: "https://github.com/" });
-    await page.getByRole("button", { name: "Sign in with GitHub" }).waitFor();
-    await page.waitForLoadState("networkidle");
+    await waitForSignedOut(page);
     assert.deepEqual(
       analytics.map((r) => r.url()),
       [script, rum]
     );
 
-    for (const request of analytics) {
-      assert.equal(request.headers().referer, `${canonical}/`);
-      assert.equal(request.headers().cookie, undefined);
+    const headers = await Promise.all(
+      analytics.map(async (request) => await request.allHeaders())
+    );
+
+    for (const { referer, cookie } of headers) {
+      assert.equal(referer, `${canonical}/`);
+      assert.equal(cookie, undefined);
     }
 
     assert.partialDeepStrictEqual(analytics[1].postDataJSON(), {
       location: `${canonical}/`,
+      eventType: 1,
       referrer: "https://github.com/",
       siteToken: "0123456789abcdef0123456789abcdef",
       timingsV2: {},
@@ -139,17 +160,57 @@ void test(
 );
 
 void test(
+  "opening the policy before the script arrives never reports a policy load",
+  { skip: !beacon },
+  async (t) => {
+    const { page, analytics } = await visit(t);
+    const back = page.getByRole("link", { name: "Back to Hoshino" });
+    await page.route(script, async (route) => {
+      await back.waitFor();
+      await route.fallback();
+    });
+    await Promise.all([
+      page.waitForRequest(script),
+      page.goto(canonical, { waitUntil: "domcontentloaded" }),
+    ]);
+    await page.getByRole("link", { name: "Privacy policy" }).press("Enter");
+    await back.waitFor();
+    await page.waitForLoadState("networkidle");
+    assert.deepEqual(
+      analytics.map((request) => request.url()),
+      [script]
+    );
+  }
+);
+
+for (const failure of ["failed", "blockedbyclient"] as const) {
+  void test(
+    `public navigation stays in the same document on script error (${failure})`,
+    { skip: !beacon },
+    async (t) => {
+      const { page, analytics } = await visit(t);
+      await page.route(script, async (route) => {
+        await route.abort(failure);
+      });
+      await page.goto(canonical);
+      await waitForSignedOut(page);
+      await visitPolicyAndReturn(page);
+      assert.deepEqual(
+        analytics.map((request) => request.url()),
+        [script]
+      );
+    }
+  );
+}
+
+void test(
   "public navigation and hiding the page report one load and its vitals",
   { skip: !beacon },
   async (t) => {
     const { page, analytics } = await visit(t);
     await page.goto(canonical);
-    await page.getByRole("button", { name: "Sign in with GitHub" }).waitFor();
-    await page.waitForLoadState("networkidle");
-    await page.getByRole("link", { name: "Privacy policy" }).click();
-    await page.getByRole("link", { name: "Back to Hoshino" }).click();
-    await page.getByRole("button", { name: "Sign in with GitHub" }).waitFor();
-    await page.waitForLoadState("networkidle");
+    await waitForSignedOut(page);
+    await visitPolicyAndReturn(page);
     await Promise.all([
       page.waitForRequest(rum),
       page.evaluate(() => {
@@ -198,8 +259,7 @@ for (const [name, url, referer] of [
       await page.getByRole("link", { name: "Back to Hoshino" }).click();
     }
 
-    await page.getByRole("button", { name: "Sign in with GitHub" }).waitFor();
-    await page.waitForLoadState("networkidle");
+    await waitForSignedOut(page);
     assert.deepEqual(
       analytics.map((r) => r.url()),
       []
@@ -239,7 +299,7 @@ for (const mode of ["allowed", "blocked"]) {
       }
 
       await page.goto(canonical);
-      await page.waitForLoadState("networkidle");
+      await waitForSignedOut(page);
       await signIn(page);
       const publicRequests = analytics.length;
       assert.equal(analytics[0].url(), script);
@@ -261,8 +321,7 @@ for (const mode of ["allowed", "blocked"]) {
       await page.getByRole("link", { name: "Back to Hoshino" }).click();
       await page.goto(canonical);
       await page.getByRole("button", { name: "Sign out (alice)" }).click();
-      await page.getByRole("button", { name: "Sign in with GitHub" }).waitFor();
-      await page.waitForLoadState("networkidle");
+      await waitForSignedOut(page);
       assert.equal(analytics.length, publicRequests);
 
       const requests = await Promise.all(
@@ -287,7 +346,7 @@ void test(
   async (t) => {
     const { page, analytics } = await visit(t);
     await page.goto(canonical);
-    await page.waitForLoadState("networkidle");
+    await waitForSignedOut(page);
     const landing = await page.evaluate(() => performance.timeOrigin);
     const other = await page.context().newPage();
     await other.goto(`${canonical}/?other-tab`);

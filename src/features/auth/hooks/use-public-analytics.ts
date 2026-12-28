@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import type { authClient } from "#/lib/auth-client.ts";
 
@@ -29,6 +29,26 @@ function isPublicLanding() {
   );
 }
 
+function loadBeacon(onSettled: () => void) {
+  const script = document.createElement("script");
+  script.src = "https://static.cloudflareinsights.com/beacon.min.js";
+  script.type = "module";
+  script.crossOrigin = "anonymous";
+  script.integrity =
+    "sha384-DSBfgE0somecFTMgit0M4sNXN8O0JQ/LGM3DGGPVvgXIPZvW+H1zSYjc6O83LLBv";
+  script.dataset.cfBeacon = JSON.stringify({ token, spa: false });
+
+  function settle() {
+    script.removeEventListener("load", settle);
+    script.removeEventListener("error", settle);
+    onSettled();
+  }
+
+  script.addEventListener("load", settle);
+  script.addEventListener("error", settle);
+  document.head.insertBefore(script, null);
+}
+
 // A document which has shown a library must stay unmeasured even after logout.
 let measurement: "undecided" | "skipped" | "started" = "undecided";
 
@@ -37,6 +57,25 @@ export function usePublicAnalytics({
   error,
   isPending,
 }: ReturnType<typeof authClient.useSession>) {
+  const [scriptSettled, setScriptSettled] = useState(
+    () => measurement !== "undecided"
+  );
+
+  const eligible =
+    measurement === "undecided" &&
+    import.meta.env.PROD &&
+    import.meta.env.MODE === "production" &&
+    Boolean(token) &&
+    !isPending &&
+    !error &&
+    data === null &&
+    isPublicLanding();
+
+  // The beacon reads the current URL when it executes. Use a new document
+  // for navigation until the script has loaded or failed.
+  const scriptPending =
+    !scriptSettled && (measurement === "started" || eligible);
+
   // Removing a script cannot remove its observers. Never render private
   // content here, even when a different tab establishes the session.
   const reload = measurement === "started" && Boolean(data);
@@ -53,27 +92,16 @@ export function usePublicAnalytics({
 
     measurement = "skipped";
 
-    if (
-      !import.meta.env.PROD ||
-      import.meta.env.MODE !== "production" ||
-      !token ||
-      error ||
-      data !== null ||
-      !isPublicLanding()
-    ) {
+    // Navigation can change the URL between render and this effect.
+    if (!eligible || location.href !== home) {
       return;
     }
 
-    const script = document.createElement("script");
-    script.src = "https://static.cloudflareinsights.com/beacon.min.js";
-    script.type = "module";
-    script.crossOrigin = "anonymous";
-    script.integrity =
-      "sha384-DSBfgE0somecFTMgit0M4sNXN8O0JQ/LGM3DGGPVvgXIPZvW+H1zSYjc6O83LLBv";
-    script.dataset.cfBeacon = JSON.stringify({ token, spa: false });
     measurement = "started";
-    document.head.insertBefore(script, null);
-  }, [isPending, data, error]);
+    loadBeacon(() => {
+      setScriptSettled(true);
+    });
+  }, [isPending, eligible]);
 
-  return reload;
+  return { reload, scriptPending };
 }

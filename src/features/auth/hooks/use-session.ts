@@ -16,7 +16,12 @@ export function useSession() {
   const { error, refetch } = session;
   const [suspended, setSuspended] = useState(false);
   const isPending = suspended || session.isPending || session.isRefetching;
-  const reload = usePublicAnalytics({ ...session, isPending });
+
+  const { reload, scriptPending } = usePublicAnalytics({
+    ...session,
+    isPending,
+  });
+
   const data = reload ? null : session.data;
 
   useEffect(() => {
@@ -81,6 +86,7 @@ export function useSession() {
     user: error ? undefined : data?.user,
     sessionId: error ? undefined : data?.session.id,
     isPending: reload || isPending,
+    scriptPending,
     retry: error ? refetch : undefined,
   };
 }

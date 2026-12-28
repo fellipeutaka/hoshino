@@ -25,7 +25,8 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const { user, retainedUserId, sessionId, isPending, retry } = useSession();
+  const { user, retainedUserId, sessionId, isPending, retry, scriptPending } =
+    useSession();
 
   return (
     <main className="mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-6xl flex-col gap-12 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
@@ -62,6 +63,7 @@ function Home() {
               className: "min-h-11",
               variant: "link",
             })}
+            reloadDocument={scriptPending}
             to="/privacy"
           >
             Privacy policy
