@@ -1,0 +1,305 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { TestContext } from "node:test";
+
+import { chromium } from "playwright-core";
+import type { Page, Request } from "playwright-core";
+import { z } from "zod";
+
+import { startWorker } from "./fixtures/app-worker.ts";
+
+const canonical = "https://hoshino.fellipeutaka.com";
+const script = "https://static.cloudflareinsights.com/beacon.min.js";
+const rum = "https://cloudflareinsights.com/cdn-cgi/rum";
+const beacon = process.env.HOSHINO_TEST_BEACON;
+
+const browser = await chromium.launch({
+  args: ["--host-resolver-rules=MAP * ~NOTFOUND"],
+});
+
+test.after(async () => {
+  await browser.close();
+});
+
+async function visit(t: TestContext, origin = canonical) {
+  const context = await browser.newContext({ serviceWorkers: "block" });
+  const page = await context.newPage();
+  t.after(async () => {
+    await context.close();
+  });
+  const app = await startWorker(origin, t);
+  page.setDefaultTimeout(10_000);
+  const analytics: Request[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+
+    if (request.url().startsWith("https://github.com/login/oauth/authorize?")) {
+      return;
+    }
+
+    if (url.origin !== origin || url.pathname.startsWith("/cdn-cgi/")) {
+      analytics.push(request);
+    }
+  });
+
+  await page.context().route("**/*", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+
+    if (url.origin === origin && !url.pathname.startsWith("/cdn-cgi/")) {
+      const response = await app.dispatchFetch(request.url(), {
+        method: request.method(),
+        headers: await request.allHeaders(),
+        body: request.postDataBuffer(),
+        redirect: "manual",
+      });
+
+      const headers = Object.fromEntries(response.headers);
+
+      if (headers["set-cookie"]) {
+        headers["set-cookie"] = response.headers.getSetCookie().join("\n");
+      }
+
+      await route.fulfill({
+        // Playwright bypasses request routing on HTTP redirect chains.
+        status: response.status === 302 ? 200 : response.status,
+        headers:
+          response.status === 302
+            ? {
+                ...headers,
+                "content-type": "text/html",
+                refresh: `0;url=${headers.location}`,
+              }
+            : headers,
+        body: Buffer.from(await response.arrayBuffer()),
+      });
+
+      return;
+    }
+
+    if (request.url() === script && beacon) {
+      await route.fulfill({
+        path: beacon,
+        contentType: "text/javascript",
+        headers: { "access-control-allow-origin": "*" },
+      });
+
+      return;
+    }
+
+    await route.fulfill({
+      status: 204,
+      headers: { "access-control-allow-origin": canonical },
+    });
+  });
+
+  return { page, analytics };
+}
+
+void test(
+  "a build without explicit activation stays silent on the canonical host",
+  { skip: Boolean(beacon) },
+  async (t) => {
+    const { page, analytics } = await visit(t);
+    await page.goto(canonical);
+    await page.getByRole("button", { name: "Sign in with GitHub" }).waitFor();
+    await page.waitForLoadState("networkidle");
+    assert.deepEqual(
+      analytics.map((r) => r.url()),
+      []
+    );
+  }
+);
+
+void test(
+  "a signed-out landing sends one public load with timing data",
+  { skip: !beacon },
+  async (t) => {
+    const { page, analytics } = await visit(t);
+    await page.goto(canonical, { referer: "https://github.com/" });
+    await page.getByRole("button", { name: "Sign in with GitHub" }).waitFor();
+    await page.waitForLoadState("networkidle");
+    assert.deepEqual(
+      analytics.map((r) => r.url()),
+      [script, rum]
+    );
+
+    for (const request of analytics) {
+      assert.equal(request.headers().referer, `${canonical}/`);
+      assert.equal(request.headers().cookie, undefined);
+    }
+
+    assert.partialDeepStrictEqual(analytics[1].postDataJSON(), {
+      location: `${canonical}/`,
+      referrer: "https://github.com/",
+      siteToken: "0123456789abcdef0123456789abcdef",
+      timingsV2: {},
+    });
+  }
+);
+
+void test(
+  "public navigation and hiding the page report one load and its vitals",
+  { skip: !beacon },
+  async (t) => {
+    const { page, analytics } = await visit(t);
+    await page.goto(canonical);
+    await page.getByRole("button", { name: "Sign in with GitHub" }).waitFor();
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("link", { name: "Privacy policy" }).click();
+    await page.getByRole("link", { name: "Back to Hoshino" }).click();
+    await page.getByRole("button", { name: "Sign in with GitHub" }).waitFor();
+    await page.waitForLoadState("networkidle");
+    await Promise.all([
+      page.waitForRequest(rum),
+      page.evaluate(() => {
+        Object.defineProperty(document, "visibilityState", { value: "hidden" });
+        document.dispatchEvent(
+          new Event("visibilitychange", { bubbles: true })
+        );
+      }),
+    ]);
+    assert.deepEqual(
+      analytics.map((r) => r.url()),
+      [script, rum, rum]
+    );
+
+    const load = z
+      .object({ pageloadId: z.uuid() })
+      .parse(analytics[1].postDataJSON());
+
+    assert.partialDeepStrictEqual(analytics[2].postDataJSON(), {
+      pageloadId: load.pageloadId,
+      location: `${canonical}/`,
+      eventType: 3,
+      fcp: { path: "/" },
+    });
+  }
+);
+
+for (const [name, url, referer] of [
+  ["OAuth parameters", `${canonical}/?code=private&state=secret`],
+  ["a fragment", `${canonical}/#alice/private-repo`],
+  [
+    "an OAuth referrer",
+    canonical,
+    `${canonical}/api/auth/callback/github?code=private&state=secret`,
+  ],
+  ["a private host", canonical, "https://alice.private.example/"],
+  ["local development", "http://localhost:3000"],
+  ["a preview", "https://preview.example.com"],
+  ["a policy landing", `${canonical}/privacy`],
+]) {
+  void test(`no analytics after ${name}`, async (t) => {
+    const { page, analytics } = await visit(t, new URL(url).origin);
+    await page.goto(url, { referer });
+
+    if (url.endsWith("/privacy")) {
+      await page.getByRole("link", { name: "Back to Hoshino" }).click();
+    }
+
+    await page.getByRole("button", { name: "Sign in with GitHub" }).waitFor();
+    await page.waitForLoadState("networkidle");
+    assert.deepEqual(
+      analytics.map((r) => r.url()),
+      []
+    );
+  });
+}
+
+async function signIn(page: Page) {
+  await page.route(
+    "https://github.com/login/oauth/authorize?**",
+    async (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      const callback = new URL(query.get("redirect_uri") ?? "");
+      callback.searchParams.set("code", "synthetic-private-code");
+      callback.searchParams.set("state", query.get("state") ?? "");
+      await route.fulfill({
+        contentType: "text/html",
+        headers: { refresh: `0;url=${callback.href}` },
+      });
+    }
+  );
+  await page.getByRole("button", { name: "Sign in with GitHub" }).click();
+  await page.getByRole("button", { name: "Sign out (alice)" }).waitFor();
+}
+
+for (const mode of ["allowed", "blocked"]) {
+  void test(
+    `OAuth return, library activity and sign-out stay private with the beacon ${mode}`,
+    { skip: !beacon },
+    async (t) => {
+      const { page, analytics } = await visit(t);
+
+      if (mode === "blocked") {
+        await page.route(script, async (route) => {
+          await route.abort("blockedbyclient");
+        });
+      }
+
+      await page.goto(canonical);
+      await page.waitForLoadState("networkidle");
+      await signIn(page);
+      const publicRequests = analytics.length;
+      assert.equal(analytics[0].url(), script);
+      assert.equal(analytics.filter((r) => r.url() === script).length, 1);
+
+      if (mode === "blocked") {
+        assert.equal(publicRequests, 1);
+      }
+
+      await page.getByLabel("New tag").fill("private-label");
+      await page.getByRole("button", { name: "Add tag", exact: true }).click();
+      await page
+        .getByRole("button", { name: "Delete private-label" })
+        .waitFor();
+      await page
+        .getByPlaceholder("Search starred repositories…")
+        .fill("alice/private-repo");
+      await page.getByRole("link", { name: "Privacy policy" }).click();
+      await page.getByRole("link", { name: "Back to Hoshino" }).click();
+      await page.goto(canonical);
+      await page.getByRole("button", { name: "Sign out (alice)" }).click();
+      await page.getByRole("button", { name: "Sign in with GitHub" }).waitFor();
+      await page.waitForLoadState("networkidle");
+      assert.equal(analytics.length, publicRequests);
+
+      const requests = await Promise.all(
+        analytics.map(async (request) => [
+          request.url(),
+          await request.allHeaders(),
+          request.postData(),
+        ])
+      );
+
+      assert.doesNotMatch(
+        JSON.stringify(requests),
+        /alice|private|session_token|callback|code=|state=|oauth/iu
+      );
+    }
+  );
+}
+
+void test(
+  "a session opened in another tab gets a fresh document before showing the library",
+  { skip: !beacon },
+  async (t) => {
+    const { page, analytics } = await visit(t);
+    await page.goto(canonical);
+    await page.waitForLoadState("networkidle");
+    const landing = await page.evaluate(() => performance.timeOrigin);
+    const other = await page.context().newPage();
+    await other.goto(`${canonical}/?other-tab`);
+    await signIn(other);
+    await page.evaluate(() => {
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    });
+    await page
+      .getByPlaceholder("Search starred repositories…")
+      .fill("alice/private-repo");
+    assert.notEqual(await page.evaluate(() => performance.timeOrigin), landing);
+    await page.waitForLoadState("networkidle");
+    assert.equal(analytics.filter((r) => r.url() === script).length, 1);
+  }
+);

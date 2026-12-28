@@ -3,11 +3,15 @@ import { useEffect } from "react";
 
 import { authClient } from "#/lib/auth-client.ts";
 
+import { usePublicAnalytics } from "./use-public-analytics.ts";
+
 type SessionState = Pick<ReturnType<typeof authClient.useSession>, "data">;
 
 export function useSession() {
   const queryClient = useQueryClient();
-  const { data, isPending } = authClient.useSession();
+  const session = authClient.useSession();
+  const reload = usePublicAnalytics(session);
+  const data = reload ? null : session.data;
 
   // Clear shared query keys before React renders a different account, even
   // when another tab switches accounts without an intermediate sign-out.
@@ -23,5 +27,9 @@ export function useSession() {
     [queryClient]
   );
 
-  return { user: data?.user, sessionId: data?.session.id, isPending };
+  return {
+    user: data?.user,
+    sessionId: data?.session.id,
+    isPending: reload || session.isPending,
+  };
 }

@@ -161,12 +161,36 @@ export function PrivacyPolicy() {
       </section>
 
       <section className="space-y-3">
+        <h2 className="text-xl font-semibold">Public page analytics</h2>
+        <p>
+          Cloudflare Web Analytics is off by default. When enabled, it counts
+          visits that start on the signed-out homepage with no query or
+          fragment. We only measure visits with no referrer or a recognized
+          public origin such as GitHub or Google. This helps us understand where
+          visitors come from and how to improve load time.
+        </p>
+        <p>
+          Cloudflare receives the public URL, referring origin if available, a
+          random page load ID, browser and device details, and performance
+          measurements. These can include memory use, public element selectors
+          and resource URLs, even when you leave the page. Cloudflare uses no
+          analytics cookies and says it discards the IP address received with
+          the analytics request. It keeps unsampled data for seven days and
+          makes reports available for six months.
+        </p>
+        <p>
+          We exclude sign-in callbacks and your library. Your account ID,
+          searches, repository names, tags and private URLs stay out of these
+          reports. Blocking analytics does not affect sign-in or your library.
+        </p>
+      </section>
+
+      <section className="space-y-3">
         <h2 className="text-xl font-semibold">Monitoring and recovery</h2>
         <p>
           The maintainer checks standard Cloudflare Workers Free metrics for
           traffic, errors and resource use. Manual sync reports an outcome such
-          as success or failure. Persistent Workers Logs and Cloudflare Web
-          Analytics are disabled.
+          as success or failure. Persistent Workers Logs are disabled.
         </p>
         <p>
           Deleted data can remain in Cloudflare’s recovery history. D1 Time

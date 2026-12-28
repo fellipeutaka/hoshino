@@ -1,138 +1,24 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import type { TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { readD1Migrations } from "@cloudflare/vitest-plugin";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
-import { Miniflare, Response as WorkerResponse } from "miniflare";
-import type { MiniflareOptions, Request as WorkerRequest } from "miniflare";
+import type { Miniflare, Response as WorkerResponse } from "miniflare";
 import { z } from "zod";
 
 import type { client } from "#/lib/orpc.ts";
 
-import { cookies, githubOAuthPayload } from "./fixtures/github-oauth.ts";
+import {
+  startWorker,
+  syncCooldownSeconds,
+  workerOptions,
+} from "./fixtures/app-worker.ts";
+import { cookies } from "./fixtures/github-oauth.ts";
 import { githubStarredRepo } from "./fixtures/github-stars.ts";
 
 const legacy = "https://hoshino.fellipeutaka.workers.dev";
 const canonical = "https://hoshino.fellipeutaka.com";
-const output = ".cloudflare/output/v1/workers/default";
-const syncCooldownSeconds = 1;
-
-const config = z
-  .object({
-    compatibilityDate: z.string(),
-    compatibilityFlags: z.array(z.string()),
-    exports: z.object({
-      AuthStorage: z.object({
-        type: z.literal("durable-object"),
-        storage: z.literal("sqlite"),
-      }),
-    }),
-    assets: z
-      .object({ runWorkerFirst: z.union([z.boolean(), z.array(z.string())]) })
-      .optional(),
-    manifest: z.object({ mainModule: z.string() }),
-  })
-  .parse(JSON.parse(readFileSync(`${output}/worker.config.json`, "utf-8")));
-
-function githubResponse(request: WorkerRequest) {
-  const { origin, pathname } = new URL(request.url);
-
-  switch (origin + pathname) {
-    case "https://api.github.com/user/starred": {
-      return WorkerResponse.json([githubStarredRepo]);
-    }
-
-    case "https://api.github.com/graphql": {
-      const nodes = [
-        { id: githubStarredRepo.repo.node_id, hasSponsorshipsEnabled: false },
-      ];
-
-      return WorkerResponse.json({ data: { nodes } });
-    }
-
-    default: {
-      return WorkerResponse.json(githubOAuthPayload(request.url));
-    }
-  }
-}
-
-function workerOptions(origin: string): MiniflareOptions {
-  const { mainModule } = config.manifest;
-
-  return {
-    cf: false,
-    workers: [
-      {
-        config: {
-          name: "test",
-          compatibilityDate: config.compatibilityDate,
-          compatibilityFlags: config.compatibilityFlags,
-          exports: config.exports,
-          manifest: {
-            mainModule,
-            modules: {
-              [mainModule]: {
-                type: "esm",
-                contents: readFileSync(
-                  `${output}/bundle/${mainModule}`,
-                  "utf-8"
-                ),
-              },
-            },
-          },
-          assets: {
-            ...config.assets,
-            hasUserWorker: true,
-            directory: `${output}/assets`,
-          },
-          env: {
-            DB: { type: "d1", id: "hoshino-test" },
-            MANUAL_SYNC_COOLDOWN_SECONDS: {
-              type: "json",
-              value: syncCooldownSeconds,
-            },
-            BETTER_AUTH_URL: { type: "text", value: origin },
-            BETTER_AUTH_SECRET: {
-              type: "text",
-              value: "synthetic-secret-used-only-for-domain-tests",
-            },
-            GITHUB_CLIENT_ID: { type: "text", value: "test-client" },
-            GITHUB_CLIENT_SECRET: { type: "text", value: "test-secret" },
-          },
-        },
-        dev: {
-          outboundService: {
-            type: "fetcher",
-            handler: githubResponse,
-          },
-        },
-      },
-    ],
-  };
-}
-
-const migrations = await readD1Migrations("./drizzle");
-const migrationQueries = migrations.flatMap(({ queries }) => queries);
-
-async function startWorker(
-  origin: string,
-  context: TestContext | typeof test = test
-) {
-  const app = new Miniflare(workerOptions(origin));
-  context.after(async () => {
-    await app.dispose();
-  });
-
-  const db = await app.getD1Database("DB");
-  await db.batch(migrationQueries.map((sql) => db.prepare(sql)));
-
-  return app;
-}
-
 const worker = await startWorker(canonical);
 
 async function assertLegacyResponse(
@@ -528,3 +414,22 @@ void test("a returning GitHub user keeps their tagged library on the new host", 
   await assertSignedOut(app, cookie);
   await assert.rejects(rpc.stars.list({}), { status: 401 });
 });
+
+for (const path of [
+  "/",
+  "/privacy",
+  "/?code=private&state=secret",
+  "/missing",
+]) {
+  void test(`HTML at ${path} opts out of automatic beacon injection`, async () => {
+    const page = await worker.dispatchFetch(canonical + path, {
+      redirect: "manual",
+    });
+
+    assert.match(page.headers.get("cache-control") ?? "", /\bno-transform\b/u);
+    assert.doesNotMatch(
+      await page.text(),
+      /static\.cloudflareinsights\.com|data-cf-beacon/u
+    );
+  });
+}

@@ -76,6 +76,19 @@ describe("public privacy policy", () => {
     ).toBeDefined();
   });
 
+  it("explains optional public analytics and what stays private", () => {
+    readPolicy();
+
+    expect(
+      screen.getByText(/Cloudflare Web Analytics.*off by default/iu)
+    ).toBeDefined();
+    expect(screen.getByText(/referrer.*load time/iu)).toBeDefined();
+    expect(screen.getByText(/no analytics cookies/iu)).toBeDefined();
+    expect(
+      screen.getByText(/searches.*repository names.*tags/iu)
+    ).toBeDefined();
+  });
+
   it("distinguishes Cloudflare recovery windows for library and session data", () => {
     readPolicy();
 

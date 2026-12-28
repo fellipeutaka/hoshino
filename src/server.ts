@@ -6,7 +6,19 @@ import { legacyResponse } from "#/server/public-origin.ts";
 export { AuthStorage } from "#/server/auth-storage.ts";
 
 export default {
-  fetch(request: Request): Response | Promise<Response> {
-    return legacyResponse(request, env.BETTER_AUTH_URL) ?? start.fetch(request);
+  async fetch(request: Request): Promise<Response> {
+    const response =
+      legacyResponse(request, env.BETTER_AUTH_URL) ??
+      (await start.fetch(request));
+
+    // Keep edge-injected scripts out of every HTML document, including errors.
+    if (response.headers.get("content-type")?.startsWith("text/html")) {
+      const page = new Response(response.body, response);
+      page.headers.append("Cache-Control", "no-transform");
+
+      return page;
+    }
+
+    return response;
   },
 };

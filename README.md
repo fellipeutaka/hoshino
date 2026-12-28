@@ -48,6 +48,8 @@ For the upstream move to `hoshino.fellipeutaka.com`, follow the [custom domain a
 
 See the [monitoring runbook](docs/monitoring.md) for failure checks, usage thresholds and incident response.
 
+Optional [public homepage analytics](docs/web-analytics.md) is off by default. The guide covers local verification, operator activation and how to disable collection.
+
 ## Verify a build
 
 ```sh
