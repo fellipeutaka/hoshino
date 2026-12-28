@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { buttonVariants } from "#/components/ui/button.tsx";
 import { Separator } from "#/components/ui/separator.tsx";
 import { AuthButton } from "#/features/auth/components/auth-button.tsx";
 import { useSession } from "#/features/auth/hooks/use-session.ts";
@@ -30,6 +31,18 @@ function Home() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <a
+            aria-label="Hoshino source repository on GitHub"
+            className={buttonVariants({
+              className: "min-h-11",
+              variant: "link",
+            })}
+            href="https://github.com/fellipeutaka/hoshino"
+            rel="noreferrer"
+            target="_blank"
+          >
+            GitHub
+          </a>
           {!isPending && <AuthButton user={user} />}
           {user && (
             <>
