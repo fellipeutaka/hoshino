@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { readD1Migrations } from "@cloudflare/vitest-plugin";
 import { createORPCClient } from "@orpc/client";
@@ -18,6 +19,7 @@ import { githubStarredRepo } from "./fixtures/github-stars.ts";
 const legacy = "https://hoshino.fellipeutaka.workers.dev";
 const canonical = "https://hoshino.fellipeutaka.com";
 const output = ".cloudflare/output/v1/workers/default";
+const syncCooldownSeconds = 1;
 
 const config = z
   .object({
@@ -89,6 +91,10 @@ function workerOptions(origin: string): MiniflareOptions {
           },
           env: {
             DB: { type: "d1", id: "hoshino-test" },
+            MANUAL_SYNC_COOLDOWN_SECONDS: {
+              type: "json",
+              value: syncCooldownSeconds,
+            },
             BETTER_AUTH_URL: { type: "text", value: origin },
             BETTER_AUTH_SECRET: {
               type: "text",
@@ -364,6 +370,7 @@ void test("a returning GitHub user keeps their tagged library on the new host", 
 
   const { rpc: original } = await signIn(app, legacy);
   assert.deepEqual(await original.stars.sync(), { count: 1, partial: false });
+  const cooldown = delay(syncCooldownSeconds * 1000);
   const tag = await original.tags.create({ name: "Rehearsal" });
   const githubRepoId = githubStarredRepo.repo.id;
   await original.tags.assign({ githubRepoId, tagId: tag.id });
@@ -376,6 +383,8 @@ void test("a returning GitHub user keeps their tagged library on the new host", 
   const { cookie, rpc } = await signIn(app, canonical);
   assert.deepEqual(await rpc.stars.list({}), library);
 
+  // The same account keeps its sync cooldown across hosts and sessions.
+  await cooldown;
   assert.deepEqual(await rpc.stars.sync(), { count: 1, partial: false });
 
   const filters = {

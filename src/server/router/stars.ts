@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/server";
+import { env, exports } from "cloudflare:workers";
 import {
   and,
   asc,
@@ -26,26 +27,99 @@ import type { ManualStarSync } from "#/server/stars/manual-sync.ts";
 import { toUserTagSummary } from "#/server/tags/user-tag.ts";
 import type { UserTagSummary } from "#/server/tags/user-tag.ts";
 
+function githubRateLimitData(retryAt: string | undefined, expiresAt: number) {
+  if (!retryAt) {
+    return {};
+  }
+
+  return expiresAt > Date.parse(retryAt)
+    ? { retryAt, cooldownUntil: new Date(expiresAt).toISOString() }
+    : { retryAt };
+}
+
+function reportManualSync(
+  outcome:
+    | "success"
+    | "partial"
+    | "github_rate_limited"
+    | "reconnect_required"
+    | "local_throttled"
+    | "service_failure"
+) {
+  console.info({ event: "manual_sync", outcome });
+}
+
+function syncFailureOutcome(error: ORPCError<string, unknown> | undefined) {
+  if (error?.code === "SYNC_COOLDOWN") {
+    return "local_throttled";
+  }
+
+  if (error?.code === "GITHUB_RATE_LIMITED") {
+    return "github_rate_limited";
+  }
+
+  if (error?.code === "PRECONDITION_FAILED") {
+    return "reconnect_required";
+  }
+
+  return "service_failure";
+}
+
 export function createManualSyncProcedure(
   manualStarSync: ManualStarSync = productionManualStarSync
 ) {
   return authorized
     .errors({
+      SYNC_COOLDOWN: {
+        status: 429,
+        message: "Manual sync cooldown active",
+        data: z.object({ retryAt: z.iso.datetime() }),
+      },
       GITHUB_RATE_LIMITED: {
         status: 429,
         message: "GitHub API rate limit exceeded",
-        data: z.object({ retryAt: z.iso.datetime().optional() }),
+        data: z.object({
+          retryAt: z.iso.datetime().optional(),
+          cooldownUntil: z.iso.datetime().optional(),
+        }),
       },
     })
+    .use(async ({ next }) => {
+      try {
+        return await next();
+      } catch (error) {
+        reportManualSync(
+          syncFailureOutcome(error instanceof ORPCError ? error : undefined)
+        );
+        throw error;
+      }
+    })
     .handler(async ({ context, errors }) => {
+      const storage = exports.AuthStorage.getByName(
+        `manual-sync:${context.user.id}`
+      );
+
+      const cooldown = await storage.startCooldown(
+        "sync",
+        env.MANUAL_SYNC_COOLDOWN_SECONDS
+      );
+
+      if (!cooldown.started) {
+        throw errors.SYNC_COOLDOWN({
+          data: { retryAt: new Date(cooldown.expiresAt).toISOString() },
+        });
+      }
+
       try {
         const { count, partial } = await manualStarSync(context.user.id);
+
+        reportManualSync(partial ? "partial" : "success");
 
         return { count, partial };
       } catch (error) {
         if (error instanceof GithubRateLimitError) {
           throw errors.GITHUB_RATE_LIMITED({
-            data: error.retryAt ? { retryAt: error.retryAt } : {},
+            data: githubRateLimitData(error.retryAt, cooldown.expiresAt),
           });
         }
 
@@ -53,6 +127,14 @@ export function createManualSyncProcedure(
           throw new ORPCError("PRECONDITION_FAILED", {
             message: error.message,
           });
+        }
+
+        // The star owner FK guards the entire D1 batch if deletion won the race.
+        if (
+          error instanceof Error &&
+          error.message.includes("SQLITE_CONSTRAINT_FOREIGNKEY")
+        ) {
+          throw new ORPCError("UNAUTHORIZED");
         }
 
         throw error;

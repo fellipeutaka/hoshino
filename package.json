@@ -7,6 +7,7 @@
   },
   "scripts": {
     "dev": "cf dev -- --port 3000",
+    "pilot": "node pilot/run.mjs",
     "generate-routes": "tsr generate",
     "build": "cf build",
     "preview": "vite preview",
@@ -65,6 +66,7 @@
     "@vitejs/plugin-react": "^6.4.0",
     "cf": "^1.4.0",
     "drizzle-kit": "^0.31.11",
+    "esbuild": "0.28.2",
     "jsdom": "^31.3.0",
     "lefthook": "^2.3.3",
     "miniflare": "5.20261217.1",

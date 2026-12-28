@@ -11,6 +11,13 @@ Track progress in the linked GitHub issues. For a requirement marked `(none yet)
 - **Issue**: [#1](https://github.com/fellipeutaka/hoshino/issues/1)
 - **Description**: User logs in via GitHub OAuth (Better-Auth). Requests scope to read both public and private starred repos.
 
+#### FR-009: Delete a Hoshino account
+
+- **Issue**: [#54](https://github.com/fellipeutaka/hoshino/issues/54)
+- **Confirmation**: The user must confirm deletion in the same session that opened the dialog, less than five minutes after signing in. An older session requires a new GitHub sign-in and a separate confirmation.
+- **Deletion**: Permanently remove the Hoshino profile, stored GitHub credentials, active and inactive starred repositories, private tags and assignments. Revoke every session, including concurrent sign-ins and delayed session writes. A later GitHub sign-in starts an empty library. GitHub accounts, repositories and stars stay unchanged. Users can revoke Hoshino’s OAuth access in GitHub settings.
+- **Retry**: If deletion cannot be confirmed, offer a manual retry. If the session is invalid or the server requires a new sign-in, clear the local session and private cache and prompt the user to sign in again to check the account. If the Worker stops between revocation and deletion, a fresh sign-in is possible after one minute. Report success only after the server confirms deletion.
+
 ### Star Sync
 
 #### FR-002: Manual sync
@@ -44,6 +51,13 @@ Track progress in the linked GitHub issues. For a requirement marked `(none yet)
 
 - **Issue**: [#24](https://github.com/fellipeutaka/hoshino/issues/24)
 - **Description**: User can tag/categorize each starred repo (e.g. personal project, already using, want to try later) to replace the manual GitHub Lists workflow.
+
+### Library Export
+
+#### FR-008: Personal library download
+
+- **Issue**: [#72](https://github.com/fellipeutaka/hoshino/issues/72)
+- **Description**: Signed-in users can download their entire stored library as [JSON](../README.md#export-your-library) without a new sync. The download ignores filters and pagination and preserves public and private repository metadata, inactive records, all tags and their assignments. Warn users about private content, exclude credentials and account data, and prevent shared caching.
 
 ## Non-Functional Requirements
 

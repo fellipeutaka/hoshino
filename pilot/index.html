@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en" data-mode="MODE">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hoshino · GitHub access pilot</title>
+  <style>
+    :root {
+      font: 16px/1.55 system-ui;
+      color-scheme: light dark;
+      color: CanvasText;
+      background: Canvas;
+      overflow-wrap: anywhere;
+    }
+    body {
+      max-width: 52rem;
+      margin: auto;
+      padding: 3vw;
+    }
+    section,
+    article {
+      background: light-dark(#f7f8fa, #1b1e23);
+      border: 1px solid light-dark(#dce2eb, #484e57);
+      border-radius: 12px;
+      padding: 1rem;
+      margin: 1rem 0;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0 0 0.65rem;
+    }
+    h2 {
+      font-size: 1.1rem;
+    }
+    textarea,
+    input,
+    button,
+    select {
+      font: inherit;
+      padding: 0.4rem 0.7rem;
+      border: 1px solid #b3bfce;
+      border-radius: 7px;
+      max-width: 95%;
+      margin: 0.2rem;
+    }
+    button {
+      background: light-dark(#223f83, #c1d2ff);
+      color: light-dark(white, #132243);
+      cursor: pointer;
+    }
+    textarea {
+      display: block;
+      width: min(30rem, 95%);
+      box-sizing: border-box;
+      resize: vertical;
+    }
+    :focus-visible {
+      outline: 3px solid light-dark(#2954bf, #b3cfff);
+      outline-offset: 2px;
+    }
+    form {
+      display: inline;
+    }
+    [data-mode="app"] .oauth,
+    [data-mode="oauth"] .app {
+      display: none;
+    }
+    #notice {
+      color: light-dark(#903e00, #ffbd93);
+    }
+    small {
+      display: block;
+      color: light-dark(#475269, #b9c3d4);
+    }
+  </style>
+  <header>HOSHINO · LOCAL DEVELOPMENT</header>
+  <h1>Starred repositories</h1>
+  <p class="oauth">
+    Sign in for public stars with profile and email access only.
+  </p>
+  <p class="app">
+    Read-only GitHub App trial. Starring, email addresses and repository
+    metadata are readable. Private coverage depends on your access and
+    <a href="https://github.com/settings/installations"
+      >installation selection</a
+    >.
+  </p>
+  <p>
+    Use consenting test accounts only. This local pilot verifies your primary
+    email, stores your GitHub ID, encrypted tokens, star metadata and tags.
+    Hidden assignments remain until you erase the local pilot database.
+  </p>
+  <form action="/login" method="post">
+    <button>Sign in or reconnect with GitHub</button>
+  </form>
+  <button hidden id="logout">Sign out</button>
+  <p role="status" id="notice"></p>
+  <main hidden id="library">
+    <section>
+      <h2 id="identity"></h2>
+      <p class="oauth">
+        Optional private access requires GitHub’s <b>repo</b> permission. It can
+        read and write code and manage repository resources within your rights.
+        Organization restrictions may limit coverage. Hoshino only reads
+        identity, starred repository metadata and sponsorship eligibility. It
+        never changes repositories or stars.
+      </p>
+      <p class="app">
+        Enable private stars to check the repositories available through your
+        installations. No repository write permissions are requested.
+      </p>
+      <p>
+        Private results expire 15 minutes after verification. Sync is always
+        manual.
+      </p>
+      <form action="/enable" method="post">
+        <button id="enable">Enable private stars</button>
+      </form>
+      <button id="disable">Disable private stars</button>
+      <small
+        >Disabling hides private results locally and attempts to revoke one
+        token. Removing the whole authorization in
+        <a href="https://github.com/settings/applications">GitHub settings</a>
+        also revokes public tokens. Reconnect afterward.</small
+      >
+    </section>
+    <button id="sync">Sync stars</button>
+    <input
+      id="search"
+      type="search"
+      placeholder="Search repositories"
+      aria-label="Search repositories"
+    />
+    <select id="language" aria-label="Language"></select>
+    <select id="tag" aria-label="Tag"></select>
+    <p id="count"></p>
+    <small id="tag-help"
+      >Enter one tag per line, up to 50 characters each. Commas are part of the
+      tag.</small
+    >
+    <div id="rows"></div>
+  </main>
+  <script nonce="NONCE">
+    /* PILOT_UI */
+  </script>
+</html>

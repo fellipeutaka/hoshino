@@ -1,8 +1,17 @@
 import { bindings, defineConfig, exports } from "cf/config";
+import { z } from "zod";
 
 import { localDatabaseId } from "./src/config/local-d1.ts";
 import * as entrypoint from "./src/server.ts" with { type: "cf-worker" };
 import * as maintenance from "./src/server/maintenance.ts" with { type: "cf-worker" };
+
+const syncCooldownSeconds = z.coerce
+  .number()
+  .int()
+  .min(1)
+  .max(86_400)
+  .default(60)
+  .parse(process.env.HOSHINO_SYNC_COOLDOWN_SECONDS);
 
 const maintenanceMode = process.env.HOSHINO_MAINTENANCE === "1";
 
@@ -37,6 +46,7 @@ export default defineConfig(({ mode }) => ({
               ? (process.env.HOSHINO_D1_ID ?? localDatabaseId)
               : localDatabaseId,
         }),
+      MANUAL_SYNC_COOLDOWN_SECONDS: bindings.json(syncCooldownSeconds),
       BETTER_AUTH_URL: bindings.secret(),
       BETTER_AUTH_SECRET: bindings.secret(),
       GITHUB_CLIENT_ID: !maintenanceMode && bindings.secret(),
