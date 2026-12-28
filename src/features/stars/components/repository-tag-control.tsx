@@ -58,7 +58,7 @@ export function RepositoryTagControl({
         )}
         {assignedTags.map((tag) => (
           <span
-            className="bg-muted text-foreground inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-medium"
+            className="bg-muted text-foreground inline-flex max-w-full items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-medium wrap-anywhere"
             key={tag.id}
           >
             {tag.name}

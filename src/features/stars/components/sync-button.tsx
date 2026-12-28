@@ -1,7 +1,8 @@
+import { Toast } from "@hamur/ui-react/toast";
 import { isDefinedError } from "@orpc/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RefreshCwIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -10,8 +11,9 @@ import {
   ItemDescription,
   ItemTitle,
 } from "#/components/ui/item.tsx";
-import { toast } from "#/components/ui/toast.tsx";
+import { Toaster } from "#/components/ui/toast.tsx";
 import type { starsSyncMutationOptions } from "#/features/stars/queries.ts";
+import { immediateMutationOptions } from "#/lib/immediate-mutation.ts";
 
 const retryTime = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
@@ -35,81 +37,84 @@ function rateLimitDescription(githubRetryAt = "", cooldownUntil = "") {
 }
 
 export function SyncButton({
+  hidden = false,
   options,
 }: {
+  hidden?: boolean;
   options: ReturnType<typeof starsSyncMutationOptions>;
 }) {
+  // Keep the observer alive across session checks. Only mount its private
+  // toast portal while the account is verified.
+  const toast = useMemo(() => Toast.createToastManager(), []);
   const queryClient = useQueryClient();
-  const mutation = useMutation({ ...options, retry: false });
 
-  const [rateLimit, setRateLimit] = useState<{
-    title: string;
-    githubRetryAt?: string;
-    cooldownUntil?: string;
-  } | null>(null);
+  const { data, error, isPending, mutate, reset } = useMutation({
+    ...options,
+    ...immediateMutationOptions,
+  });
+
+  const [githubRetryAt, setGithubRetryAt] = useState<string>();
+
+  const rateLimit =
+    isDefinedError(error) &&
+    (error.code === "GITHUB_RATE_LIMITED" || error.code === "SYNC_COOLDOWN")
+      ? error
+      : null;
+
+  useEffect(() => {
+    if (hidden || rateLimit || !(data || error)) {
+      return;
+    }
+
+    if (data) {
+      toast.add({
+        id: "sync",
+        description: data.partial
+          ? `${data.count} starred repos are up to date. Some repository attributes could not be refreshed.`
+          : `${data.count} starred repos are now up to date.`,
+        title: data.partial
+          ? "Sync completed with warnings."
+          : "Sync complete.",
+        type: data.partial ? "warning" : "success",
+      });
+      void queryClient.invalidateQueries();
+    } else if (error) {
+      toast.add({
+        id: "sync",
+        description: error.message,
+        title: "Sync could not be completed.",
+        type: "error",
+      });
+    }
+
+    reset();
+  }, [data, error, hidden, queryClient, rateLimit, reset, toast]);
+
+  if (hidden) {
+    return null;
+  }
 
   return (
     <>
+      <Toaster toastManager={toast} />
       <Button
-        disabled={mutation.isPending}
+        disabled={isPending}
         onClick={() => {
-          setRateLimit(null);
-          mutation.mutate(undefined, {
-            onError: (error) => {
-              if (
-                isDefinedError(error) &&
-                (error.code === "GITHUB_RATE_LIMITED" ||
-                  error.code === "SYNC_COOLDOWN")
-              ) {
-                setRateLimit(
-                  error.code === "SYNC_COOLDOWN"
-                    ? {
-                        title: "Hoshino limits how often you can sync.",
-                        githubRetryAt: rateLimit?.githubRetryAt,
-                        cooldownUntil: error.data.retryAt,
-                      }
-                    : {
-                        title: "GitHub rate limit reached.",
-                        githubRetryAt: error.data.retryAt,
-                        cooldownUntil: error.data.cooldownUntil,
-                      }
-                );
+          if (rateLimit?.code === "GITHUB_RATE_LIMITED") {
+            setGithubRetryAt(rateLimit.data.retryAt);
+          }
 
-                return;
-              }
-
-              toast.add({
-                description: error.message,
-                title: "Sync could not be completed.",
-                type: "error",
-              });
-            },
-            onSuccess: (data) => {
-              const partialMessage =
-                "Some repository attributes could not be refreshed.";
-
-              toast.add({
-                description: data.partial
-                  ? `${data.count} starred repos are up to date. ${partialMessage}`
-                  : `${data.count} starred repos are now up to date.`,
-                title: data.partial
-                  ? "Sync completed with warnings."
-                  : "Sync complete.",
-                type: data.partial ? "warning" : "success",
-              });
-              void queryClient.invalidateQueries();
-            },
-          });
+          mutate(undefined);
         }}
         size="sm"
         type="button"
       >
         <RefreshCwIcon
           aria-hidden="true"
-          className={mutation.isPending ? "animate-spin" : undefined}
+          className={isPending ? "animate-spin" : undefined}
           data-icon="inline-start"
         />
-        {mutation.isPending ? "Syncing…" : "Sync starred repos"}
+        {isPending ? "Syncing…" : "Sync starred repos"}
       </Button>
       {rateLimit && (
         <Item
@@ -119,12 +124,18 @@ export function SyncButton({
           variant="outline"
         >
           <ItemContent className="min-w-0">
-            <ItemTitle className="line-clamp-none">{rateLimit.title}</ItemTitle>
+            <ItemTitle className="line-clamp-none">
+              {rateLimit.code === "SYNC_COOLDOWN"
+                ? "Hoshino limits how often you can sync."
+                : "GitHub rate limit reached."}
+            </ItemTitle>
             <ItemDescription className="text-foreground line-clamp-none">
-              {rateLimitDescription(
-                rateLimit.githubRetryAt,
-                rateLimit.cooldownUntil
-              )}
+              {rateLimit.code === "SYNC_COOLDOWN"
+                ? rateLimitDescription(githubRetryAt, rateLimit.data.retryAt)
+                : rateLimitDescription(
+                    rateLimit.data.retryAt,
+                    rateLimit.data.cooldownUntil
+                  )}
             </ItemDescription>
           </ItemContent>
         </Item>

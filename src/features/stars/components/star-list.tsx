@@ -6,7 +6,7 @@ import {
   SearchIcon,
   SearchXIcon,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -28,7 +28,6 @@ import {
   ItemDescription,
   ItemGroup,
   ItemMedia,
-  ItemTitle,
 } from "#/components/ui/item.tsx";
 import { activeTagFilter } from "#/features/stars/lib/tag-filter.ts";
 import type { TagFilterValue } from "#/features/stars/lib/tag-filter.ts";
@@ -130,10 +129,32 @@ function useStarPage(filters: StarListFilters, sort: StarSortValue) {
 
 const countFormat = new Intl.NumberFormat("en-US");
 
-function resultSummary(
-  page: number,
-  { total, pageSize }: { total: number; pageSize: number }
-) {
+function ResultSummary({
+  page,
+  data,
+  isError,
+}: {
+  page: number;
+  data?: { total: number; pageSize: number };
+  isError: boolean;
+}) {
+  if (isError) {
+    return "We could not load your repositories.";
+  }
+
+  if (!data) {
+    return (
+      <>
+        <LoaderCircleIcon
+          aria-hidden="true"
+          className="mr-2 inline size-4 animate-spin"
+        />
+        Loading repositories…
+      </>
+    );
+  }
+
+  const { total, pageSize } = data;
   const count = `${countFormat.format(total)} ${total === 1 ? "repository" : "repositories"}`;
 
   if (total <= pageSize) {
@@ -144,6 +165,37 @@ function resultSummary(
   const end = Math.min(page * pageSize, total);
 
   return `${countFormat.format(start)}–${countFormat.format(end)} of ${count}`;
+}
+
+function useResultsFocus(page: number, setPage: (nextPage: number) => void) {
+  const focusPage = useRef<number | null>(null);
+  const resultsRef = useRef<HTMLParagraphElement>(null);
+
+  const focusResults = useCallback(() => {
+    resultsRef.current?.focus({ preventScroll: true });
+    resultsRef.current?.scrollIntoView({ behavior: "instant" });
+  }, []);
+
+  // Wait for the new status text so focus never announces the previous range.
+  useLayoutEffect(() => {
+    if (focusPage.current === page) {
+      focusPage.current = null;
+      focusResults();
+    }
+  }, [focusResults, page]);
+
+  function changePage(nextPage: number) {
+    if (nextPage === page) {
+      focusResults();
+
+      return;
+    }
+
+    focusPage.current = nextPage;
+    setPage(nextPage);
+  }
+
+  return { resultsRef, focusResults, changePage };
 }
 
 export function StarList() {
@@ -164,17 +216,15 @@ export function StarList() {
     languages: languageOptions = [],
   } = facets.data ?? {};
 
-  const resultsRef = useRef<HTMLDivElement>(null);
   const [sort, setSort] = useState<StarSortValue>("starred");
 
   const { query, data, page, pageCount, setPage, missingCreationDates } =
     useStarPage(filters, sort);
 
-  function changePage(nextPage: number) {
-    setPage(nextPage);
-    resultsRef.current?.focus({ preventScroll: true });
-    resultsRef.current?.scrollIntoView({ behavior: "instant" });
-  }
+  const { resultsRef, focusResults, changePage } = useResultsFocus(
+    page,
+    setPage
+  );
 
   const hasFilters = hasActiveFilters(filters);
 
@@ -213,7 +263,13 @@ export function StarList() {
 
       <div className="border-border bg-card flex flex-col gap-4 rounded-xl border p-4 shadow-sm sm:p-5">
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(14rem,0.35fr)]">
-          <div className="flex min-w-0 flex-col gap-2">
+          <form
+            className="flex min-w-0 flex-col gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              focusResults();
+            }}
+          >
             <label className="text-sm font-medium" htmlFor="star-search">
               Search
             </label>
@@ -222,6 +278,7 @@ export function StarList() {
                 <SearchIcon aria-hidden="true" />
               </InputGroupAddon>
               <InputGroupInput
+                enterKeyHint="search"
                 id="star-search"
                 onChange={(event) => {
                   updateFilters({ search: event.target.value });
@@ -231,7 +288,7 @@ export function StarList() {
                 value={filters.search}
               />
             </InputGroup>
-          </div>
+          </form>
 
           <OwnerFilter
             onValueChange={(ownerLogin) => {
@@ -284,16 +341,14 @@ export function StarList() {
         </div>
       )}
 
-      <div
-        className="flex scroll-mt-4 flex-wrap items-center justify-between gap-3 outline-none"
-        ref={resultsRef}
-        tabIndex={-1}
-      >
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p
           aria-live="polite"
-          className="text-muted-foreground text-sm tabular-nums"
+          className="text-muted-foreground focus-visible:ring-ring scroll-mt-4 rounded-sm text-sm tabular-nums focus-visible:ring-2"
+          ref={resultsRef}
+          tabIndex={-1}
         >
-          {data && resultSummary(page, data)}
+          <ResultSummary page={page} data={data} isError={query.isError} />
         </p>
         <StarSort
           onValueChange={(value) => {
@@ -311,29 +366,14 @@ export function StarList() {
         </p>
       )}
 
-      {query.isPending && (
-        <div className="min-h-screen">
-          <Item aria-busy="true" aria-live="polite" variant="muted">
-            <ItemMedia variant="icon">
-              <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
-            </ItemMedia>
-            <ItemContent>
-              <ItemTitle>Loading…</ItemTitle>
-              <ItemDescription>
-                Preparing your repository index.
-              </ItemDescription>
-            </ItemContent>
-          </Item>
-        </div>
-      )}
+      {query.isPending && <div aria-hidden="true" className="min-h-screen" />}
 
       {query.isError && (
-        <Item role="alert" variant="outline">
+        <Item variant="outline">
           <ItemMedia variant="icon">
             <CircleAlertIcon aria-hidden="true" />
           </ItemMedia>
           <ItemContent>
-            <ItemTitle>We could not load your repositories.</ItemTitle>
             <ItemDescription>{query.error.message}</ItemDescription>
           </ItemContent>
           <Button
