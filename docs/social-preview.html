@@ -1,0 +1,72 @@
+<!doctype html>
+<!--
+  Suggested alt text for /social-preview.png
+  Hoshino’s white comet and wordmark above “Filter your GitHub stars by
+  owner + language + type” on a dark background.
+
+  From the project root after pnpm install, render with Chrome Headless
+  Shell (tested with 160.0.8195.19) and use Pillow to save a grayscale PNG.
+
+  chrome-headless-shell --disable-gpu --headless --window-size=1200,630 --force-device-scale-factor=1 \
+    --virtual-time-budget=1000 --screenshot=public/social-preview.png "file://$PWD/docs/social-preview.html"
+  python3 -c 'from PIL import Image; png_path="public/social-preview.png"; Image.open(png_path).convert("L").save(png_path, optimize=True)'
+
+  Keep the mark and text inside the centered 630px square. GitHub’s 2:1
+  crop also trims 15px from the top and bottom. Check both at thumbnail size.
+-->
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Hoshino social preview</title>
+  <style>
+    @font-face {
+      font-family: Geist;
+      src: url("../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2");
+      font-weight: 100 900;
+    }
+
+    body {
+      margin: 0;
+      width: 1200px;
+      height: 630px;
+      display: grid;
+      place-content: center;
+      text-align: center;
+      background: #171717;
+      color: #fafafa;
+      font-family: Geist, sans-serif;
+    }
+
+    img {
+      margin: 0 auto 16px;
+      filter: brightness(0) invert(98%);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 134px;
+      font-weight: 600;
+      letter-spacing: -0.035em;
+      line-height: 1;
+    }
+
+    p {
+      margin: 24px 0 0;
+      font-size: 49px;
+      font-weight: 420;
+      letter-spacing: -0.025em;
+      line-height: 1.25;
+      color: #e5e5e5;
+    }
+
+    strong {
+      font-weight: 550;
+      color: #fafafa;
+    }
+  </style>
+  <img src="../public/favicon.svg" alt="" width="122" height="122" />
+  <h1>Hoshino</h1>
+  <p>
+    Filter your GitHub stars by<br />
+    <strong>owner + language + type</strong>
+  </p>
+</html>
