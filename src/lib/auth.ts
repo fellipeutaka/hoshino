@@ -5,7 +5,7 @@ import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { env } from "#/config/env.ts";
 import { db } from "#/db/index.ts";
 import * as schema from "#/db/schema.ts";
-import { redis } from "#/lib/redis.ts";
+import { secondaryStorage } from "#/server/secondary-storage.ts";
 
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
@@ -14,28 +14,7 @@ export const auth = betterAuth({
     provider: "pg",
     schema,
   }),
-  secondaryStorage: {
-    get: async (key) => await redis.get(key),
-    set: async (key, value, ttl) =>
-      await redis.set(key, value, ttl ? { ex: ttl } : undefined),
-    delete: async (key) => {
-      await redis.del(key);
-    },
-    getAndDelete: async (key) => {
-      const value = await redis.get(key);
-      if (value) {
-        await redis.del(key);
-      }
-      return value;
-    },
-    increment: async (key, ttl) => {
-      const value = await redis.incr(key);
-      if (ttl !== undefined) {
-        await redis.expire(key, ttl);
-      }
-      return value;
-    },
-  },
+  secondaryStorage,
   plugins: [tanstackStartCookies()],
   socialProviders: {
     github: {
