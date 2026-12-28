@@ -1,0 +1,27 @@
+CREATE TABLE IF NOT EXISTS challenge (
+ state TEXT PRIMARY KEY,
+ browser TEXT NOT NULL,
+ verifier TEXT NOT NULL,
+ client TEXT NOT NULL,
+ sid TEXT, githubId INTEGER, version INTEGER, privateFlow INTEGER NOT NULL,
+ expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS owner (
+ githubId INTEGER PRIMARY KEY,
+ localId TEXT UNIQUE NOT NULL,
+ client TEXT NOT NULL,
+ publicToken TEXT,
+ privateToken TEXT,
+ publicRefreshUntil INTEGER NOT NULL DEFAULT 0,
+ privateRefreshUntil INTEGER NOT NULL DEFAULT 0,
+ evidenceUntil INTEGER NOT NULL DEFAULT 0,
+ tags TEXT NOT NULL DEFAULT '{}',
+ privateStars TEXT NOT NULL DEFAULT '[]',
+ publicStars TEXT NOT NULL DEFAULT '[]',
+ version INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS session (
+ sid TEXT PRIMARY KEY,
+ githubId INTEGER NOT NULL REFERENCES owner ON DELETE CASCADE,
+ expires INTEGER NOT NULL
+);
