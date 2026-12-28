@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { buttonVariants } from "#/components/ui/button.tsx";
 import { Separator } from "#/components/ui/separator.tsx";
 import { AuthButton } from "#/features/auth/components/auth-button.tsx";
+import { DeleteAccount } from "#/features/auth/components/delete-account.tsx";
 import { useSession } from "#/features/auth/hooks/use-session.ts";
 import { StarList } from "#/features/stars/components/star-list.tsx";
 import { SyncButton } from "#/features/stars/components/sync-button.tsx";
@@ -11,7 +12,7 @@ import { starsSyncMutationOptions } from "#/features/stars/queries.ts";
 export const Route = createFileRoute("/")({ component: Home });
 
 function Home() {
-  const { user, isPending } = useSession();
+  const { user, sessionId, isPending } = useSession();
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-12 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
@@ -57,6 +58,15 @@ function Home() {
       </header>
 
       {user && <StarList key={user.id} />}
+      {user && sessionId && (
+        <footer className="text-muted-foreground flex justify-end border-t pt-4">
+          <DeleteAccount
+            key={sessionId}
+            name={user.name}
+            sessionId={sessionId}
+          />
+        </footer>
+      )}
     </main>
   );
 }
