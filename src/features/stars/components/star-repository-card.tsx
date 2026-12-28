@@ -14,40 +14,23 @@ const repositoryDate = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-export interface StarRepositoryCardProps extends Omit<
-  RepositoryTagControlProps,
-  "repositoryName"
-> {
+interface RepositoryPresentation {
   fullName: string;
   htmlUrl: string;
   description: string | null;
-  stargazersCount: number;
   language: string | null;
-  githubCreatedAt: Date | null;
-  starredAt: Date;
+  stargazersCount?: number;
+  githubCreatedAt?: Date | null;
+  starredAt?: Date;
 }
 
-export function StarRepositoryCard({
-  fullName,
-  htmlUrl,
-  description,
-  stargazersCount,
-  language,
-  githubCreatedAt,
-  starredAt,
-  ...tagControlProps
-}: StarRepositoryCardProps) {
+export type StarRepositoryCardProps = Required<RepositoryPresentation> &
+  Omit<RepositoryTagControlProps, "repositoryName">;
+
+export function StarRepositoryCard(props: StarRepositoryCardProps) {
   return (
-    <RepositoryItem
-      fullName={fullName}
-      htmlUrl={htmlUrl}
-      description={description}
-      language={language}
-      stargazersCount={stargazersCount}
-      githubCreatedAt={githubCreatedAt}
-      starredAt={starredAt}
-    >
-      <RepositoryTagControl {...tagControlProps} repositoryName={fullName} />
+    <RepositoryItem {...props}>
+      <RepositoryTagControl {...props} repositoryName={props.fullName} />
     </RepositoryItem>
   );
 }
@@ -61,16 +44,7 @@ export function RepositoryItem({
   githubCreatedAt,
   starredAt,
   children,
-}: {
-  fullName: string;
-  htmlUrl: string;
-  description: string | null;
-  language: string | null;
-  stargazersCount?: number;
-  githubCreatedAt?: Date | null;
-  starredAt?: Date;
-  children: ReactNode;
-}) {
+}: RepositoryPresentation & { children: ReactNode }) {
   return (
     <Item className="bg-card list-none" render={<li />} variant="outline">
       <ItemContent className="min-w-0">

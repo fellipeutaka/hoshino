@@ -4,11 +4,13 @@ import { repositoryAttributeKeys } from "#/features/stars/schemas.ts";
 
 import type { StarListFilters } from "./star-list-filters.ts";
 
-// Reviewed on 2026-12-28 against GET https://api.github.com/repos/{fullName}.
+// Reviewed against GET https://api.github.com/repos/{fullName}.
 // All nine were public with mirror_url: null. Only the exceptions to fork,
 // archived and is_template being false are marked below. Sponsorship uses
-// GitHub GraphQL Repository.hasSponsorshipsEnabled except for python/cpython,
-// kept REST-only to demonstrate a partial snapshot. Tags are examples.
+// GitHub GraphQL Repository.hasSponsorshipsEnabled. A null value marks a
+// REST-only record demonstrating a partial snapshot. Tags are examples.
+export const demoReviewedOn = "December 28, 2026";
+
 const tryNext = { id: "try", name: "Try next" };
 const reference = { id: "reference", name: "Reference" };
 export const exampleTags = [reference, tryNext];
@@ -102,6 +104,10 @@ const demoRepositories = [
     isSource: !repository.isFork,
   };
 });
+
+export const unknownSponsorshipRepos = demoRepositories.flatMap((repo) =>
+  repo.isSponsorable === null ? [repo.fullName] : []
+);
 
 export const demoOwners = [
   ...new Set(demoRepositories.map((repo) => repo.ownerLogin)),

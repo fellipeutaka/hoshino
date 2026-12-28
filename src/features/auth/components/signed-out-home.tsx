@@ -1,15 +1,19 @@
 import { useRef, useState } from "react";
+import type { ComponentType } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
-import { DemoLibrary } from "#/features/stars/components/demo-library.tsx";
 
-export function SignedOutHome() {
+export function SignedOutHome({
+  Demo,
+}: {
+  Demo: ComponentType<{ onLeave: () => void }>;
+}) {
   const [demoOpen, setDemoOpen] = useState(false);
   const restoreFocus = useRef(false);
 
   if (demoOpen) {
     return (
-      <DemoLibrary
+      <Demo
         onLeave={() => {
           restoreFocus.current = true;
           setDemoOpen(false);

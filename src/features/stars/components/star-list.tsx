@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -22,6 +22,7 @@ import { TagManagementContainer } from "#/features/tags/components/tag-managemen
 import { userTagsQueryOptions } from "#/features/tags/queries.ts";
 
 import { LibraryExport } from "./library-export.tsx";
+import { ResultsBar, useResultsFocus } from "./results-bar.tsx";
 import { EmptyStarList, StarFilters } from "./star-filters.tsx";
 import { StarPagination } from "./star-pagination.tsx";
 import { StarRepositoryCardContainer } from "./star-repository-card-container.tsx";
@@ -127,14 +128,12 @@ function ResultSummary({
   return `${countFormat.format(start)}–${countFormat.format(end)} of ${count}`;
 }
 
-function useResultsFocus(page: number, setPage: (nextPage: number) => void) {
+function usePaginatedResultsFocus(
+  page: number,
+  setPage: (nextPage: number) => void
+) {
   const focusPage = useRef<number | null>(null);
-  const resultsRef = useRef<HTMLParagraphElement>(null);
-
-  const focusResults = useCallback(() => {
-    resultsRef.current?.focus({ preventScroll: true });
-    resultsRef.current?.scrollIntoView({ behavior: "instant" });
-  }, []);
+  const { resultsRef, focusResults } = useResultsFocus();
 
   // Wait for the new status text so focus never announces the previous range.
   useLayoutEffect(() => {
@@ -181,7 +180,7 @@ export function StarList() {
   const { query, data, page, pageCount, setPage, missingCreationDates } =
     useStarPage(filters, sort);
 
-  const { resultsRef, focusResults, changePage } = useResultsFocus(
+  const { resultsRef, focusResults, changePage } = usePaginatedResultsFocus(
     page,
     setPage
   );
@@ -248,15 +247,12 @@ export function StarList() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p
-          aria-live="polite"
-          className="text-muted-foreground focus-visible:ring-ring scroll-mt-4 rounded-sm text-sm tabular-nums focus-visible:ring-2"
-          ref={resultsRef}
-          tabIndex={-1}
-        >
+      <ResultsBar
+        resultsRef={resultsRef}
+        summary={
           <ResultSummary page={page} data={data} isError={query.isError} />
-        </p>
+        }
+      >
         <StarSort
           onValueChange={(value) => {
             setSort(value);
@@ -264,7 +260,7 @@ export function StarList() {
           }}
           value={sort}
         />
-      </div>
+      </ResultsBar>
 
       {missingCreationDates && (
         <p className="text-muted-foreground text-sm">

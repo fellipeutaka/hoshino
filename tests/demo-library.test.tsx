@@ -10,9 +10,10 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SignedOutHome } from "#/features/auth/components/signed-out-home.tsx";
+import { DemoLibrary } from "#/features/stars/components/demo-library.tsx";
 
 function openDemo() {
-  render(<SignedOutHome />);
+  render(<SignedOutHome Demo={DemoLibrary} />);
   fireEvent.click(screen.getByRole("button", { name: "Try the demo" }));
 }
 

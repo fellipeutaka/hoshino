@@ -58,6 +58,16 @@ Anyone can read the privacy policy at `/privacy` without signing in. The home he
 - **Issue**: [#24](https://github.com/fellipeutaka/hoshino/issues/24)
 - **Description**: User can tag/categorize each starred repo (e.g. personal project, already using, want to try later) to replace the manual GitHub Lists workflow.
 
+#### FR-012: Signed-out demo library
+
+[Issue #73](https://github.com/fellipeutaka/hoshino/issues/73)
+
+Visitors can open a labeled demo from the signed-out home page and still reach GitHub sign-in. Show a small, reviewed snapshot of public GitHub repositories, its source and review date, and clearly labeled read-only example tags.
+
+Combine search, owner, multiple primary languages, repository attributes and tags using the library’s filter rules. Unknown attributes match neither Only nor Exclude. Support entering, resetting and leaving the demo by keyboard and on mobile, including when no repositories match.
+
+Keep the filter selection in memory and discard it on exit. The demo never requests GitHub access, runs a sync or reads or writes a personal library. After sign-in, show only the user’s own library with no demo filters applied.
+
 ### Library Export
 
 #### FR-008: Personal library download

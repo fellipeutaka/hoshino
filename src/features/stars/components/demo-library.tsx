@@ -5,11 +5,14 @@ import { ItemGroup } from "#/components/ui/item.tsx";
 import {
   demoOwners,
   demoLanguages,
+  demoReviewedOn,
   exampleTags,
   filterDemoRepositories,
+  unknownSponsorshipRepos,
 } from "#/features/stars/lib/demo-repositories.ts";
 import { initialStarListFilters } from "#/features/stars/lib/star-list-filters.ts";
 
+import { ResultsBar, useResultsFocus } from "./results-bar.tsx";
 import { ClearFilters, EmptyStarList, StarFilters } from "./star-filters.tsx";
 import { RepositoryItem } from "./star-repository-card.tsx";
 
@@ -20,7 +23,7 @@ function focusHeading(heading: HTMLHeadingElement | null) {
 export function DemoLibrary({ onLeave }: { onLeave: () => void }) {
   const [filters, setFilters] = useState(initialStarListFilters);
   const search = useRef<HTMLInputElement>(null);
-  const results = useRef<HTMLParagraphElement>(null);
+  const { resultsRef, focusResults } = useResultsFocus();
   const matches = filterDemoRepositories(filters);
 
   function clearFilters() {
@@ -44,7 +47,7 @@ export function DemoLibrary({ onLeave }: { onLeave: () => void }) {
         </Button>
       </div>
       <p className="max-w-prose text-sm">
-        Explore public repositories from GitHub, reviewed on December 28, 2026.
+        Explore public repositories from GitHub, reviewed on {demoReviewedOn}.
         These example tags are read-only. Your filters disappear when you leave.
       </p>
       <StarFilters
@@ -57,29 +60,23 @@ export function DemoLibrary({ onLeave }: { onLeave: () => void }) {
         languageOptions={demoLanguages}
         tags={exampleTags}
         showOwnerAvatars={false}
-        focusResults={() => {
-          results.current?.focus({ preventScroll: true });
-          results.current?.scrollIntoView({ behavior: "instant" });
-        }}
+        focusResults={focusResults}
       />
-      {filters.attributeFilters.isSponsorable !== undefined && (
-        <p className="text-muted-foreground text-sm">
-          Sponsorship eligibility is unknown for python/cpython in this
-          snapshot. Both Only and Exclude leave it out.
-        </p>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p
-          aria-live="polite"
-          className="text-muted-foreground focus-visible:ring-ring scroll-mt-4 rounded-sm text-sm tabular-nums focus-visible:ring-2"
-          ref={results}
-          tabIndex={-1}
-        >
-          {matches.length}{" "}
-          {matches.length === 1 ? "repository" : "repositories"}
-        </p>
+      {filters.attributeFilters.isSponsorable !== undefined &&
+        unknownSponsorshipRepos.length > 0 && (
+          <p className="text-muted-foreground text-sm">
+            Sponsorship eligibility is unknown for{" "}
+            {unknownSponsorshipRepos.join(", ")} in this snapshot. Both Only and
+            Exclude leave {unknownSponsorshipRepos.length === 1 ? "it" : "them"}{" "}
+            out.
+          </p>
+        )}
+      <ResultsBar
+        resultsRef={resultsRef}
+        summary={`${matches.length} ${matches.length === 1 ? "repository" : "repositories"}`}
+      >
         {matches.length > 0 && <ClearFilters onClear={clearFilters} />}
-      </div>
+      </ResultsBar>
       {matches.length === 0 ? (
         <EmptyStarList onClear={clearFilters} />
       ) : (
