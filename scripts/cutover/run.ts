@@ -26,6 +26,7 @@ async function readSnapshot(path: string) {
   const root = fileURLToPath(new URL("../../", import.meta.url));
   const info = await stat(file);
   const location = paths.relative(await realpath(root), file);
+
   if (
     !(location.startsWith(`..${paths.sep}`) || paths.isAbsolute(location)) ||
     !info.isFile() ||
@@ -36,17 +37,20 @@ async function readSnapshot(path: string) {
       "Use a private snapshot (0600) outside the checkout"
     );
   }
+
   return snapshotSchema.parse(JSON.parse(await readFile(file, "utf-8")));
 }
 
 async function run() {
   const [mode, path, confirmation] = process.argv.slice(2);
+
   const {
     BETTER_AUTH_SECRET: secret,
     CLOUDFLARE_API_TOKEN: token,
     CLOUDFLARE_ACCOUNT_ID: account,
     HOSHINO_D1_ID: database,
   } = process.env;
+
   if (
     !secret ||
     !token ||
@@ -65,6 +69,7 @@ async function run() {
   }
 
   const endpoint = `https://api.cloudflare.com/client/v4/accounts/${account}/d1/database/${database}/query`;
+
   async function query(sql: string, params: string[]) {
     const response = await fetch(endpoint, {
       method: "POST",
@@ -75,9 +80,11 @@ async function run() {
       redirect: "error",
       body: JSON.stringify({ sql, params }),
     });
+
     if (!response.ok) {
       throw new TransferError(`D1 query failed (HTTP ${response.status})`);
     }
+
     return responseSchema.parse(await response.json()).result[0].results;
   }
 

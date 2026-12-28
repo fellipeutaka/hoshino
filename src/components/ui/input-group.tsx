@@ -1,15 +1,20 @@
 "use client";
 
-import { cva } from "class-variance-authority";
-import type { VariantProps } from "class-variance-authority";
-import * as React from "react";
+import type { VariantProps } from "cva";
 
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Textarea } from "#/components/ui/textarea.tsx";
-import { cn } from "#/lib/utils.ts";
+import { cn } from "#/lib/cva";
 
-function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
+import {
+  inputGroupAddonVariants,
+  inputGroupButtonVariants,
+} from "./input-group-variants.ts";
+
+export interface InputGroupProps extends React.ComponentProps<"div"> {}
+
+export function InputGroup({ className, ...props }: InputGroupProps) {
   return (
     <div
       data-slot="input-group"
@@ -25,32 +30,16 @@ function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-const inputGroupAddonVariants = cva(
-  "text-muted-foreground flex h-auto cursor-text items-center justify-center gap-2 py-1.5 text-sm font-medium select-none group-data-[disabled=true]/input-group:opacity-50 [&>kbd]:rounded-[calc(var(--radius)-5px)] [&>svg:not([class*='size-'])]:size-4",
-  {
-    variants: {
-      align: {
-        "inline-start":
-          "order-first pl-2 has-[>button]:ml-[-0.3rem] has-[>kbd]:ml-[-0.15rem]",
-        "inline-end":
-          "order-last pr-2 has-[>button]:mr-[-0.3rem] has-[>kbd]:mr-[-0.15rem]",
-        "block-start":
-          "order-first w-full justify-start px-2.5 pt-2 group-has-[>input]/input-group:pt-2 [.border-b]:pb-2",
-        "block-end":
-          "order-last w-full justify-start px-2.5 pb-2 group-has-[>input]/input-group:pb-2 [.border-t]:pt-2",
-      },
-    },
-    defaultVariants: {
-      align: "inline-start",
-    },
-  }
-);
+export interface InputGroupAddonProps
+  extends
+    React.ComponentProps<"div">,
+    VariantProps<typeof inputGroupAddonVariants> {}
 
-function InputGroupAddon({
+export function InputGroupAddon({
   className,
   align = "inline-start",
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof inputGroupAddonVariants>) {
+}: InputGroupAddonProps) {
   return (
     // The addon forwards clicks to the real input; it is not a standalone control.
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
@@ -60,11 +49,12 @@ function InputGroupAddon({
       role="group"
       data-slot="input-group-addon"
       data-align={align}
-      className={cn(inputGroupAddonVariants({ align }), className)}
+      className={inputGroupAddonVariants({ align, className })}
       onClick={(e) => {
         if (e.target instanceof Element && e.target.closest("button")) {
           return;
         }
+
         e.currentTarget.parentElement?.querySelector("input")?.focus();
       }}
       {...props}
@@ -72,46 +62,34 @@ function InputGroupAddon({
   );
 }
 
-const inputGroupButtonVariants = cva(
-  "flex items-center gap-2 text-sm shadow-none",
-  {
-    variants: {
-      size: {
-        xs: "h-6 gap-1 rounded-[calc(var(--radius)-3px)] px-1.5 [&>svg:not([class*='size-'])]:size-3.5",
-        sm: "",
-        "icon-xs":
-          "size-6 rounded-[calc(var(--radius)-3px)] p-0 has-[>svg]:p-0",
-        "icon-sm": "size-8 p-0 has-[>svg]:p-0",
-      },
-    },
-    defaultVariants: {
-      size: "xs",
-    },
-  }
-);
+export interface InputGroupButtonProps
+  extends
+    Omit<React.ComponentProps<typeof Button>, "size" | "type">,
+    VariantProps<typeof inputGroupButtonVariants> {
+  type?: "button" | "submit" | "reset";
+}
 
-function InputGroupButton({
+export function InputGroupButton({
   className,
   type = "button",
   variant = "ghost",
   size = "xs",
   ...props
-}: Omit<React.ComponentProps<typeof Button>, "size" | "type"> &
-  VariantProps<typeof inputGroupButtonVariants> & {
-    type?: "button" | "submit" | "reset";
-  }) {
+}: InputGroupButtonProps) {
   return (
     <Button
       type={type}
       data-size={size}
       variant={variant}
-      className={cn(inputGroupButtonVariants({ size }), className)}
+      className={inputGroupButtonVariants({ size, className })}
       {...props}
     />
   );
 }
 
-function InputGroupText({ className, ...props }: React.ComponentProps<"span">) {
+export interface InputGroupTextProps extends React.ComponentProps<"span"> {}
+
+export function InputGroupText({ className, ...props }: InputGroupTextProps) {
   return (
     <span
       className={cn(
@@ -123,10 +101,9 @@ function InputGroupText({ className, ...props }: React.ComponentProps<"span">) {
   );
 }
 
-function InputGroupInput({
-  className,
-  ...props
-}: React.ComponentProps<"input">) {
+export interface InputGroupInputProps extends React.ComponentProps<"input"> {}
+
+export function InputGroupInput({ className, ...props }: InputGroupInputProps) {
   return (
     <Input
       data-slot="input-group-control"
@@ -139,10 +116,12 @@ function InputGroupInput({
   );
 }
 
-function InputGroupTextarea({
+export interface InputGroupTextareaProps extends React.ComponentProps<"textarea"> {}
+
+export function InputGroupTextarea({
   className,
   ...props
-}: React.ComponentProps<"textarea">) {
+}: InputGroupTextareaProps) {
   return (
     <Textarea
       data-slot="input-group-control"
@@ -154,12 +133,3 @@ function InputGroupTextarea({
     />
   );
 }
-
-export {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupText,
-  InputGroupInput,
-  InputGroupTextarea,
-};

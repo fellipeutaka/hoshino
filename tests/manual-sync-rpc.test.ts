@@ -26,6 +26,7 @@ import { sixPageGithub } from "./fixtures/github-stars.ts";
 const githubFetch = vi.hoisted(() => {
   const fetch = vi.fn<typeof globalThis.fetch>();
   vi.stubGlobal("fetch", fetch);
+
   return fetch;
 });
 
@@ -59,16 +60,20 @@ function signIn() {
 
 async function syncWithPageSixFailure(failure: GithubApiResponse) {
   const requests: string[] = [];
+
   const result = await syncOverHttp(
     createGithubStarredRepoSource(sixPageGithub(requests, failure))
   );
+
   expect(requests).toHaveLength(6);
+
   return result;
 }
 
 async function syncOverHttp(github = createGithubStarredRepoSource()) {
   signIn();
   const reconcile = vi.fn<StarRepository["reconcile"]>();
+
   const sync = createManualStarSync({
     account: {
       getAccessToken: async () => await Promise.resolve("server-only-token"),
@@ -76,23 +81,30 @@ async function syncOverHttp(github = createGithubStarredRepoSource()) {
     github,
     stars: { reconcile },
   });
+
   const handler = new RPCHandler({
     stars: { sync: createManualSyncProcedure(sync) },
   });
+
   const request = new Request("http://localhost/api/rpc/stars/sync", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: "{}",
   });
+
   const { response } = await handler.handle(request, {
     prefix: "/api/rpc",
     context: { headers: request.headers },
   });
+
   if (!response) {
     throw new Error("Sync route did not match");
   }
+
   expect(reconcile).not.toHaveBeenCalled();
+
   const body: unknown = await response.json();
+
   return { status: response.status, body };
 }
 
@@ -154,6 +166,7 @@ describe("manual sync RPC", () => {
     );
 
     const result = await syncOverHttp();
+
     expect(result.status).toBe(500);
     expect(githubFetch).toHaveBeenCalledOnce();
   });
@@ -165,6 +178,7 @@ describe("manual sync RPC", () => {
       headers: {},
       data: { message: "Sensitive upstream details" },
     });
+
     expect(result).toStrictEqual(expectedRateLimit());
   });
 
@@ -215,6 +229,7 @@ describe("manual sync RPC", () => {
       headers,
       data: null,
     });
+
     expect(result).toStrictEqual(expectedRateLimit());
   });
 
@@ -283,6 +298,7 @@ describe("manual sync RPC", () => {
         },
         data,
       });
+
       expect(result).toStrictEqual(expectedRateLimit());
     }
   );
@@ -306,12 +322,14 @@ describe("manual sync RPC", () => {
       () => Promise<{ accessToken: string; count: number; partial: boolean }>
     >(async () => {
       await Promise.resolve();
+
       return {
         accessToken: "oauth-secret",
         count: 1,
         partial: false,
       };
     });
+
     const sync = createManualSyncProcedure(leakingManualStarSync);
 
     await expect(

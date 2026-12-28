@@ -16,9 +16,11 @@ import type { TagManagementProps } from "#/features/tags/components/tag-manageme
 const noopCreate = async () => {
   await Promise.resolve();
 };
+
 const noopRename = async () => {
   await Promise.resolve();
 };
+
 const noopDelete = async () => {
   await Promise.resolve();
 };
@@ -111,6 +113,7 @@ describe("tag management panel", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert")).toBeTruthy();
     });
+
     expect(screen.getByText("Tag names cannot be empty.")).toBeTruthy();
   });
 });

@@ -51,6 +51,7 @@ function toTagFilterValue(options: readonly TagFilterOption[]): TagFilterValue {
 
 export function TagFilter({ options, value, onValueChange }: TagFilterProps) {
   const anchor = useComboboxAnchor();
+
   const filterOptions: TagFilterOption[] = [
     ...options.map((tag) => ({
       kind: "tag" as const,
@@ -59,7 +60,9 @@ export function TagFilter({ options, value, onValueChange }: TagFilterProps) {
     })),
     untaggedOption,
   ];
+
   const selectedTagIds = new Set(value.tagIds);
+
   const selectedOptions = filterOptions.filter(
     (option) =>
       (option.kind === "tag" && selectedTagIds.has(option.value)) ||

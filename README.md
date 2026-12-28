@@ -4,7 +4,7 @@ Hoshino organizes your GitHub stars. Sync repositories, tag them, and combine fi
 
 ## Local development
 
-Use a current Node.js LTS release and pnpm 11.22.0. The project includes the Cloudflare CLI (`cf`). Local development needs no Cloudflare login, database URL or separate database process.
+Use a current Node.js LTS release and pnpm 12.31.0. The project includes the Cloudflare CLI (`cf`). Local development needs no Cloudflare login, database URL or separate database process.
 
 ```sh
 pnpm install --frozen-lockfile

@@ -1,8 +1,8 @@
-import * as React from "react";
+import { cn } from "#/lib/cva";
 
-import { cn } from "#/lib/utils.ts";
+export interface TextareaProps extends React.ComponentProps<"textarea"> {}
 
-function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
+export function Textarea({ className, ...props }: TextareaProps) {
   return (
     <textarea
       data-slot="textarea"
@@ -14,5 +14,3 @@ function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
     />
   );
 }
-
-export { Textarea };

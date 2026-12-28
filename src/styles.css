@@ -123,10 +123,25 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    font-synthesis-weight: none;
+    text-rendering: optimizeLegibility;
+
+    @apply bg-background text-foreground antialiased;
   }
 
   html {
+    scroll-behavior: smooth;
+    scrollbar-color: var(--color-border) transparent;
+    scrollbar-width: thin;
+
     @apply font-sans;
+
+    &.light {
+      color-scheme: light;
+    }
+
+    &.dark {
+      color-scheme: dark;
+    }
   }
 }

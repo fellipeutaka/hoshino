@@ -70,6 +70,7 @@ function createTestSync(
     account: {
       getAccessToken: async () => {
         await Promise.resolve();
+
         return "server-only-token";
       },
     },
@@ -127,15 +128,18 @@ describe("Manual Star Sync", () => {
   it("reconciles 501 starred repositories as a complete snapshot after six pages", async () => {
     const requests: string[] = [];
     const reconcile = vi.fn<StarRepository["reconcile"]>();
+
     const sync = createTestSync(
       createGithubStarredRepoSource({
         ...sixPageGithub(requests),
         post: async (_url, body) => {
           const { variables } = githubGraphqlRequestSchema.parse(body);
+
           const nodes = variables.ids.map((id) => ({
             id,
             hasSponsorshipsEnabled: true,
           }));
+
           return await Promise.resolve(
             createGithubResponse({ data: { nodes } })
           );
@@ -154,7 +158,9 @@ describe("Manual Star Sync", () => {
       expect.any(Array),
       true
     );
+
     const [[, repos]] = reconcile.mock.calls;
+
     expect(new Set(repos.map((repo) => repo.githubRepoId)).size).toBe(501);
   });
 
@@ -162,6 +168,7 @@ describe("Manual Star Sync", () => {
     const requestedUserIds: string[] = [];
     const receivedTokens: string[] = [];
     const requestedUrls: string[] = [];
+
     const persisted: {
       userId: string;
       repos: readonly StarredRepo[];
@@ -173,6 +180,7 @@ describe("Manual Star Sync", () => {
         getAccessToken: async (userId) => {
           requestedUserIds.push(userId);
           await Promise.resolve();
+
           return "server-only-token";
         },
       },
@@ -181,6 +189,7 @@ describe("Manual Star Sync", () => {
           requestedUrls.push(url);
           receivedTokens.push(options.headers.Authorization ?? "");
           await Promise.resolve();
+
           return createGithubResponse([githubStarredRepo]);
         },
       }),
@@ -217,6 +226,7 @@ describe("Manual Star Sync", () => {
       repos: readonly StarredRepo[];
       complete: boolean;
     }[] = [];
+
     const sync = createManualStarSync({
       account: {
         getAccessToken: async () => await Promise.resolve("server-only-token"),
@@ -245,15 +255,20 @@ describe("Manual Star Sync", () => {
 
   it("enriches sponsorship eligibility through the GitHub GraphQL API", async () => {
     const requestedBodies: GithubApiPayload[] = [];
+
     const source = createGithubStarredRepoSource({
       get: async () => {
         await Promise.resolve();
+
         return createGithubResponse([githubStarredRepo]);
       },
       post: async (url, body) => {
         requestedBodies.push(body);
+
         expect(url).toBe("https://api.github.com/graphql");
+
         await Promise.resolve();
+
         return createGithubResponse({
           data: {
             nodes: [
@@ -277,11 +292,14 @@ describe("Manual Star Sync", () => {
       ],
     });
     expect(requestedBodies).toHaveLength(1);
+
     const [requestBody] = requestedBodies;
     const parsedRequestBody = githubGraphqlRequestSchema.safeParse(requestBody);
+
     if (!parsedRequestBody.success) {
       throw new Error("Expected a GraphQL request object");
     }
+
     expect(parsedRequestBody.data.variables.ids).toStrictEqual([
       "MDEwOlJlcG9zaXRvcnk0Mg==",
     ]);
@@ -292,6 +310,7 @@ describe("Manual Star Sync", () => {
 
   it("saves base repository facts as a partial sync when only sponsorship is limited", async () => {
     const reconcile = vi.fn<StarRepository["reconcile"]>();
+
     const sync = createTestSync(
       createGithubStarredRepoSource({
         get: createResponseSequence(
@@ -324,10 +343,12 @@ describe("Manual Star Sync", () => {
     const source = createGithubStarredRepoSource({
       get: async () => {
         await Promise.resolve();
+
         return createGithubResponse([githubStarredRepo]);
       },
       post: async () => {
         await Promise.resolve();
+
         return createGithubResponse(
           { message: "GraphQL unavailable" },
           { status: 503, statusText: "Service Unavailable" }
@@ -345,11 +366,13 @@ describe("Manual Star Sync", () => {
     const source = createGithubStarredRepoSource({
       get: async () => {
         await Promise.resolve();
+
         const {
           is_template: _isTemplate,
           mirror_url: _mirrorUrl,
           ...repoWithoutOptionalAttributes
         } = githubStarredRepo.repo;
+
         return createGithubResponse([
           {
             ...githubStarredRepo,
@@ -359,6 +382,7 @@ describe("Manual Star Sync", () => {
       },
       post: async () => {
         await Promise.resolve();
+
         return createGithubResponse({
           data: {
             nodes: [
@@ -387,10 +411,12 @@ describe("Manual Star Sync", () => {
 
   it("follows the next link and persists every page through the public operation", async () => {
     const requestedUrls: string[] = [];
+
     const persisted: {
       userId: string;
       repos: readonly StarredRepo[];
     }[] = [];
+
     const responses: GithubApiResponse[] = [
       createGithubResponse([githubStarredRepo], {
         headers: {
@@ -442,6 +468,7 @@ describe("Manual Star Sync", () => {
     const readCatalog = () => [...persistedCatalog];
     let persistenceCalls = 0;
     const requestedUrls: string[] = [];
+
     const responses: GithubApiResponse[] = [
       createGithubResponse([githubStarredRepo], {
         headers: {
@@ -487,6 +514,7 @@ describe("Manual Star Sync", () => {
           }
 
           await Promise.resolve();
+
           return createGithubResponse([githubStarredRepo], {
             headers: {
               link: '<https://api.github.com/user/starred?page=2&per_page=100>; rel="next"',
@@ -512,6 +540,7 @@ describe("Manual Star Sync", () => {
     let requestCount = 0;
     let persistenceCalls = 0;
     const requestedUrls: string[] = [];
+
     const responses: GithubApiResponse[] = [
       createGithubResponse([githubStarredRepo], {
         headers: {
@@ -566,6 +595,7 @@ describe("Manual Star Sync", () => {
         createGithubStarredRepoSource({
           get: async () => {
             await Promise.resolve();
+
             return createGithubResponse(
               { message: "API rate limit exceeded" },
               { headers, status, statusText }
@@ -595,6 +625,7 @@ describe("Manual Star Sync", () => {
       createGithubStarredRepoSource({
         get: async () => {
           await Promise.resolve();
+
           return createGithubResponse([]);
         },
       }),

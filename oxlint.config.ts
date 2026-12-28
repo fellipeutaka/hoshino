@@ -19,6 +19,22 @@ export default defineConfig({
   ],
   ignorePatterns: core.ignorePatterns,
   settings: jsPluginSettings,
+  overrides: [
+    {
+      // shadcn-dream gives each wrapper its own public Props interface.
+      files: ["src/components/ui/*.tsx"],
+      rules: {
+        "typescript/no-empty-interface": [
+          "error",
+          { allowSingleExtends: true },
+        ],
+        "typescript/no-empty-object-type": [
+          "error",
+          { allowInterfaces: "with-single-extends" },
+        ],
+      },
+    },
+  ],
   rules: {
     "sort-keys": "off",
     "no-use-before-define": [
