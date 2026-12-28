@@ -1,0 +1,395 @@
+import { createRouterClient } from "@orpc/server";
+import { RPCHandler } from "@orpc/server/fetch";
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+
+import { db } from "#/db/index.ts";
+import { star, starTag, userTag } from "#/db/schema.ts";
+import router from "#/server/router/index.ts";
+
+import {
+  resetDatabase,
+  secondGithub,
+  signIn,
+  stubSignIn,
+} from "./fixtures/github-auth.ts";
+import { githubStarredRepo } from "./fixtures/github-stars.ts";
+
+// Misina captures fetch when the production GitHub client is imported.
+const githubFetch = vi.hoisted(() => {
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+});
+
+async function library() {
+  const cookie = await signIn();
+  return createRouterClient(router, {
+    context: { headers: new Headers({ cookie }) },
+  });
+}
+
+const largeId = 5_000_000_001;
+function repositories(count: number) {
+  return Array.from({ length: count }, (_, i) => ({
+    starred_at: new Date(Date.UTC(2026, 0, 1) + i).toISOString(),
+    repo: {
+      ...githubStarredRepo.repo,
+      id: largeId + i,
+      node_id: `node-${i}`,
+      name: `repo-${i}`,
+      full_name: `fellipeutaka/repo-${i}`,
+    },
+  }));
+}
+
+function serve(
+  repos: ReturnType<typeof repositories>,
+  failure?: "rate-limit" | "sponsorship"
+) {
+  const pages: number[] = [];
+  githubFetch.mockImplementation(async (input) => {
+    const request = new Request(input);
+    const url = new URL(request.url);
+    if (url.pathname === "/graphql") {
+      if (failure === "sponsorship") {
+        return new Response(null, { status: 503 });
+      }
+      const { variables } = z
+        .object({ variables: z.object({ ids: z.array(z.string()) }) })
+        .parse(await request.json());
+      const nodes = variables.ids.map((id) => ({
+        id,
+        hasSponsorshipsEnabled: true,
+      }));
+      return Response.json({ data: { nodes } });
+    }
+    const page = Number(url.searchParams.get("page") ?? "1");
+    pages.push(page);
+    if (failure === "rate-limit" && page === 6) {
+      return Response.json(
+        { message: "private upstream details" },
+        {
+          status: 429,
+          headers: { "Retry-After": "Tue, 01 Jan 2030 00:05:00 GMT" },
+        }
+      );
+    }
+    const end = page * 100;
+    const headers = new Headers();
+    if (end < repos.length) {
+      url.searchParams.set("page", String(page + 1));
+      headers.set("Link", `<${url}>; rel="next"`);
+    }
+    return Response.json(repos.slice(end - 100, end), { headers });
+  });
+  return pages;
+}
+
+describe("D1 library", () => {
+  beforeEach(async () => {
+    await resetDatabase();
+    stubSignIn();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("syncs six pages and lists all 501 repositories in starred order with millisecond precision", async () => {
+    const { stars } = await library();
+    const pages = serve(repositories(501));
+    await expect(stars.sync()).resolves.toStrictEqual({
+      count: 501,
+      partial: false,
+    });
+    expect(pages).toStrictEqual([1, 2, 3, 4, 5, 6]);
+    const items = await stars.list({});
+    expect(items).toHaveLength(501);
+    expect(items[0]).toMatchObject({
+      githubRepoId: 5_000_000_501,
+      starredAt: new Date("2026-01-01T00:00:00.500Z"),
+    });
+    expect(items[0]).not.toHaveProperty("syncId");
+  });
+
+  it("retains identity and tags through repeat sync, removal, transfer and re-star", async () => {
+    const { stars, tags } = await library();
+    const repos = repositories(2001);
+    serve(repos);
+    await expect(stars.sync()).resolves.toStrictEqual({
+      count: 2001,
+      partial: false,
+    });
+    const [original] = await db
+      .select()
+      .from(star)
+      .where(eq(star.githubRepoId, largeId));
+    const tag = await tags.create({ name: "Read later" });
+    await tags.assign({ githubRepoId: largeId, tagId: tag.id });
+    await stars.sync();
+    await expect(stars.list({})).resolves.toHaveLength(2001);
+    serve(repos.slice(1));
+    await stars.sync();
+    await expect(stars.list({})).resolves.toHaveLength(2000);
+    const renamed = repositories(1);
+    Object.assign(renamed[0].repo, {
+      name: "new",
+      full_name: "other/new",
+      owner: { login: "other" },
+    });
+    serve(renamed);
+    await stars.sync();
+    await expect(stars.list({})).resolves.toMatchObject([
+      { id: original.id, fullName: "other/new", tags: [tag] },
+    ]);
+  });
+
+  it("marks imported stars inactive on a complete empty sync and keeps their assignments", async () => {
+    const { stars, tags } = await library();
+    serve(repositories(1));
+    await stars.sync();
+    await db.update(star).set({ syncId: null });
+    const [original] = await stars.list({});
+    const tag = await tags.create({ name: "Keep" });
+    await tags.assign({ githubRepoId: largeId, tagId: tag.id });
+    serve([]);
+    await expect(stars.sync()).resolves.toStrictEqual({
+      count: 0,
+      partial: false,
+    });
+    await expect(stars.list({})).resolves.toStrictEqual([]);
+    await expect(db.query.starTag.findMany()).resolves.toMatchObject([
+      { starId: original.id, tagId: tag.id },
+    ]);
+  });
+
+  it("matches mixed-case Unicode and long literal phrases across repository names and descriptions", async () => {
+    const { stars } = await library();
+    const repos = repositories(3);
+    const phrase = "Préférence_100% ".repeat(12).trim();
+    repos[0].repo.name = "ÉTOILE";
+    repos[1].repo.description = `Explore ${phrase} here`;
+    repos[2].repo.description = "préférenceX1000";
+    serve(repos);
+    await stars.sync();
+    await expect(stars.list({ search: " ÉtoIlE " })).resolves.toMatchObject([
+      { githubRepoId: largeId },
+    ]);
+    await expect(
+      stars.list({ search: phrase.toUpperCase() })
+    ).resolves.toMatchObject([{ name: "repo-1" }]);
+    await expect(
+      stars.list({ search: "Préférence_100%" })
+    ).resolves.toMatchObject([{ name: "repo-1" }]);
+  });
+
+  it("combines owner, language, attribute and tag filters even with large selections", async () => {
+    const { stars, tags } = await library();
+    const repos = repositories(6);
+    repos[1].repo.language = "Rust";
+    repos[2].repo.language = "Go";
+    repos[3].repo.owner = { login: "other" };
+    repos[4].repo.archived = true;
+    serve(repos);
+    await stars.sync();
+    const tag = await tags.create({ name: "Interesting" });
+    await Promise.all(
+      repos
+        .slice(0, 5)
+        .map(
+          async ({ repo }) =>
+            await tags.assign({ githubRepoId: repo.id, tagId: tag.id })
+        )
+    );
+    const extra = Array.from({ length: 105 }, (_, i) => String(i));
+    const selection = {
+      languages: ["TypeScript", "Rust", ...extra],
+      ownerLogin: "fellipeutaka",
+      isSource: true,
+      isArchived: false,
+      isSponsorable: true,
+      tagIds: [tag.id, ...extra],
+      search: "REPO",
+    };
+    await expect(stars.list(selection)).resolves.toMatchObject([
+      { name: "repo-1", tags: [tag] },
+      { name: "repo-0", tags: [tag] },
+    ]);
+    const withUntagged = await stars.list({
+      ...selection,
+      includeUntagged: true,
+    });
+    expect(withUntagged.map(({ name }) => name)).toStrictEqual([
+      "repo-5",
+      "repo-1",
+      "repo-0",
+    ]);
+  });
+
+  it("returns a conflict for duplicate normalized tag names on create or rename", async () => {
+    const { tags } = await library();
+    const first = await tags.create({ name: "Étoile" });
+    const other = await tags.create({ name: "Reading" });
+    await expect(tags.create({ name: " étoile " })).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+    await expect(
+      tags.rename({ tagId: other.id, name: "ÉTOILE" })
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(tags.list()).resolves.toStrictEqual([other, first]);
+  });
+
+  it("rolls back earlier writes when a late statement in a snapshot fails", async () => {
+    const { stars, tags } = await library();
+    serve(repositories(1));
+    await stars.sync();
+    const tag = await tags.create({ name: "Keep" });
+    await tags.assign({ githubRepoId: largeId, tagId: tag.id });
+    const before = await stars.list({});
+    await db.$client
+      .prepare(`
+        CREATE TRIGGER reject_star BEFORE INSERT ON star
+        WHEN NEW.github_repo_id = 5000000501
+        BEGIN SELECT RAISE(ABORT, 'synthetic write failure'); END
+      `)
+      .run();
+    const replacement = repositories(501);
+    replacement[0].repo.name = "must roll back";
+    serve(replacement);
+    await expect(stars.sync()).rejects.toThrow("synthetic write failure");
+    await expect(stars.list({})).resolves.toStrictEqual(before);
+    await expect(db.select().from(star)).resolves.toHaveLength(1);
+  });
+
+  it("retains the tagged snapshot and returns HTTP 429 with retry timing on a sixth-page rate limit", async () => {
+    vi.useFakeTimers({
+      toFake: ["Date"],
+      now: new Date("2030-01-01T00:00:00Z"),
+    });
+    const cookie = await signIn();
+    const headers = new Headers({ cookie, "content-type": "application/json" });
+    const { stars, tags } = createRouterClient(router, {
+      context: { headers },
+    });
+    serve(repositories(1));
+    await stars.sync();
+    const tag = await tags.create({ name: "Keep" });
+    await tags.assign({ githubRepoId: largeId, tagId: tag.id });
+    const before = await stars.list({});
+    const pages = serve(repositories(501), "rate-limit");
+    const { response } = await new RPCHandler(router).handle(
+      new Request("http://localhost/api/rpc/stars/sync", {
+        method: "POST",
+        headers,
+        body: "{}",
+      }),
+      { context: { headers }, prefix: "/api/rpc" }
+    );
+    expect(pages).toStrictEqual([1, 2, 3, 4, 5, 6]);
+    expect(response?.status).toBe(429);
+    await expect(response?.json()).resolves.toStrictEqual({
+      json: {
+        status: 429,
+        defined: true,
+        code: "GITHUB_RATE_LIMITED",
+        message: "GitHub API rate limit exceeded",
+        data: { retryAt: "2030-01-01T00:05:00.000Z" },
+      },
+    });
+    await expect(stars.list({})).resolves.toStrictEqual(before);
+  });
+
+  it("preserves missing stars and tags during partial enrichment and excludes unknowns from both active filters", async () => {
+    const { stars, tags } = await library();
+    serve(repositories(2));
+    await stars.sync();
+    const tag = await tags.create({ name: "Keep" });
+    await tags.assign({ githubRepoId: largeId, tagId: tag.id });
+    const partial = repositories(1);
+    partial[0].repo.name = "updated";
+    serve(partial, "sponsorship");
+    await expect(stars.sync()).resolves.toStrictEqual({
+      count: 1,
+      partial: true,
+    });
+    await expect(stars.list({})).resolves.toMatchObject([
+      { name: "repo-1", isSponsorable: true },
+      { name: "updated", tags: [tag], isSponsorable: null },
+    ]);
+    await expect(stars.list({ isSponsorable: false })).resolves.toStrictEqual(
+      []
+    );
+    await expect(stars.list({ isSponsorable: true })).resolves.toMatchObject([
+      { name: "repo-1" },
+    ]);
+  });
+
+  async function separateLibraries() {
+    const alice = await library();
+    const repos = repositories(2);
+    repos[1].repo.private = true;
+    serve(repos);
+    await alice.stars.sync();
+    const tag = await alice.tags.create({ name: "Private" });
+    await alice.tags.assign({ githubRepoId: largeId, tagId: tag.id });
+    const before = await alice.stars.list({});
+    stubSignIn(secondGithub, "bob@example.com");
+    const bob = await library();
+    return { alice, bob, tag, before };
+  }
+
+  it("isolates private stars and tags during another user's reconciliation", async () => {
+    const { alice, bob, before } = await separateLibraries();
+    await expect(bob.stars.list({})).resolves.toStrictEqual([]);
+    await expect(bob.tags.list()).resolves.toStrictEqual([]);
+    serve(repositories(1));
+    await bob.stars.sync();
+    await expect(bob.stars.list({})).resolves.toMatchObject([{ tags: [] }]);
+    serve([]);
+    await bob.stars.sync();
+    await expect(alice.stars.list({})).resolves.toStrictEqual(before);
+  });
+
+  it("rejects assigning another user's tags or stars and deleting their tags", async () => {
+    const { bob, tag } = await separateLibraries();
+    serve(repositories(1));
+    await bob.stars.sync();
+    const other = await bob.tags.create({ name: "Private" });
+    await expect(
+      bob.tags.assign({ githubRepoId: largeId, tagId: tag.id })
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      bob.tags.assign({ githubRepoId: largeId + 1, tagId: other.id })
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(bob.tags.delete({ tagId: tag.id })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+  });
+
+  it("enforces assignment ownership and cascades deletion in D1", async () => {
+    const { alice, bob, before, tag } = await separateLibraries();
+    const other = await bob.tags.create({ name: "Private" });
+    const [ownedTag] = await db
+      .select()
+      .from(userTag)
+      .where(eq(userTag.id, other.id));
+    await expect(
+      db
+        .insert(starTag)
+        .values({
+          userId: ownedTag.userId,
+          starId: before[0].id,
+          tagId: other.id,
+        })
+        .run()
+    ).rejects.toHaveProperty(
+      "cause.message",
+      expect.stringContaining("FOREIGN KEY constraint failed")
+    );
+    await alice.tags.delete({ tagId: tag.id });
+    await expect(db.select().from(starTag)).resolves.toStrictEqual([]);
+  });
+});

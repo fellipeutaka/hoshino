@@ -1,1 +1,0 @@
-ALTER TABLE "star" ADD COLUMN "is_starred" boolean DEFAULT true NOT NULL;

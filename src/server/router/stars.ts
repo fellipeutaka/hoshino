@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { and, eq, exists, ilike, inArray, notExists, or } from "drizzle-orm";
+import { and, eq, exists, inArray, notExists, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "#/db/index.ts";
@@ -67,7 +67,7 @@ const starsListInputSchema = z.object({
   isSponsorable: z.boolean().optional(),
 });
 
-type StarRow = typeof star.$inferSelect;
+type StarRow = Omit<typeof star.$inferSelect, "syncId">;
 
 export interface StarListItem extends StarRow {
   tags: UserTagSummary[];
@@ -91,6 +91,11 @@ interface ListStarsInput {
 
 type ListStars = (input: ListStarsInput) => Promise<StarListItem[]>;
 
+// Each selection occupies one of D1's 100 parameters, regardless of length.
+function selectedValues(values: string[]) {
+  return sql`(select value from json_each(${JSON.stringify(values)}))`;
+}
+
 const listStarsFromDatabase: ListStars = async ({
   userId,
   search,
@@ -106,7 +111,6 @@ const listStarsFromDatabase: ListStars = async ({
   isMirror,
   isSponsorable,
 }) => {
-  const searchTerm = search ? `%${search}%` : null;
   const tagFilter =
     tagIds?.length || includeUntagged
       ? or(
@@ -119,7 +123,7 @@ const listStarsFromDatabase: ListStars = async ({
                     and(
                       eq(starTag.starId, star.id),
                       eq(starTag.userId, userId),
-                      inArray(starTag.tagId, tagIds)
+                      inArray(starTag.tagId, selectedValues(tagIds))
                     )
                   )
               )
@@ -138,14 +142,14 @@ const listStarsFromDatabase: ListStars = async ({
       : undefined;
 
   const stars = await db.query.star.findMany({
+    columns: { syncId: false },
     where: and(
       eq(star.userId, userId),
       eq(star.isStarred, true),
-      searchTerm
-        ? or(ilike(star.name, searchTerm), ilike(star.description, searchTerm))
-        : undefined,
       ownerLogin ? eq(star.ownerLogin, ownerLogin) : undefined,
-      languages?.length ? inArray(star.language, languages) : undefined,
+      languages?.length
+        ? inArray(star.language, selectedValues(languages))
+        : undefined,
       tagFilter,
       isPrivate === undefined ? undefined : eq(star.isPrivate, isPrivate),
       isFork === undefined ? undefined : eq(star.isFork, isFork),
@@ -168,7 +172,17 @@ const listStarsFromDatabase: ListStars = async ({
     orderBy: (fields, { desc }) => desc(fields.starredAt),
   });
 
-  return stars.map(({ tagAssignments, ...starRow }) => ({
+  // SQLite LIKE folds ASCII only and D1 limits pattern length. Apply literal
+  // Unicode search in the Worker after D1 has scoped and filtered the library.
+  const term = search?.normalize().toLowerCase();
+  const matches = term
+    ? stars.filter(
+        ({ name, description }) =>
+          name.normalize().toLowerCase().includes(term) ||
+          description?.normalize().toLowerCase().includes(term)
+      )
+    : stars;
+  return matches.map(({ tagAssignments, ...starRow }) => ({
     ...starRow,
     tags: tagAssignments.map(({ tag }) => toUserTagSummary(tag)),
   }));

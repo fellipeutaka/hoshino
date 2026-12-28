@@ -6,3 +6,8 @@ allowBuilds:
 minimumReleaseAgeStrict: false
 minimumReleaseAge: 0
 enableGlobalVirtualStore: true
+# drizzle-kit dynamically imports the app's ORM when generating migrations.
+packageExtensions:
+  drizzle-kit:
+    peerDependencies:
+      drizzle-orm: "*"

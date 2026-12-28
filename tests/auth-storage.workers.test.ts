@@ -1,14 +1,20 @@
 /// <reference types="@cloudflare/vitest-plugin/types" />
 
+import { call } from "@orpc/server";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { betterAuth } from "better-auth/minimal";
 import { testUtils } from "better-auth/plugins";
-import { runDurableObjectAlarm } from "cloudflare:test";
+import { evictDurableObject, runDurableObjectAlarm } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { auth } from "#/server/auth.ts";
+import { env } from "#/config/env.ts";
+import { db } from "#/db/index.ts";
+import { user } from "#/db/schema.ts";
+import { list } from "#/server/router/stars.ts";
 import { secondaryStorage } from "#/server/secondary-storage.ts";
+
+import { request, resetDatabase } from "./fixtures/github-auth.ts";
 
 describe("Better Auth secondary storage", () => {
   afterEach(() => {
@@ -80,28 +86,34 @@ describe("Better Auth secondary storage", () => {
     await expect(secondaryStorage.get("revoked")).resolves.toBeNull();
   });
 
-  it("rejects the same session cookie on the first request after sign-out", async () => {
-    const testAuth = betterAuth({
-      ...auth.options,
+  it("accepts a pre-cutover cookie from durable storage and rejects it immediately after D1-backed sign-out", async () => {
+    await resetDatabase();
+    const previousAuth = betterAuth({
+      baseURL: env.BETTER_AUTH_URL,
+      secret: env.BETTER_AUTH_SECRET,
+      secondaryStorage,
       database: memoryAdapter({ user: [], account: [] }),
       plugins: [testUtils()],
     });
-    const { test } = await testAuth.$context;
-    const user = await test.saveUser(test.createUser());
-    const { headers } = await test.login({ userId: user.id });
+    const { test } = await previousAuth.$context;
+    const existing = await test.saveUser(test.createUser());
+    const { headers, token } = await test.login({ userId: existing.id });
+    const storage = exports.AuthStorage.getByName("better-auth");
+    await expect(storage.get(token)).resolves.toBeDefined();
+    await evictDurableObject(storage);
 
-    const getSession = async () => {
-      const response = await auth.handler(
-        new Request(`${auth.options.baseURL}/api/auth/get-session`, { headers })
-      );
-      expect(response.status).toBe(200);
-      return await response.json();
-    };
-
-    await expect(getSession()).resolves.toMatchObject({
-      user: { id: user.id },
+    await db.insert(user).values(existing);
+    const cookie = headers.get("cookie") ?? "";
+    const session = await request("get-session", cookie);
+    await expect(session.json()).resolves.toMatchObject({
+      user: { id: existing.id },
     });
-    await testAuth.api.signOut({ headers });
-    await expect(getSession()).resolves.toBeNull();
+    const context = { headers };
+    await expect(call(list, {}, { context })).resolves.toStrictEqual([]);
+
+    await request("sign-out", cookie, {});
+    const revoked = await request("get-session", cookie);
+    await expect(revoked.json()).resolves.toBeNull();
+    await expect(storage.get(token)).resolves.toBeUndefined();
   });
 });

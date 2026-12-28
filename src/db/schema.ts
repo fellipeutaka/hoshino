@@ -1,50 +1,33 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
-  bigint,
-  boolean,
   foreignKey,
   index,
   integer,
-  pgTable,
+  sqliteTable,
   primaryKey,
   text,
-  timestamp,
   uniqueIndex,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/sqlite-core";
 
-export const user = pgTable("user", {
+const now = sql`(cast(round(unixepoch('subsec') * 1000) as integer))`;
+const timestamp = (name: string) => integer(name, { mode: "timestamp_ms" });
+
+export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
-  emailVerified: boolean("email_verified").default(false).notNull(),
+  emailVerified: integer("email_verified", { mode: "boolean" })
+    .default(false)
+    .notNull(),
   image: text("image"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").default(now).notNull(),
   updatedAt: timestamp("updated_at")
-    .defaultNow()
+    .default(now)
     .$onUpdate(() => new Date())
     .notNull(),
 });
 
-export const session = pgTable(
-  "session",
-  {
-    id: text("id").primaryKey(),
-    expiresAt: timestamp("expires_at").notNull(),
-    token: text("token").notNull().unique(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at")
-      .$onUpdate(() => new Date())
-      .notNull(),
-    ipAddress: text("ip_address"),
-    userAgent: text("user_agent"),
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-  },
-  (table) => [index("session_userId_idx").on(table.userId)]
-);
-
-export const account = pgTable(
+export const account = sqliteTable(
   "account",
   {
     id: text("id").primaryKey(),
@@ -61,7 +44,7 @@ export const account = pgTable(
     refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),
     scope: text("scope"),
     password: text("password"),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
+    createdAt: timestamp("created_at").default(now).notNull(),
     updatedAt: timestamp("updated_at")
       .$onUpdate(() => new Date())
       .notNull(),
@@ -75,16 +58,16 @@ export const account = pgTable(
   ]
 );
 
-export const verification = pgTable(
+export const verification = sqliteTable(
   "verification",
   {
     id: text("id").primaryKey(),
     identifier: text("identifier").notNull(),
     value: text("value").notNull(),
     expiresAt: timestamp("expires_at").notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
+    createdAt: timestamp("created_at").default(now).notNull(),
     updatedAt: timestamp("updated_at")
-      .defaultNow()
+      .default(now)
       .$onUpdate(() => new Date())
       .notNull(),
   },
@@ -92,30 +75,33 @@ export const verification = pgTable(
 );
 
 // FR-002: manual sync — GitHub starred repos, upserted per authenticated user.
-export const star = pgTable(
+export const star = sqliteTable(
   "star",
   {
     id: text("id").primaryKey(),
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    githubRepoId: bigint("github_repo_id", { mode: "number" }).notNull(),
+    githubRepoId: integer("github_repo_id").notNull(),
     name: text("name").notNull(),
     fullName: text("full_name").notNull(),
     ownerLogin: text("owner_login").notNull(),
     description: text("description"),
     htmlUrl: text("html_url").notNull(),
     language: text("language"),
-    isPrivate: boolean("is_private").notNull(),
-    isFork: boolean("is_fork").notNull(),
-    isTemplate: boolean("is_template"),
-    isArchived: boolean("is_archived").notNull(),
-    isMirror: boolean("is_mirror"),
-    isSponsorable: boolean("is_sponsorable"),
+    isPrivate: integer("is_private", { mode: "boolean" }).notNull(),
+    isFork: integer("is_fork", { mode: "boolean" }).notNull(),
+    isTemplate: integer("is_template", { mode: "boolean" }),
+    isArchived: integer("is_archived", { mode: "boolean" }).notNull(),
+    isMirror: integer("is_mirror", { mode: "boolean" }),
+    isSponsorable: integer("is_sponsorable", { mode: "boolean" }),
     stargazersCount: integer("stargazers_count").notNull(),
     starredAt: timestamp("starred_at").notNull(),
-    isStarred: boolean("is_starred").default(true).notNull(),
-    syncedAt: timestamp("synced_at").defaultNow().notNull(),
+    isStarred: integer("is_starred", { mode: "boolean" })
+      .default(true)
+      .notNull(),
+    syncId: text("sync_id"),
+    syncedAt: timestamp("synced_at").default(now).notNull(),
   },
   (table) => [
     uniqueIndex("star_id_userId_idx").on(table.id, table.userId),
@@ -126,7 +112,7 @@ export const star = pgTable(
   ]
 );
 
-export const userTag = pgTable(
+export const userTag = sqliteTable(
   "user_tag",
   {
     id: text("id").primaryKey(),
@@ -135,9 +121,9 @@ export const userTag = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     normalizedName: text("normalized_name").notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
+    createdAt: timestamp("created_at").default(now).notNull(),
     updatedAt: timestamp("updated_at")
-      .defaultNow()
+      .default(now)
       .$onUpdate(() => new Date())
       .notNull(),
   },
@@ -151,7 +137,7 @@ export const userTag = pgTable(
   ]
 );
 
-export const starTag = pgTable(
+export const starTag = sqliteTable(
   "star_tag",
   {
     userId: text("user_id")
@@ -159,7 +145,7 @@ export const starTag = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     starId: text("star_id").notNull(),
     tagId: text("tag_id").notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
+    createdAt: timestamp("created_at").default(now).notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.starId, table.tagId] }),
@@ -178,17 +164,9 @@ export const starTag = pgTable(
 );
 
 export const userRelations = relations(user, ({ many }) => ({
-  sessions: many(session),
   accounts: many(account),
   stars: many(star),
   tags: many(userTag),
-}));
-
-export const sessionRelations = relations(session, ({ one }) => ({
-  user: one(user, {
-    fields: [session.userId],
-    references: [user.id],
-  }),
 }));
 
 export const accountRelations = relations(account, ({ one }) => ({
