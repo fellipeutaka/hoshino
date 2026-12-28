@@ -17,6 +17,7 @@ import {
   stubSignIn,
 } from "./fixtures/github-auth.ts";
 import { githubStarredRepo } from "./fixtures/github-stars.ts";
+import { advancePastCooldown } from "./fixtures/sync-cooldown.ts";
 
 // Misina captures fetch when the production GitHub client is imported.
 const githubFetch = vi.hoisted(() => {
@@ -293,6 +294,7 @@ describe("Hoshino account deletion", () => {
   });
 
   it("erases active and inactive stars, private tags and assignments", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
     const alice = await signedIn();
 
     const anotherRepo = {
@@ -318,6 +320,7 @@ describe("Hoshino account deletion", () => {
     await alice.client.stars.sync();
     const tag = await alice.client.tags.create({ name: "Private" });
     await alice.client.tags.assign({ githubRepoId: 42, tagId: tag.id });
+    advancePastCooldown();
     await alice.client.stars.sync();
 
     await expect(

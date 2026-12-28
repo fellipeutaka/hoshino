@@ -51,7 +51,7 @@ function Home() {
                 className="hidden h-5 md:block"
                 orientation="vertical"
               />
-              <SyncButton options={starsSyncMutationOptions()} />
+              <SyncButton key={user.id} options={starsSyncMutationOptions()} />
             </>
           )}
         </div>
