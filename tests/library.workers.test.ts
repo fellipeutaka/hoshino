@@ -28,6 +28,29 @@ async function library() {
   });
 }
 
+function advancePastCooldown() {
+  vi.setSystemTime(Date.now() + 60_000);
+}
+
+async function requestSync(cookie: string) {
+  const headers = new Headers({ cookie, "content-type": "application/json" });
+
+  const { response } = await new RPCHandler(router).handle(
+    new Request("http://localhost/api/rpc/stars/sync", {
+      method: "POST",
+      headers,
+      body: "{}",
+    }),
+    { context: { headers }, prefix: "/api/rpc" }
+  );
+
+  if (!response) {
+    throw new Error("Sync route did not match");
+  }
+
+  return response;
+}
+
 const largeId = 5_000_000_001;
 
 function repositories(count: number) {
@@ -153,6 +176,89 @@ describe("D1 library", () => {
     expect(row?.created_at).toBeLessThanOrEqual(Date.now() * 1000);
   });
 
+  it("admits only one concurrent manual sync across sessions of the same user", async () => {
+    vi.useFakeTimers({
+      toFake: ["Date"],
+      now: new Date("2030-01-01T00:00:00.000Z"),
+    });
+    const first = await signIn();
+    const second = await signIn();
+    const pages = serve([]);
+
+    const responses = await Promise.all([
+      requestSync(first),
+      requestSync(second),
+    ]);
+
+    const [accepted, rejected] = responses.toSorted(
+      (a, b) => a.status - b.status
+    );
+
+    expect(accepted.status).toBe(200);
+    expect(rejected.status).toBe(429);
+    await expect(rejected.json()).resolves.toStrictEqual({
+      json: {
+        status: 429,
+        defined: true,
+        code: "SYNC_COOLDOWN",
+        message: "Manual sync cooldown active",
+        data: { retryAt: "2030-01-01T00:00:30.000Z" },
+      },
+    });
+    expect(pages).toStrictEqual([1]);
+  });
+
+  it("keeps tagged stars usable without contacting GitHub during a cooldown", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const client = await library();
+    const { stars, tag } = await syncWithKeepTag(client);
+    const before = await stars.list({});
+    serve([]);
+    githubFetch.mockClear();
+
+    await expect(stars.sync()).rejects.toMatchObject({ code: "SYNC_COOLDOWN" });
+    expect(githubFetch).not.toHaveBeenCalled();
+    await expect(stars.list({})).resolves.toStrictEqual(before);
+    await expect(
+      stars.list({ search: "repo-0", tagIds: [tag.id] })
+    ).resolves.toMatchObject({
+      items: [{ githubRepoId: largeId, tags: [tag] }],
+    });
+    await expect(client.tags.create({ name: "Later" })).resolves.toMatchObject({
+      name: "Later",
+    });
+  });
+
+  it("lets a second user sync immediately and the first retry at the configured deadline", async () => {
+    vi.useFakeTimers({
+      toFake: ["Date"],
+      now: new Date("2030-01-01T00:00:00.000Z"),
+    });
+    const { alice, bob } = await separateLibraries();
+    const pages = serve([]);
+
+    await expect(bob.stars.sync()).resolves.toStrictEqual({
+      count: 0,
+      partial: false,
+    });
+
+    vi.setSystemTime(Date.now() + 29_999);
+
+    await expect(alice.stars.sync()).rejects.toMatchObject({
+      code: "SYNC_COOLDOWN",
+      data: { retryAt: "2030-01-01T00:00:30.000Z" },
+    });
+
+    vi.setSystemTime(Date.now() + 1);
+
+    expect(pages).toStrictEqual([1]);
+    await expect(alice.stars.sync()).resolves.toStrictEqual({
+      count: 0,
+      partial: false,
+    });
+    expect(pages).toStrictEqual([1, 1]);
+  });
+
   it("syncs six GitHub pages and paginates 501 repositories in starred order with millisecond precision", async () => {
     const { stars } = await library();
     const pages = serve(repositories(501));
@@ -214,6 +320,7 @@ describe("D1 library", () => {
       items: [{ githubCreatedAt: null, name: "Straße" }],
     });
 
+    advancePastCooldown();
     await stars.sync();
     const { items } = await stars.list({ sort: "created-asc" });
 
@@ -252,11 +359,13 @@ describe("D1 library", () => {
 
     const tag = await tags.create({ name: "Read later" });
     await tags.assign({ githubRepoId: largeId, tagId: tag.id });
+    advancePastCooldown();
     await stars.sync();
 
     await expect(stars.list({})).resolves.toMatchObject({ total: 2001 });
 
     serve(repos.slice(1));
+    advancePastCooldown();
     await stars.sync();
 
     await expect(stars.list({})).resolves.toMatchObject({ total: 2000 });
@@ -268,6 +377,7 @@ describe("D1 library", () => {
       owner: { login: "other" },
     });
     serve(renamed);
+    advancePastCooldown();
     await stars.sync();
 
     await expect(stars.list({})).resolves.toMatchObject({
@@ -285,6 +395,8 @@ describe("D1 library", () => {
     } = await stars.list({});
 
     serve([]);
+
+    advancePastCooldown();
 
     await expect(stars.sync()).resolves.toStrictEqual({
       count: 0,
@@ -408,6 +520,8 @@ describe("D1 library", () => {
     replacement[0].repo.name = "must roll back";
     serve(replacement);
 
+    advancePastCooldown();
+
     await expect(stars.sync()).rejects.toThrow("synthetic write failure");
     await expect(stars.list({})).resolves.toStrictEqual(before);
     await expect(db.select().from(star)).resolves.toHaveLength(1);
@@ -425,18 +539,12 @@ describe("D1 library", () => {
     const before = await stars.list({});
     const pages = serve(repositories(501), "rate-limit");
 
-    const { response } = await new RPCHandler(router).handle(
-      new Request("http://localhost/api/rpc/stars/sync", {
-        method: "POST",
-        headers,
-        body: "{}",
-      }),
-      { context: { headers }, prefix: "/api/rpc" }
-    );
+    advancePastCooldown();
+    const response = await requestSync(cookie);
 
     expect(pages).toStrictEqual([1, 2, 3, 4, 5, 6]);
-    expect(response?.status).toBe(429);
-    await expect(response?.json()).resolves.toStrictEqual({
+    expect(response.status).toBe(429);
+    await expect(response.json()).resolves.toStrictEqual({
       json: {
         status: 429,
         defined: true,
@@ -454,6 +562,8 @@ describe("D1 library", () => {
     const partial = repositories(1);
     partial[0].repo.name = "updated";
     serve(partial, "sponsorship");
+
+    advancePastCooldown();
 
     await expect(stars.sync()).resolves.toStrictEqual({
       count: 1,
@@ -487,6 +597,7 @@ describe("D1 library", () => {
     });
 
     serve([]);
+    advancePastCooldown();
     await bob.stars.sync();
 
     await expect(alice.stars.list({})).resolves.toStrictEqual(before);

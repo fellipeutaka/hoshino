@@ -1,5 +1,6 @@
 import { call } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
+import { reset } from "cloudflare:test";
 import {
   afterAll,
   afterEach,
@@ -124,7 +125,8 @@ function expectedRateLimit(retryAt?: string) {
 }
 
 describe("manual sync RPC", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await reset();
     vi.useFakeTimers({
       toFake: ["Date"],
       now: new Date("2030-01-01T00:00:00Z"),

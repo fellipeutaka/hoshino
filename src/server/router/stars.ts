@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/server";
+import { env, exports } from "cloudflare:workers";
 import {
   and,
   asc,
@@ -31,6 +32,11 @@ export function createManualSyncProcedure(
 ) {
   return authorized
     .errors({
+      SYNC_COOLDOWN: {
+        status: 429,
+        message: "Manual sync cooldown active",
+        data: z.object({ retryAt: z.iso.datetime() }),
+      },
       GITHUB_RATE_LIMITED: {
         status: 429,
         message: "GitHub API rate limit exceeded",
@@ -38,6 +44,21 @@ export function createManualSyncProcedure(
       },
     })
     .handler(async ({ context, errors }) => {
+      const storage = exports.AuthStorage.getByName(
+        `manual-sync:${context.user.id}`
+      );
+
+      const retryAt = await storage.startCooldown(
+        "sync",
+        env.MANUAL_SYNC_COOLDOWN_SECONDS
+      );
+
+      if (retryAt !== null) {
+        throw errors.SYNC_COOLDOWN({
+          data: { retryAt: new Date(retryAt).toISOString() },
+        });
+      }
+
       try {
         const { count, partial } = await manualStarSync(context.user.id);
 

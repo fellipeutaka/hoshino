@@ -55,6 +55,23 @@ export class AuthStorage extends DurableObject {
     }
   }
 
+  async startCooldown(key: string, ttl: number) {
+    // The live check and set's SQLite write both run before the first await.
+    const [active] = this.sql.exec<{ expires_at: number }>(
+      "SELECT expires_at FROM entries WHERE key = ? AND expires_at > ?",
+      key,
+      Date.now()
+    );
+
+    if (active) {
+      return active.expires_at;
+    }
+
+    await this.set(key, "1", ttl);
+
+    return null;
+  }
+
   async increment(key: string, ttl: number) {
     // SQLite operations before the first await run in one Durable Object transaction.
     const [counter] = this.sql.exec<{ value: string }>(

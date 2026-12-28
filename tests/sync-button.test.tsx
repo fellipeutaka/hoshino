@@ -17,7 +17,12 @@ const request = vi.fn<typeof globalThis.fetch>();
 function renderSyncButton() {
   const link = new RPCLink({ url: "http://localhost/api/rpc", fetch: request });
   const orpc = createTanstackQueryUtils(createORPCClient<typeof client>(link));
-  const queryClient = new QueryClient();
+
+  // Manual sync must opt out even when other mutations retry by default.
+  const queryClient = new QueryClient({
+    defaultOptions: { mutations: { retry: 1, retryDelay: 10 } },
+  });
+
   render(
     <QueryClientProvider client={queryClient}>
       <SyncButton options={orpc.stars.sync.mutationOptions()} />
@@ -46,7 +51,58 @@ function rateLimit(data: { retryAt?: string }) {
 describe("manual sync feedback", () => {
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     request.mockReset();
+  });
+
+  it("explains Hoshino's cooldown and waits for a click after it expires", async () => {
+    vi.useFakeTimers({ now: new Date(2030, 0, 2, 15, 4, 0) });
+    const retryAt = new Date(2030, 0, 2, 15, 4, 30, 250);
+
+    const localTime = new Intl.DateTimeFormat(undefined, {
+      dateStyle: "medium",
+      timeStyle: "medium",
+    }).format(new Date(2030, 0, 2, 15, 4, 31));
+
+    request
+      .mockResolvedValueOnce(
+        Response.json(
+          {
+            json: {
+              code: "SYNC_COOLDOWN",
+              message: "Manual sync cooldown active",
+              status: 429,
+              defined: true,
+              data: { retryAt: retryAt.toISOString() },
+            },
+          },
+          { status: 429 }
+        )
+      )
+      .mockResolvedValueOnce(
+        Response.json({ json: { count: 1, partial: false } })
+      );
+    const button = renderSyncButton();
+    fireEvent.click(button);
+
+    const alert = await vi.waitFor(() => screen.getByRole("alert"));
+
+    expect(alert.textContent).toContain(
+      "Hoshino limits how often you can sync."
+    );
+    expect(alert.textContent).toContain(
+      `Your library is unchanged. Try syncing again after ${localTime}.`
+    );
+
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(request).toHaveBeenCalledOnce();
+
+    fireEvent.click(button);
+    await vi.waitFor(() => screen.getByText("Sync complete."));
+
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("shows the local retry time and leaves sync available for a manual retry", async () => {

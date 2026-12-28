@@ -11,6 +11,14 @@ Track progress in the linked GitHub issues.
 - **Then**: Data in Hoshino stays as-is until the user explicitly clicks "sync". No cron/background job triggers a resync.
 - **Rationale**: Keeps infra simple (no queue/cron needed) and gives the user control over when GitHub API calls happen.
 
+#### Manual sync cooldown ([#53](https://github.com/fellipeutaka/hoshino/issues/53))
+
+Each authenticated user can start one sync every **60 seconds** by default, across tabs, sessions and Worker instances. To change the interval, export `HOSHINO_SYNC_COOLDOWN_SECONDS` in the shell before starting development or building the Worker. The value must be a whole number from 1 to 86,400 seconds.
+
+The Worker reserves the interval before contacting GitHub. An admitted attempt consumes the interval even if it fails. A separate SQLite-backed `AuthStorage` Durable Object per user stores one deadline. The entry expires at that deadline and an alarm removes it. Rejected attempts never extend the interval, call GitHub or write to the library.
+
+During the cooldown, `stars.sync` returns HTTP 429 with `SYNC_COOLDOWN` and the UTC deadline in `data.retryAt`. GitHub's own limits still return `GITHUB_RATE_LIMITED`. Users can search, filter and edit tags while waiting. After the deadline they must click sync again.
+
 ## Auth & Session
 
 ### BR-002: Session invalidation must be immediate

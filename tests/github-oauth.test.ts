@@ -138,6 +138,7 @@ describe("GitHub OAuth", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -235,6 +236,8 @@ describe("GitHub OAuth", () => {
       { id: account.id, userId: account.userId },
     ]);
 
+    // Reconnecting does not reset the user's manual sync cooldown.
+    vi.setSystemTime(Date.now() + 60_000);
     const synced = await syncRequest(newCookie);
 
     expect(synced.ok).toBeTruthy();

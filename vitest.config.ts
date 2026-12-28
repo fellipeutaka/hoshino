@@ -42,7 +42,7 @@ export default defineConfig({
             miniflare: {
               // Vitest 5 probes node:inspector in each test worker.
               compatibilityFlags: ["enable_nodejs_inspector_module"],
-              bindings: env,
+              bindings: { ...env, MANUAL_SYNC_COOLDOWN_SECONDS: 30 },
               d1Databases: { DB: "hoshino-test" },
             },
             main: "./src/server/auth-storage.ts",
