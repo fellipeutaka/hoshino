@@ -257,6 +257,25 @@ async function assertSignedOut(app: Miniflare, cookie = "") {
   assert.equal(await session.json(), null);
 }
 
+void test("anonymous crawlers can fetch the 1200 × 630 social preview directly", async () => {
+  const response = await worker.dispatchFetch(
+    `${canonical}/social-preview.png`,
+    {
+      redirect: "manual",
+    }
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "image/png");
+
+  const png = Buffer.from(await response.arrayBuffer());
+  assert.ok(png.length < 1_000_000, "GitHub requires an image under 1 MB");
+  assert.equal(png.toString("hex", 0, 8), "89504e470d0a1a0a");
+  // The PNG IHDR chunk starts with the width and height in big-endian order.
+  assert.equal(png.readUInt32BE(16), 1200);
+  assert.equal(png.readUInt32BE(20), 630);
+});
+
 void test("the canonical origin serves the app, static assets and protected APIs directly", async () => {
   const page = await worker.dispatchFetch(canonical, { redirect: "manual" });
   assert.equal(page.status, 200);
