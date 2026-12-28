@@ -1,6 +1,7 @@
 import start from "@tanstack/react-start/server-entry";
 
 import { env } from "#/config/env.ts";
+import { applyIndexingPolicy } from "#/server/indexing.ts";
 import { legacyResponse } from "#/server/public-origin.ts";
 
 export { AuthStorage } from "#/server/auth-storage.ts";
@@ -16,9 +17,9 @@ export default {
       const page = new Response(response.body, response);
       page.headers.append("Cache-Control", "no-transform");
 
-      return page;
+      return applyIndexingPolicy(request, page);
     }
 
-    return response;
+    return applyIndexingPolicy(request, response);
   },
 };

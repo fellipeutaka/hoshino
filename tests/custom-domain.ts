@@ -4,6 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
+import { JSDOM } from "jsdom";
 import type { Miniflare, Response as WorkerResponse } from "miniflare";
 import { z } from "zod";
 
@@ -143,18 +144,236 @@ async function assertSignedOut(app: Miniflare, cookie = "") {
   assert.equal(await session.json(), null);
 }
 
-void test("anonymous crawlers can fetch the 1200 × 630 social preview directly", async () => {
-  const response = await worker.dispatchFetch(
-    `${canonical}/social-preview.png`,
-    {
-      redirect: "manual",
+void test("robots.txt leaves the home and preview crawlable and excludes the API", async () => {
+  const response = await worker.dispatchFetch(`${canonical}/robots.txt`, {
+    redirect: "manual",
+  });
+
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") ?? "", /^text\/plain\b/u);
+
+  const text = await response.text();
+
+  const rules = text
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("#"));
+
+  assert.deepEqual(rules, ["User-agent: *", "Disallow: /api/"]);
+});
+
+// Auth and RPC reject alternate spellings after the router matches them.
+for (const { prefix, authStatus, rpcStatus } of [
+  { prefix: "/api", authStatus: 200, rpcStatus: 401 },
+  { prefix: "/API", authStatus: 404, rpcStatus: 404 },
+  { prefix: "/%61pi", authStatus: 404, rpcStatus: 404 },
+]) {
+  void test(`${prefix} responses discourage indexing and preserve session checks`, async (t) => {
+    const app = await startWorker(canonical, t);
+    const { cookie } = await signIn(app, canonical);
+
+    async function assertApiNoIndex({
+      path,
+      status,
+      cookie: session = "",
+      body,
+    }: {
+      path: string;
+      status: number;
+      cookie?: string;
+      body?: string;
+    }) {
+      const response = await app.dispatchFetch(canonical + path, {
+        method: body ? "POST" : "GET",
+        headers: { cookie: session, "content-type": "application/json" },
+        body,
+        redirect: "manual",
+      });
+
+      assert.equal(response.status, status, path);
+      assert.equal(response.headers.get("x-robots-tag"), "noindex", path);
+      await response.body?.cancel();
     }
+
+    const path = `${prefix}/library/export`;
+
+    await Promise.all([
+      assertApiNoIndex({
+        path: `${prefix}/auth/get-session`,
+        status: authStatus,
+        cookie,
+      }),
+      assertApiNoIndex({
+        path: `${prefix}/rpc/stars/list`,
+        status: rpcStatus,
+        body: "{}",
+      }),
+      assertApiNoIndex({ path, status: 401 }),
+      assertApiNoIndex({ path, status: 200, cookie }),
+    ]);
+  });
+}
+
+for (const [path, status] of [
+  ["/%/library/export", 400],
+  ["/apix", 404],
+]) {
+  void test(`${path} keeps its error response without API indexing rules`, async () => {
+    const response = await worker.dispatchFetch(canonical + path, {
+      redirect: "manual",
+    });
+
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get("x-robots-tag"), null);
+    await response.body?.cancel();
+  });
+}
+
+async function pageHead(app: Miniflare, url: string, cookie = "") {
+  const page = await app.dispatchFetch(url, {
+    headers: { cookie },
+    redirect: "manual",
+  });
+
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get("content-type") ?? "", /^text\/html\b/u);
+  assert.doesNotMatch(page.headers.get("x-robots-tag") ?? "", /noindex|none/iu);
+
+  // Parse only the HTML sent by the Worker. JSDOM leaves scripts disabled.
+  return new JSDOM(await page.text()).window.document.head;
+}
+
+function single(head: HTMLHeadElement, selector: string) {
+  const matches = head.querySelectorAll(selector);
+  assert.equal(matches.length, 1, `Expected one ${selector}`);
+
+  return matches[0];
+}
+
+for (const { path, title, description } of [
+  {
+    path: "/",
+    title: /Hoshino.*GitHub stars/u,
+    description: /search.*tag.*combine filters/iu,
+  },
+  {
+    path: "/privacy",
+    title: /^Privacy policy · Hoshino$/u,
+    description: /GitHub.*data/iu,
+  },
+]) {
+  void test(`${path} has an indexable, self-hosted preview on the configured origin`, async (t) => {
+    const app = await startWorker("https://stars.example.org/", t);
+
+    const head = await pageHead(
+      app,
+      `https://alias.example.org${path}?ownerLogin=secret`
+    );
+
+    const url = `https://stars.example.org${path}`;
+    assert.equal(
+      single(head, 'link[rel="canonical"]').getAttribute("href"),
+      url
+    );
+    assert.doesNotMatch(
+      head.innerHTML,
+      /TanStack Start Starter|alias\.example|fellipeutaka|secret/u
+    );
+
+    for (const directive of head.querySelectorAll(
+      'meta[name="robots"], meta[name="googlebot"]'
+    )) {
+      assert.doesNotMatch(
+        directive.getAttribute("content") ?? "",
+        /noindex|none/iu
+      );
+    }
+
+    const meta = (key: string) => {
+      const attribute = key.startsWith("og:") ? "property" : "name";
+
+      const value = single(head, `meta[${attribute}="${key}"]`).getAttribute(
+        "content"
+      );
+
+      assert.ok(value, key);
+
+      return value;
+    };
+
+    assert.match(single(head, "title").textContent, title);
+    assert.match(meta("description"), description);
+    assert.equal(meta("og:type"), "website");
+    assert.equal(meta("og:url"), url);
+    assert.equal(
+      meta("og:image"),
+      "https://stars.example.org/social-preview.png"
+    );
+    assert.equal(meta("og:image:width"), "1200");
+    assert.equal(meta("og:image:height"), "630");
+    assert.match(meta("og:image:alt"), /Hoshino.*GitHub stars/u);
+    assert.equal(meta("twitter:card"), "summary_large_image");
+
+    for (const platform of ["og", "twitter"]) {
+      assert.equal(
+        meta(`${platform}:title`),
+        single(head, "title").textContent
+      );
+      assert.equal(meta(`${platform}:description`), meta("description"));
+    }
+
+    assert.equal(meta("twitter:image"), meta("og:image"));
+    assert.equal(meta("twitter:image:alt"), meta("og:image:alt"));
+
+    await fetchPreview(app, meta("og:image"));
+  });
+}
+
+void test("self-hosted link previews stay public even with a session and private stars", async (t) => {
+  const origin = "https://stars.example.org";
+
+  const app = await startWorker(origin, t, {
+    ...githubStarredRepo,
+    repo: {
+      ...githubStarredRepo.repo,
+      private: true,
+      name: "secret-project",
+      full_name: "fellipeutaka/secret-project",
+      html_url: "https://github.com/fellipeutaka/secret-project",
+    },
+  });
+
+  const head = await pageHead(app, origin);
+  const { cookie, rpc } = await signIn(app, origin);
+  await rpc.stars.sync();
+
+  const library = await rpc.stars.list({ isPrivate: true });
+  assert.equal(library.total, 1);
+
+  const signedIn = await pageHead(
+    app,
+    `${origin}/?ownerLogin=hidden-owner&isPrivate=true`,
+    cookie
   );
+
+  assert.equal(signedIn.innerHTML, head.innerHTML);
+});
+
+async function fetchPreview(app: Miniflare, url: string) {
+  const response = await app.dispatchFetch(url, { redirect: "manual" });
 
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("content-type"), "image/png");
+  assert.doesNotMatch(
+    response.headers.get("x-robots-tag") ?? "",
+    /noindex|none/iu
+  );
 
-  const png = Buffer.from(await response.arrayBuffer());
+  return Buffer.from(await response.arrayBuffer());
+}
+
+void test("anonymous crawlers can fetch the 1200 × 630 social preview directly", async () => {
+  const png = await fetchPreview(worker, `${canonical}/social-preview.png`);
   assert.ok(png.length < 1_000_000, "GitHub requires an image under 1 MB");
   assert.equal(png.toString("hex", 0, 8), "89504e470d0a1a0a");
   // The PNG IHDR chunk starts with the width and height in big-endian order.
