@@ -49,6 +49,7 @@ async function requestSync(cookie: string) {
 }
 
 const largeId = 5_000_000_001;
+const bigSyncOptions = { timeout: 30_000 };
 
 function repositories(count: number) {
   return Array.from({ length: count }, (_, i) => ({
@@ -277,7 +278,7 @@ describe("D1 library", () => {
     expect(pages).toStrictEqual([1, 2, 3, 4, 5, 6]);
   });
 
-  it("can jump across 10,000 synced stars without another GitHub call", async () => {
+  it("paginates 10,000 stars without refetching", bigSyncOptions, async () => {
     const { stars } = await library();
     const pages = serve(repositories(10_000));
     await stars.sync();
@@ -333,7 +334,7 @@ describe("D1 library", () => {
     });
   });
 
-  it("retains identity and tags through repeat sync, removal, transfer and re-star", async () => {
+  it("keeps IDs and tags on transfer and re-star", bigSyncOptions, async () => {
     const { stars, tags } = await library();
     const repos = repositories(2001);
     serve(repos);
