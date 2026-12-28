@@ -1,4 +1,4 @@
-import { Toast as ToastPrimitive } from "@base-ui/react/toast";
+import { Toast as ToastPrimitive } from "@hamur/ui-react/toast";
 import {
   XIcon,
   CircleCheckIcon,

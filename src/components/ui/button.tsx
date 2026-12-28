@@ -1,4 +1,4 @@
-import { Button as ButtonPrimitive } from "@base-ui/react/button";
+import { Button as ButtonPrimitive } from "@hamur/ui-react/button";
 import type { VariantProps } from "cva";
 
 import { cva } from "#/lib/cva";

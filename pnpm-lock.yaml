@@ -184,18 +184,18 @@ settings:
 overrides:
   drizzle-kit@0.31.11>@esbuild-kit/esm-loader: '-'
 
-packageExtensionsChecksum: sha256-CGrIxUxwVsS4NUc5kVffV7wPJyz72rcofMmCW8mlNgo=
+packageExtensionsChecksum: sha256-oRgdxbTFGbEggq9GJCYegniXBV0dbnvGGZWuERQFUeM=
 
 importers:
 
   .:
     dependencies:
-      '@base-ui/react':
-        specifier: ^1.10.0
-        version: 1.10.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fontsource-variable/geist':
         specifier: ^6.0.1
         version: 6.0.1
+      '@hamur/ui-react':
+        specifier: ^0.9.1
+        version: 0.9.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@orpc/client':
         specifier: ^1.17.4
         version: 1.17.4(@opentelemetry/api@1.9.1)
@@ -238,6 +238,9 @@ importers:
       lucide-react:
         specifier: ^1.96.0
         version: 1.96.0(@types/react@19.3.4)(react@19.3.1)
+      material-icon-theme:
+        specifier: ^5.41.0
+        version: 5.41.0
       misina:
         specifier: ^0.5.0
         version: 0.5.0(undici@8.14.1)
@@ -478,9 +481,6 @@ packages:
     resolution: {integrity: sha512-Q7uQeXR2XfuvErVZpkPQR71QDIuQ7jNCDgERD8JWLWyREcNj3MGHnt8DMstJPlCnwx5SwNcDsg7ZB/5GqcW+LQ==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/runtime@8.1.8':
-    resolution: {integrity: sha512-Ic76uDp4SBqEaSlti7RZxkC7ncrBzYlSVU3ZuSvvDqk2VKMjYBvFPuAYVLC8gXcky9Y4EBK6bLye4chPwLIyWQ==}
-
   '@babel/template@7.29.17':
     resolution: {integrity: sha512-D4nOLKOzIBwn7/Z78h3UPEwzFObmPVTukBJ9+63BijgMVeLj6mQ77FJb6YCZ4QBo6VjAk/yj4QnpKusTcBy6vA==}
     engines: {node: '>=6.9.0'}
@@ -492,32 +492,6 @@ packages:
   '@babel/types@7.29.20':
     resolution: {integrity: sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg==}
     engines: {node: '>=6.9.0'}
-
-  '@base-ui/react@1.10.0':
-    resolution: {integrity: sha512-2Q9d8oJc8kLosXENpQrEknEKWq21CRn/Ow9IPR1JeCWryZAse3mnfzLnKIhH4qbePSenfFP8rUuSG8lhCknBBg==}
-    peerDependencies:
-      '@date-fns/tz': ^1.2.0
-      '@types/react': ^17 || ^18 || ^19
-      date-fns: ^4.0.0
-      react: ^17 || ^18 || ^19
-      react-dom: ^17 || ^18 || ^19
-    peerDependenciesMeta:
-      '@date-fns/tz':
-        optional: true
-      '@types/react':
-        optional: true
-      date-fns:
-        optional: true
-
-  '@base-ui/utils@0.6.0':
-    resolution: {integrity: sha512-zLmpsv3so/UFg9AwCFWKUHKQFwltkotaozIlfOYgSqlyIwTyaMwHijpcLZicXcuxiz5hxeeIVBA4IGjoRQ/vhQ==}
-    peerDependencies:
-      '@types/react': ^17 || ^18 || ^19
-      react: ^17 || ^18 || ^19
-      react-dom: ^17 || ^18 || ^19
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
 
   '@better-auth/core@1.7.32':
     resolution: {integrity: sha512-1aEr9VCeYOO1ol1ckz+PKGgCaF5sNiKqfoiEKJ0eXKuYFTQOo+J06v9vxyL0FwG/eR3enSnbtxJyY5ptH+YiCw==}
@@ -1030,6 +1004,19 @@ packages:
 
   '@fontsource-variable/geist@6.0.1':
     resolution: {integrity: sha512-4/ativG71vj54y7bqfHT6PvSzTmKAIQSg8h9ESi0PeSIdCzwrlrcGW/H9P3yE9UkJ3V1ef6U5XSqrZyKzYzgYw==}
+
+  '@hamur/ui-core@0.9.1':
+    resolution: {integrity: sha512-jgI73HVX+x8WRt6e52/N/rVNeJQB1OMc5AWxOur462cCiIh3RwYgVFquElcUOxOSzoNyaOZzg26am+KJ+LlQiA==}
+
+  '@hamur/ui-dom@0.9.1':
+    resolution: {integrity: sha512-IX22lHgsVDGvSYKwGqMONqR4svFk8s04jWkVFyUrqjkBhitRM8MrNiFOxpu0DSt0KJRprPlA6x0c5Vefxug1Og==}
+
+  '@hamur/ui-react@0.9.1':
+    resolution: {integrity: sha512-OW7MuXgKK+JX9ULyVz269OFQRm7kg8WCspVCszm5Dx9H2yKVfmnb3gjzTVfxr2xChAzyZrzOcPGe169hbeVWrQ==}
+    peerDependencies:
+      '@types/react': ^19
+      react: ^19
+      react-dom: ^19
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -2994,6 +2981,9 @@ packages:
     resolution: {integrity: sha512-TQMmc3w+5AxjpL8iIiwebF73dRDF4fBIieAqGn9RGCWaEVwQ6Fb2cGe31Yns0RRIzii5goJ1Y7xbMwo1TxMplw==}
     engines: {node: '>= 20.19.0'}
 
+  chroma-js@3.3.1:
+    resolution: {integrity: sha512-OzGdylIgK3a5XZHrWxpajE9AbyclNjz0Uo5sT6z+RD5e5vGwyvohhFV/ddU+v41cEGxc4kcN5AyV0R6lYdz6MA==}
+
   citty@0.2.2:
     resolution: {integrity: sha512-+6vJA3L98yv+IdfKGZHBNiGW5KHn22e/JwID0Strsz8h4S/csAu/OuICwxrg44k5MRiZHWIo8XXuJgQTriRP4w==}
 
@@ -3325,6 +3315,11 @@ packages:
 
   estree-walker@3.0.3:
     resolution: {integrity: sha512-7RUKfXgSMMkzt6ZuXmqapOurLGPPfgj6l9uRZ7lRGolvk0y2yocc35LdcxKC5PQZdn2DMqioAQ2NoWcrTKmm6g==}
+
+  etiket@1.1.0:
+    resolution: {integrity: sha512-ZwnfqSRjjrkXoy4+R94coROTwRZUdHhiHgYGWBn33NjISHhigVMtRQVWKSID0OHIjsXaldXl+56LgswmYkgltA==}
+    engines: {node: '>=24'}
+    hasBin: true
 
   execa@10.2.1:
     resolution: {integrity: sha512-/Bofl3ZBh2Q4/PG0W63qFzP5vDAypi8Zc90UWTBzaDNIYiX7apPOd0N6L8hG8CojUdq4V51adu8BObP+iVsSTw==}
@@ -3793,6 +3788,10 @@ packages:
 
   magicast@0.6.0:
     resolution: {integrity: sha512-jykLBkw+79zeD5u2RZX4lNm8JYQ+yiNl9iHd4BYkFLwZp1LQWBebmi9ET4r+O5zxi5ryNorTIjDbLC0oyFw8EQ==}
+
+  material-icon-theme@5.41.0:
+    resolution: {integrity: sha512-IRjOqhhqX0ELmXCVMvNcnLmvE/ARlSTfTF7OtiFQWQSMcD9F0uZSZY/5og+CphDZaIbifITHpNIOldiev7/NYw==}
+    engines: {vscode: ^1.55.0}
 
   merge-stream@2.0.0:
     resolution: {integrity: sha512-abv/qOcuPfk3URPfDzmZU1LKmuw8kT+0nIHvKrKgFrwifol/doWcdA4ZqsWQ8ENrFKkd67Mfpo/LovbIUsbt3w==}
@@ -4302,6 +4301,9 @@ packages:
     engines: {node: '>=10.0.0'}
     os: [darwin, linux, win32, freebsd, openbsd, netbsd, sunos, android]
     hasBin: true
+
+  tabbable@6.5.3:
+    resolution: {integrity: sha512-j4SIctxVKG30ZFqT+NETm1f6NS5fiE6WGCXvwvwnUTKB1GptoRzY1oHbBroG2B7aAalbCOVwXZouUXqgbwnEAQ==}
 
   tagged-tag@1.0.0:
     resolution: {integrity: sha512-yEFYrVhod+hdNyx7g5Bnkkb0G6si8HJurOoOEgC8B/O0uXLHlaey/65KRv6cuWBNhBgHKAROVpc7QyYqE5gFng==}
@@ -4875,8 +4877,6 @@ snapshots:
 
   '@babel/runtime@7.29.20': {}
 
-  '@babel/runtime@8.1.8': {}
-
   '@babel/template@7.29.17':
     dependencies:
       '@babel/code-frame': 7.29.20
@@ -4899,29 +4899,6 @@ snapshots:
     dependencies:
       '@babel/helper-string-parser': 7.29.20
       '@babel/helper-validator-identifier': 7.29.20
-
-  '@base-ui/react@1.10.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      '@babel/runtime': 8.1.8
-      '@base-ui/utils': 0.6.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@floating-ui/react-dom': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@floating-ui/utils': 0.2.13
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-      use-sync-external-store: 1.7.0(react@19.3.1)
-    optionalDependencies:
-      '@types/react': 19.3.4
-
-  '@base-ui/utils@0.6.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      '@babel/runtime': 8.1.8
-      '@floating-ui/utils': 0.2.13
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-      reselect: 5.4.0
-      use-sync-external-store: 1.7.0(react@19.3.1)
-    optionalDependencies:
-      '@types/react': 19.3.4
 
   '@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)':
     dependencies:
@@ -5287,6 +5264,30 @@ snapshots:
   '@floating-ui/utils@0.2.13': {}
 
   '@fontsource-variable/geist@6.0.1': {}
+
+  '@hamur/ui-core@0.9.1':
+    dependencies:
+      '@floating-ui/utils': 0.2.13
+      etiket: 1.1.0
+
+  '@hamur/ui-dom@0.9.1':
+    dependencies:
+      '@floating-ui/dom': 1.8.1
+      '@floating-ui/utils': 0.2.13
+      '@hamur/ui-core': 0.9.1
+
+  '@hamur/ui-react@0.9.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@floating-ui/react-dom': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@floating-ui/utils': 0.2.13
+      '@hamur/ui-core': 0.9.1
+      '@hamur/ui-dom': 0.9.1
+      '@types/react': 19.3.4
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      reselect: 5.4.0
+      tabbable: 6.5.3
+      use-sync-external-store: 1.7.0(react@19.3.1)
 
   '@img/colour@1.1.0': {}
 
@@ -6842,6 +6843,8 @@ snapshots:
     dependencies:
       readdirp: 5.1.1
 
+  chroma-js@3.3.1: {}
+
   citty@0.2.2: {}
 
   cjs-module-lexer@1.2.3: {}
@@ -7074,6 +7077,8 @@ snapshots:
   estree-walker@3.0.3:
     dependencies:
       '@types/estree': 1.0.11
+
+  etiket@1.1.0: {}
 
   execa@10.2.1:
     dependencies:
@@ -7487,6 +7492,10 @@ snapshots:
       '@babel/parser': 7.29.21
       '@babel/types': 7.29.20
       source-map-js: 1.3.0
+
+  material-icon-theme@5.41.0:
+    dependencies:
+      chroma-js: 3.3.1
 
   merge-stream@2.0.0: {}
 
@@ -8093,6 +8102,8 @@ snapshots:
   supports-color@10.2.2: {}
 
   systeminformation@5.33.43: {}
+
+  tabbable@6.5.3: {}
 
   tagged-tag@1.0.0: {}
 

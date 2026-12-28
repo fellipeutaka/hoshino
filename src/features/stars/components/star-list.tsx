@@ -6,17 +6,9 @@ import {
   SearchIcon,
   SearchXIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "#/components/ui/combobox.tsx";
 import {
   Empty,
   EmptyContent,
@@ -47,6 +39,7 @@ import { userTagsQueryOptions } from "#/features/tags/queries.ts";
 
 import { AttributeFilters } from "./attribute-filters.tsx";
 import { LanguageFilter } from "./language-filter.tsx";
+import { OwnerFilter } from "./owner-filter.tsx";
 import { StarRepositoryCardContainer } from "./star-repository-card-container.tsx";
 import { TagFilter } from "./tag-filter.tsx";
 
@@ -96,6 +89,7 @@ function hasActiveFilters(filters: StarListFilters) {
 }
 
 export function StarList() {
+  const newTagInputRef = useRef<HTMLInputElement>(null);
   const [selection, setSelection] = useState(initialStarListFilters);
   const tagsQuery = useQuery(userTagsQueryOptions());
 
@@ -182,35 +176,13 @@ export function StarList() {
             </InputGroup>
           </div>
 
-          <div className="flex min-w-0 flex-col gap-2">
-            <label className="text-sm font-medium" htmlFor="owner-filter">
-              Owner or organization
-            </label>
-            <Combobox
-              items={owners}
-              onValueChange={(value) => {
-                updateFilters({ ownerLogin: value ?? "" });
-              }}
-              value={filters.ownerLogin || null}
-            >
-              <ComboboxInput
-                aria-label="Filter by owner or organization"
-                id="owner-filter"
-                placeholder="All owners"
-                showClear
-              />
-              <ComboboxContent>
-                <ComboboxEmpty>No owners match that search.</ComboboxEmpty>
-                <ComboboxList>
-                  {(owner: string) => (
-                    <ComboboxItem key={owner} value={owner}>
-                      {owner}
-                    </ComboboxItem>
-                  )}
-                </ComboboxList>
-              </ComboboxContent>
-            </Combobox>
-          </div>
+          <OwnerFilter
+            onValueChange={(ownerLogin) => {
+              updateFilters({ ownerLogin });
+            }}
+            options={owners}
+            value={filters.ownerLogin}
+          />
 
           <LanguageFilter
             onValueChange={(languages) => {
@@ -235,7 +207,7 @@ export function StarList() {
             value={filters.tagFilter}
           />
 
-          <TagManagementContainer />
+          <TagManagementContainer newTagInputRef={newTagInputRef} />
         </div>
       </div>
 
@@ -303,12 +275,13 @@ export function StarList() {
           {query.data.map((star) => (
             <StarRepositoryCardContainer
               assignedTags={star.tags}
-              availableTags={tagsQuery.data ?? []}
+              availableTags={tagsQuery.data}
               description={star.description}
               fullName={star.fullName}
               githubRepoId={star.githubRepoId}
               htmlUrl={star.htmlUrl}
               key={star.id}
+              onCreateTag={() => newTagInputRef.current?.focus()}
             />
           ))}
         </ItemGroup>

@@ -105,7 +105,7 @@ The generated root radius is `0.625rem`; component radii derive from it through 
 - **Authentication action:** `Button` with a Lucide login/logout icon and an outline variant for the signed-in state.
 - **Synchronization action:** `Button` with a spinner-compatible rotating icon, plus `Item` feedback for success and error.
 - **Search:** `InputGroup` with `InputGroupAddon` and `InputGroupInput`; the search field is the primary control in the filter panel.
-- **Owner filter:** Base UI `Combobox` with a clearable input, list, and empty result message.
+- **Owner filter:** Hamur `Combobox` with a clearable input, GitHub avatars, and an empty result message.
 - **Repository results:** `ItemGroup` and `Item` rendered as list items, with the repository link first and its description second.
 - **Empty/loading/error states:** `Empty`, `Item`, and semantic live regions explain the current state and expose a next action when appropriate.
 

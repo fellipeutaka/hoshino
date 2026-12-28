@@ -1,3 +1,14 @@
+import {
+  LockKeyholeIcon,
+  GitForkIcon,
+  BookMarkedIcon,
+  LayoutTemplateIcon,
+  FlipHorizontal2Icon,
+  ArchiveIcon,
+  HeartIcon,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+
 import { RadioGroup, RadioGroupItem } from "#/components/ui/radio-group.tsx";
 import type {
   RepositoryAttributeFilters,
@@ -7,6 +18,7 @@ import type {
 type AttributeFilterValue = "any" | "only" | "exclude";
 
 interface AttributeDefinition {
+  icon: LucideIcon;
   key: RepositoryAttributeKey;
   label: string;
 }
@@ -17,13 +29,13 @@ interface AttributeFiltersProps {
 }
 
 const attributeDefinitions: readonly AttributeDefinition[] = [
-  { key: "isPrivate", label: "Private" },
-  { key: "isFork", label: "Fork" },
-  { key: "isSource", label: "Source" },
-  { key: "isTemplate", label: "Template" },
-  { key: "isMirror", label: "Mirror" },
-  { key: "isArchived", label: "Archived" },
-  { key: "isSponsorable", label: "Sponsorable" },
+  { icon: LockKeyholeIcon, key: "isPrivate", label: "Private" },
+  { icon: GitForkIcon, key: "isFork", label: "Fork" },
+  { icon: BookMarkedIcon, key: "isSource", label: "Source" },
+  { icon: LayoutTemplateIcon, key: "isTemplate", label: "Template" },
+  { icon: FlipHorizontal2Icon, key: "isMirror", label: "Mirror" },
+  { icon: ArchiveIcon, key: "isArchived", label: "Archived" },
+  { icon: HeartIcon, key: "isSponsorable", label: "Sponsorable" },
 ];
 
 const filterOptions: readonly {
@@ -90,7 +102,13 @@ export function AttributeFilters({
             className="border-border/70 flex min-w-0 flex-col gap-2 rounded-lg border p-3"
             key={attribute.key}
           >
-            <span className="text-sm font-medium">{attribute.label}</span>
+            <span className="flex items-center gap-1.5 text-sm font-medium">
+              <attribute.icon
+                aria-hidden="true"
+                className="text-muted-foreground size-4"
+              />
+              {attribute.label}
+            </span>
             <RadioGroup
               aria-label={attribute.label}
               className="flex flex-wrap gap-x-3 gap-y-2"
