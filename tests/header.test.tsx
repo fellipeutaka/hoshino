@@ -42,7 +42,18 @@ function sourceLink() {
   return link;
 }
 
-function expectPrivacyLink() {
+function expectNoSignInPrompt() {
+  expect(
+    screen.queryByRole("button", { name: "Sign in with GitHub" })
+  ).toBeNull();
+  expect(
+    screen.queryByRole("heading", { name: "Find the project you starred" })
+  ).toBeNull();
+}
+
+function expectHeaderLinks() {
+  expect(document.activeElement).toBe(sourceLink());
+
   const link = screen.getByRole("link", { name: "Privacy policy" });
 
   expect(link.closest("header")).not.toBeNull();
@@ -78,15 +89,23 @@ describe("home route header", () => {
 
     sourceLink().focus();
 
-    expect(document.activeElement).toBe(sourceLink());
+    expect(screen.getByRole("status").textContent).toMatch(
+      /checking your session/iu
+    );
 
-    expectPrivacyLink();
+    expectNoSignInPrompt();
+
+    expect(screen.queryByRole("searchbox")).toBeNull();
+
+    expectHeaderLinks();
 
     await screen.findByRole("button", { name: "Sign out (Ada)" });
 
-    expect(document.activeElement).toBe(sourceLink());
+    expect(screen.getByRole("searchbox", { name: "Search" })).toBeDefined();
 
-    expectPrivacyLink();
+    expectNoSignInPrompt();
+
+    expectHeaderLinks();
 
     await act(async () => {
       await authClient.signOut();
@@ -94,8 +113,6 @@ describe("home route header", () => {
 
     await screen.findByRole("button", { name: "Sign in with GitHub" });
 
-    expect(document.activeElement).toBe(sourceLink());
-
-    expectPrivacyLink();
+    expectHeaderLinks();
   });
 });

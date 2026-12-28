@@ -4,6 +4,7 @@ import { buttonVariants } from "#/components/ui/button.tsx";
 import { Separator } from "#/components/ui/separator.tsx";
 import { AuthButton } from "#/features/auth/components/auth-button.tsx";
 import { DeleteAccount } from "#/features/auth/components/delete-account.tsx";
+import { SignedOutHome } from "#/features/auth/components/signed-out-home.tsx";
 import { useSession } from "#/features/auth/hooks/use-session.ts";
 import { StarList } from "#/features/stars/components/star-list.tsx";
 import { SyncButton } from "#/features/stars/components/sync-button.tsx";
@@ -53,7 +54,13 @@ function Home() {
           >
             Privacy policy
           </Link>
-          {!isPending && <AuthButton user={user} />}
+          {isPending ? (
+            <output className="text-muted-foreground py-3 text-sm">
+              Checking your session…
+            </output>
+          ) : (
+            <AuthButton user={user} />
+          )}
           {user && (
             <>
               <Separator
@@ -66,6 +73,7 @@ function Home() {
         </div>
       </header>
 
+      {!isPending && !user && <SignedOutHome />}
       {user && <StarList key={user.id} />}
       {user && sessionId && (
         <footer className="text-muted-foreground flex justify-end border-t pt-4">

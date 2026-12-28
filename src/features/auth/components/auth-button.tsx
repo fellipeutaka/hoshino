@@ -19,7 +19,12 @@ export function AuthButton({ user }: { user?: { name: string } }) {
   }
 
   return (
-    <Button onClick={signInWithGitHub} size="sm" type="button">
+    <Button
+      className="min-h-11"
+      onClick={signInWithGitHub}
+      size="lg"
+      type="button"
+    >
       <LogInIcon aria-hidden="true" data-icon="inline-start" />
       Sign in with GitHub
     </Button>
