@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "#/db/index.ts";
 import { account, star } from "#/db/schema.ts";
 
-import { createManualStarSync } from "./manual-sync.ts";
+import { createManualStarSync, GithubRateLimitError } from "./manual-sync.ts";
 import type {
   GithubAccountSource,
   GithubStarredRepoList,
@@ -52,7 +52,8 @@ const githubGraphqlResponseSchema = z.object({
 });
 
 const githubErrorSchema = z.object({
-  message: z.string(),
+  message: z.string().optional(),
+  documentation_url: z.string().optional(),
 });
 
 export interface GithubApiResponse {
@@ -145,30 +146,68 @@ function getHeader(
   return header?.[1] ?? null;
 }
 
-function hasRateLimitMessage(data: GithubApiPayload): boolean {
+function hasRateLimitDetails(data: GithubApiPayload): boolean {
   const result = githubErrorSchema.safeParse(data);
 
   if (!result.success) {
     return false;
   }
 
-  const { message } = result.data;
-  return /rate limit/iu.test(message);
+  const { message, documentation_url: documentationUrl } = result.data;
+  return (
+    /rate[ -]limit|abuse detection mechanism/iu.test(message ?? "") ||
+    /rate-limits/iu.test(documentationUrl ?? "")
+  );
 }
 
-function isRateLimitResponse(response: GithubApiResponse): boolean {
-  if (response.status === 429) {
-    return true;
+function futureTime(timestamp: number, now: number): string | undefined {
+  const date = new Date(timestamp);
+  return timestamp > now && date.getUTCFullYear() <= 9999
+    ? date.toISOString()
+    : undefined;
+}
+
+function parseRetryAfter(value: string, now: number): string | undefined {
+  if (/^\d+$/u.test(value)) {
+    return futureTime(now + Number(value) * 1000, now);
   }
 
-  if (response.status !== 403) {
-    return false;
+  // Date parsing also accepts non-HTTP formats, including signed and fractional numbers.
+  const date = new Date(value);
+  return date.toUTCString() === value
+    ? futureTime(date.getTime(), now)
+    : undefined;
+}
+
+function getRateLimitError(
+  response: GithubApiResponse
+): GithubRateLimitError | null {
+  if (response.status !== 429 && response.status !== 403) {
+    return null;
   }
 
-  return (
-    getHeader(response.headers, "x-ratelimit-remaining") === "0" ||
-    hasRateLimitMessage(response.data)
-  );
+  const exhausted =
+    getHeader(response.headers, "x-ratelimit-remaining")?.trim() === "0";
+  const retryAfter = getHeader(response.headers, "retry-after")?.trim();
+  if (
+    response.status === 403 &&
+    !retryAfter &&
+    !exhausted &&
+    !hasRateLimitDetails(response.data)
+  ) {
+    return null;
+  }
+
+  const now = Date.now();
+  const retryAt = retryAfter && parseRetryAfter(retryAfter, now);
+  if (retryAt) {
+    return new GithubRateLimitError(retryAt);
+  }
+  const reset = getHeader(response.headers, "x-ratelimit-reset")?.trim();
+  if (exhausted && reset && /^\d+$/u.test(reset)) {
+    return new GithubRateLimitError(futureTime(Number(reset) * 1000, now));
+  }
+  return new GithubRateLimitError();
 }
 
 function parseGithubStarredRepoPage(
@@ -202,8 +241,9 @@ async function fetchAllStarredRepos(
       },
     });
 
-    if (isRateLimitResponse(response)) {
-      throw new Error("GitHub API rate limit exceeded");
+    const rateLimit = getRateLimitError(response);
+    if (rateLimit) {
+      throw rateLimit;
     }
 
     if (response.status < 200 || response.status >= 300) {

@@ -1,43 +1,227 @@
 import { call } from "@orpc/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { RPCHandler } from "@orpc/server/fetch";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { auth } from "#/lib/auth.ts";
 import { createManualSyncProcedure } from "#/server/router/stars.ts";
-import type { ManualStarSync } from "#/server/stars/manual-sync.ts";
+import { createGithubStarredRepoSource } from "#/server/stars/manual-sync-adapters.ts";
+import type { GithubApiResponse } from "#/server/stars/manual-sync-adapters.ts";
+import { createManualStarSync } from "#/server/stars/manual-sync.ts";
+import type {
+  ManualStarSync,
+  StarRepository,
+} from "#/server/stars/manual-sync.ts";
+
+import { sixPageGithub } from "./fixtures/github-stars.ts";
 
 const getSession = vi.spyOn(auth.api, "getSession");
 const manualStarSync = vi.fn<ManualStarSync>();
 
+function signIn() {
+  const now = new Date("2026-08-20T12:00:00.000Z");
+  getSession.mockResolvedValue({
+    session: {
+      id: "session-123",
+      createdAt: now,
+      updatedAt: now,
+      userId: "user-123",
+      expiresAt: new Date("2026-08-21T12:00:00.000Z"),
+      token: "session-token",
+      ipAddress: null,
+      userAgent: null,
+    },
+    user: {
+      id: "user-123",
+      createdAt: now,
+      updatedAt: now,
+      email: "user@example.com",
+      emailVerified: false,
+      name: "Test User",
+      image: null,
+    },
+  });
+}
+
+async function syncOverHttp(failure: GithubApiResponse) {
+  signIn();
+  const reconcile = vi.fn<StarRepository["reconcile"]>();
+  const requests: string[] = [];
+  const sync = createManualStarSync({
+    account: {
+      getAccessToken: async () => await Promise.resolve("server-only-token"),
+    },
+    github: createGithubStarredRepoSource(sixPageGithub(requests, failure)),
+    stars: { reconcile },
+  });
+  const handler = new RPCHandler({
+    stars: { sync: createManualSyncProcedure(sync) },
+  });
+  const request = new Request("http://localhost/api/rpc/stars/sync", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+  const { response } = await handler.handle(request, {
+    prefix: "/api/rpc",
+    context: { headers: request.headers },
+  });
+  if (!response) {
+    throw new Error("Sync route did not match");
+  }
+  expect(requests).toHaveLength(6);
+  expect(reconcile).not.toHaveBeenCalled();
+  const body: unknown = await response.json();
+  return { status: response.status, body };
+}
+
+function expectedRateLimit(retryAt?: string) {
+  return {
+    status: 429,
+    body: {
+      json: {
+        code: "GITHUB_RATE_LIMITED",
+        status: 429,
+        defined: true,
+        message: "GitHub API rate limit exceeded",
+        data: retryAt ? { retryAt } : {},
+      },
+    },
+  };
+}
+
 describe("manual sync RPC", () => {
   beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ["Date"],
+      now: new Date("2030-01-01T00:00:00Z"),
+    });
     getSession.mockReset();
     manualStarSync.mockReset();
     manualStarSync.mockResolvedValue({ count: 1, partial: false });
   });
 
-  it("passes the authenticated user to the Manual Star Sync operation", async () => {
-    const now = new Date("2026-08-20T12:00:00.000Z");
-    getSession.mockResolvedValue({
-      session: {
-        id: "session-123",
-        createdAt: now,
-        updatedAt: now,
-        userId: "user-123",
-        expiresAt: new Date("2026-08-21T12:00:00.000Z"),
-        token: "session-token",
-        ipAddress: null,
-        userAgent: null,
-      },
-      user: {
-        id: "user-123",
-        createdAt: now,
-        updatedAt: now,
-        email: "user@example.com",
-        emailVerified: false,
-        name: "Test User",
-        image: null,
-      },
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("returns a defined HTTP 429 without upstream details or guessed timing on page six", async () => {
+    const result = await syncOverHttp({
+      status: 429,
+      statusText: "Too Many Requests",
+      headers: {},
+      data: { message: "Sensitive upstream details" },
     });
+    expect(result).toStrictEqual(expectedRateLimit());
+  });
+
+  it("uses Retry-After on a secondary 403 even with primary quota left", async () => {
+    const result = await syncOverHttp({
+      status: 403,
+      statusText: "Forbidden",
+      headers: {
+        "Retry-After": "90",
+        "X-RateLimit-Remaining": "100",
+        "X-RateLimit-Reset": "1893459600",
+      },
+      data: null,
+    });
+
+    expect(result).toStrictEqual(expectedRateLimit("2030-01-01T00:01:30.000Z"));
+  });
+
+  it("reports the primary reset time for a 403 with exhausted quota", async () => {
+    const result = await syncOverHttp({
+      status: 403,
+      statusText: "Forbidden",
+      headers: {
+        "X-RateLimit-Remaining": "0",
+        "X-RateLimit-Reset": "1893459600",
+      },
+      data: null,
+    });
+
+    expect(result).toStrictEqual(expectedRateLimit("2030-01-01T01:00:00.000Z"));
+  });
+
+  it.each<Record<string, string>>([
+    { "Retry-After": "0" },
+    { "Retry-After": "999999999999999999999" },
+    { "Retry-After": "1.5" },
+    { "Retry-After": "-10" },
+    { "Retry-After": "60s" },
+    { "Retry-After": "Mon, 31 Dec 2029 23:59:59 GMT" },
+    { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1893455999" },
+    { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1893459600oops" },
+    { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1893459600000" },
+    { "X-RateLimit-Remaining": "9", "X-RateLimit-Reset": "1893459600" },
+  ])("omits invalid, expired, or unrelated timing %j", async (headers) => {
+    const result = await syncOverHttp({
+      status: 429,
+      statusText: "Too Many Requests",
+      headers,
+      data: null,
+    });
+    expect(result).toStrictEqual(expectedRateLimit());
+  });
+
+  it("prefers a valid Retry-After HTTP date to the primary reset time", async () => {
+    const result = await syncOverHttp({
+      status: 429,
+      statusText: "Too Many Requests",
+      headers: {
+        "retry-after": "Tue, 01 Jan 2030 00:05:00 GMT",
+        "x-ratelimit-remaining": "0",
+        "x-ratelimit-reset": "1893459600",
+      },
+      data: null,
+    });
+
+    expect(result).toStrictEqual(expectedRateLimit("2030-01-01T00:05:00.000Z"));
+  });
+
+  it("does not report a permission denial as a rate limit when reset headers are present", async () => {
+    const result = await syncOverHttp({
+      status: 403,
+      statusText: "Forbidden",
+      headers: {
+        "X-RateLimit-Remaining": "23",
+        "X-RateLimit-Reset": "1893459600",
+      },
+      data: { message: "Resource not accessible by integration" },
+    });
+
+    expect(result.status).toBeGreaterThanOrEqual(400);
+    expect(result.status).not.toBe(429);
+    expect(result.body).not.toMatchObject({
+      json: { code: "GITHUB_RATE_LIMITED" },
+    });
+  });
+
+  it.each<Record<string, string>>([
+    { message: "You have exceeded a secondary rate limit." },
+    {
+      message: "You have triggered an abuse detection mechanism.",
+      documentation_url:
+        "https://docs.github.com/rest/using-the-rest-api/rate-limits-for-the-rest-api#about-secondary-rate-limits",
+    },
+  ])(
+    "recognizes a secondary 403 from GitHub error information without using the primary reset",
+    async (data) => {
+      const result = await syncOverHttp({
+        status: 403,
+        statusText: "Forbidden",
+        headers: {
+          "X-RateLimit-Remaining": "23",
+          "X-RateLimit-Reset": "1893459600",
+        },
+        data,
+      });
+      expect(result).toStrictEqual(expectedRateLimit());
+    }
+  );
+
+  it("passes the authenticated user to the Manual Star Sync operation", async () => {
+    signIn();
 
     const sync = createManualSyncProcedure(manualStarSync);
 
@@ -49,28 +233,7 @@ describe("manual sync RPC", () => {
   });
 
   it("returns only the public sync count", async () => {
-    const now = new Date("2026-08-20T12:00:00.000Z");
-    getSession.mockResolvedValue({
-      session: {
-        id: "session-123",
-        createdAt: now,
-        updatedAt: now,
-        userId: "user-123",
-        expiresAt: new Date("2026-08-21T12:00:00.000Z"),
-        token: "session-token",
-        ipAddress: null,
-        userAgent: null,
-      },
-      user: {
-        id: "user-123",
-        createdAt: now,
-        updatedAt: now,
-        email: "user@example.com",
-        emailVerified: false,
-        name: "Test User",
-        image: null,
-      },
-    });
+    signIn();
 
     const leakingManualStarSync = vi.fn<
       () => Promise<{ accessToken: string; count: number; partial: boolean }>

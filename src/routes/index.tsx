@@ -5,6 +5,7 @@ import { Separator } from "#/components/ui/separator.tsx";
 import { AuthButton } from "#/features/auth/components/auth-button.tsx";
 import { StarList } from "#/features/stars/components/star-list.tsx";
 import { SyncButton } from "#/features/stars/components/sync-button.tsx";
+import { starsSyncMutationOptions } from "#/features/stars/queries.ts";
 
 export const Route = createFileRoute("/")({ component: Home });
 
@@ -26,7 +27,7 @@ function Home() {
         <div className="flex flex-wrap items-center gap-2">
           <AuthButton />
           <Separator className="hidden h-5 md:block" orientation="vertical" />
-          <SyncButton />
+          <SyncButton options={starsSyncMutationOptions()} />
         </div>
       </header>
 
