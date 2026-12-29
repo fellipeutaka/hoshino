@@ -257,6 +257,8 @@ void test("rolling back stops agents, keeps the web app and can be reversed", as
   const [library, tags] = [await rpc.stars.list({}), await rpc.tags.list()];
   const home = await page("/");
   assert.match(home.html, /data-agent-access/u);
+  const agentPolicy = await page("/privacy");
+  assert.match(agentPolicy.html, /href="\/settings\/connections"/u);
 
   await release({ mcp: false });
 
@@ -278,6 +280,7 @@ void test("rolling back stops agents, keeps the web app and can be reversed", as
   assert.doesNotMatch(site.html, /data-agent-access/u);
   const policy = await page("/privacy");
   assert.equal(policy.status, 200);
+  assert.doesNotMatch(policy.html, /href="\/settings\/connections"/u);
   assert.deepEqual(await rpc.stars.list({}), library);
   assert.deepEqual(await rpc.tags.list(), tags);
   const added = await rpc.tags.create({ name: "While off" });
