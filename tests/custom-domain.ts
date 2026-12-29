@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { JSDOM } from "jsdom";
-import type { Miniflare, Response as WorkerResponse } from "miniflare";
+import { Miniflare } from "miniflare";
+import type { Response as WorkerResponse } from "miniflare";
 import { z } from "zod";
 
 import {
@@ -36,6 +37,24 @@ async function assertLegacyResponse(
   assert.equal(response.headers.get("set-cookie"), null);
   assert.equal(await response.text(), "");
 }
+
+void test("the deployed bundle can start before Cloudflare attaches D1", async (t) => {
+  const options = workerOptions(canonical);
+  const [{ config }] = options.workers;
+  const { DB, ...bindings } = config.env;
+
+  const app = new Miniflare({
+    ...options,
+    workers: [{ config: { ...config, env: bindings } }],
+  });
+
+  t.after(async () => {
+    await app.dispose();
+  });
+
+  // The retired host needs no database, even when agent routes are bundled.
+  await assertLegacyResponse(await app.dispatchFetch(`${legacy}/mcp`), 410);
+});
 
 void test("an old bookmark redirects to the new home without carrying URL or referrer data", async () => {
   const response = await worker.dispatchFetch(
