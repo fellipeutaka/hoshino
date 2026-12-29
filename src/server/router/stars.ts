@@ -22,6 +22,13 @@ import { star, starTag } from "#/db/schema.ts";
 import type { RepositoryVisibility } from "#/db/schema.ts";
 import { authorized } from "#/server/middleware/auth.ts";
 import { GithubRateLimitError } from "#/server/stars/github-rate-limit-error.ts";
+import {
+  ownerAccess,
+  readableStars,
+  selectStars,
+  toStarListItem,
+} from "#/server/stars/library.ts";
+import type { LibraryAccess, StarListItem } from "#/server/stars/library.ts";
 import { manualStarSync as productionManualStarSync } from "#/server/stars/manual-sync-adapters.ts";
 import { GithubReconnectRequiredError } from "#/server/stars/manual-sync.ts";
 import type { ManualStarSync } from "#/server/stars/manual-sync.ts";
@@ -29,8 +36,6 @@ import {
   selectSyncOutcome,
   toSyncOutcome,
 } from "#/server/stars/sync-outcome.ts";
-import { toUserTagSummary } from "#/server/tags/user-tag.ts";
-import type { UserTagSummary } from "#/server/tags/user-tag.ts";
 
 function githubRateLimitData(retryAt: string | undefined, expiresAt: number) {
   if (!retryAt) {
@@ -185,15 +190,6 @@ const starsListInputSchema = z.object({
   isSponsorable: z.boolean().optional(),
 });
 
-type StarRow = Omit<
-  typeof star.$inferSelect,
-  "syncId" | "searchName" | "searchDescription"
->;
-
-export interface StarListItem extends StarRow {
-  tags: UserTagSummary[];
-}
-
 type ListStarsInput = z.infer<typeof starsListInputSchema> & { userId: string };
 
 export type ListStars = (input: ListStarsInput) => Promise<{
@@ -201,10 +197,6 @@ export type ListStars = (input: ListStarsInput) => Promise<{
   total: number;
   pageSize: number;
 }>;
-
-function activeLibrary(userId: string) {
-  return and(eq(star.userId, userId), eq(star.isStarred, true));
-}
 
 // The unique GitHub ID breaks ties in the same direction as the index scan.
 const starOrder = {
@@ -229,13 +221,13 @@ function includesSearchTerm(text: string | null, term: string) {
 
 // SQLite LIKE only folds ASCII. Sync stores normalized, case-folded fields
 // for literal instr() searches. Only pre-migration rows need Worker folding.
-async function searchFilter(userId: string, search: string) {
+async function searchFilter(access: LibraryAccess, search: string) {
   const term = caseFold(search.normalize());
 
   const legacy = await db
     .select({ id: star.id, name: star.name, description: star.description })
     .from(star)
-    .where(and(activeLibrary(userId), isNull(star.searchName)));
+    .where(and(readableStars(access), isNull(star.searchName)));
 
   const matchingIds = legacy.flatMap(({ id, name, description }) =>
     includesSearchTerm(name, term) || includesSearchTerm(description, term)
@@ -312,9 +304,10 @@ const listStarsFromDatabase: ListStars = async ({
         )
       : undefined;
 
+  const access = ownerAccess(userId);
+
   const where = and(
-    activeLibrary(userId),
-    search ? await searchFilter(userId, search) : undefined,
+    search ? await searchFilter(access, search) : undefined,
     ownerLogin ? eq(star.ownerLogin, ownerLogin) : undefined,
     languages?.length
       ? inArray(star.language, selectedValues(languages))
@@ -336,30 +329,19 @@ const listStarsFromDatabase: ListStars = async ({
   // Read the count and page in the same D1 transaction, including when a sync
   // or tag change has just removed the last item from the requested page.
   const [[{ total }], stars] = await db.batch([
-    db.select({ total: countRows() }).from(star).where(where),
-    db.query.star.findMany({
-      columns: { syncId: false, searchName: false, searchDescription: false },
+    db
+      .select({ total: countRows() })
+      .from(star)
+      .where(and(readableStars(access), where)),
+    selectStars(access, {
       where,
       limit: pageSize,
       offset: (page - 1) * pageSize,
       orderBy: starOrder[sort],
-      with: {
-        tagAssignments: {
-          where: eq(starTag.userId, userId),
-          with: {
-            tag: true,
-          },
-        },
-      },
     }),
   ]);
 
-  const items = stars.map(({ tagAssignments, ...starRow }) => ({
-    ...starRow,
-    tags: tagAssignments.map(({ tag }) => toUserTagSummary(tag)),
-  }));
-
-  return { items, total, pageSize };
+  return { items: stars.map(toStarListItem), total, pageSize };
 };
 
 // FR-003: full-text search — repos by name/description, scoped to the caller's stars.
@@ -380,7 +362,7 @@ export const list = createListProcedure();
 // Filter options describe the entire active library, independently of the page.
 // Freshness comes from the committed sync, which can leave that library empty.
 export const facets = authorized.handler(async ({ context }) => {
-  const where = activeLibrary(context.user.id);
+  const where = readableStars(ownerAccess(context.user.id));
 
   const [owners, languages, outcome] = await db.batch([
     db

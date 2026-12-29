@@ -5,12 +5,12 @@ import {
   originValidationResponse,
   requireBearerAuth,
 } from "@modelcontextprotocol/server";
-import { z } from "zod";
 
 import { connectionSchema, verifyAccessToken } from "./access.ts";
 import { recordUse } from "./connections.ts";
 import { basePermission } from "./scopes.ts";
 import { mcpResource } from "./tokens.ts";
+import { tools } from "./tools/index.ts";
 
 const authenticate = requireBearerAuth({
   verifier: { verifyAccessToken },
@@ -24,30 +24,9 @@ const handler = createMcpHandler(({ authInfo }) => {
   const connection = connectionSchema.parse(authInfo?.extra);
   const server = new McpServer({ name: "hoshino", version: "1.0.0" });
 
-  server.registerTool(
-    "get_connection",
-    {
-      title: "Get connection",
-      description:
-        "Show which permissions the user granted to this Hoshino connection.",
-      annotations: { readOnlyHint: true },
-      outputSchema: z.object({
-        client: z.string(),
-        permissions: z.array(z.string()),
-      }),
-    },
-    () => {
-      const structuredContent = {
-        client: connection.clientName,
-        permissions: connection.permissions,
-      };
-
-      return {
-        content: [{ type: "text", text: JSON.stringify(structuredContent) }],
-        structuredContent,
-      };
-    }
-  );
+  for (const register of tools) {
+    register(server, connection);
+  }
 
   return server;
 });
