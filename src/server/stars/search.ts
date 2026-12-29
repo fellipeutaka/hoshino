@@ -138,14 +138,18 @@ export async function findMatches(
   selection: FilterSelection
 ) {
   const where = await matchesSelection(access, selection);
-  const id = sql`json_array(${star.id}, ${star.githubRepoId})`;
+  const id = sql`json_array(${star.id}, ${star.githubRepoId}, ${star.visibility})`;
   const [{ ids }] = await selectMatches(access, selection, where, id);
 
   return z
-    .array(z.tuple([z.string(), z.int()]))
+    .array(z.tuple([z.string(), z.int(), z.enum(["public", "private"])]))
     .parse(JSON.parse(ids))
     .toSorted(([, a], [, b]) => a - b)
-    .map(([starId, githubRepoId]) => ({ starId, githubRepoId }));
+    .map(([starId, githubRepoId, visibility]) => ({
+      starId,
+      githubRepoId,
+      visibility,
+    }));
 }
 
 /**

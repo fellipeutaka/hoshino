@@ -6,7 +6,7 @@ import { failedConstraint } from "#/db/failed-constraint.ts";
 import { db } from "#/db/index.ts";
 import { agentWriteReceipt } from "#/db/schema.ts";
 
-import { liveConnection } from "./access.ts";
+import { liveConnection, privateAccessNow } from "./access.ts";
 import type { AgentConnection } from "./access.ts";
 import { expired, retained } from "./retention.ts";
 import { hashToken } from "./tokens.ts";
@@ -41,6 +41,7 @@ interface Write<Result> {
   result: Result | SQL;
   /** Must hold when the batch runs. Otherwise it throws StaleTargetsError. */
   guard?: SQL;
+  requiresPrivate?: boolean;
   statements: BatchItem<"sqlite">[];
 }
 
@@ -77,11 +78,19 @@ export async function writeOnce<Output extends z.ZodObject>(
   async function earlierResult() {
     const [receipt] = await db
       .select({
+        allowed:
+          sql`not ${agentWriteReceipt.requiresPrivate} or ${privateAccessNow(connection)}`.mapWith(
+            Boolean
+          ),
         intentHash: agentWriteReceipt.intentHash,
         result: agentWriteReceipt.result,
       })
       .from(agentWriteReceipt)
       .where(and(sameKey, retained(agentWriteReceipt.createdAt)));
+
+    if (receipt && !receipt.allowed) {
+      throw permissionRequired("stars:read:private");
+    }
 
     if (receipt && receipt.intentHash !== intentHash) {
       throw new ToolError(
@@ -100,7 +109,13 @@ export async function writeOnce<Output extends z.ZodObject>(
   }
 
   try {
-    const { result, guard, statements } = await prepare();
+    const {
+      result,
+      guard,
+      statements,
+      requiresPrivate = false,
+    } = await prepare();
+
     const measured = is(result, SQL);
     const stored = measured ? "{}" : JSON.stringify(result);
 
@@ -114,6 +129,7 @@ export async function writeOnce<Output extends z.ZodObject>(
         connectionId: sql`${liveConnection(connection, "tags:write")}`,
         idempotencyKey,
         intentHash,
+        requiresPrivate,
         result: guard ? sql`case when ${guard} then ${stored} end` : stored,
         createdAt: new Date(),
       }),

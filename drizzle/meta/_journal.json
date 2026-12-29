@@ -113,6 +113,13 @@
       "when": 1798580784253,
       "tag": "0015_bind_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1798580911824,
+      "tag": "0016_protect_counts",
+      "breakpoints": true
     }
   ]
 }

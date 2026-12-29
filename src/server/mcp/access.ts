@@ -111,12 +111,26 @@ export function starsReadableNow(connection: AgentConnection) {
   );
 }
 
+/** A previously issued credential and the latest grant must both allow it. */
+export function privateAccessNow(connection: AgentConnection) {
+  return connection.permissions.includes("stars:read:private")
+    ? exists(liveConnection(connection, "stars:read:private"))
+    : sql`false`;
+}
+
 /** Every repository in a batch still has to be readable, even for a preview. */
 export function targetsReadableNow(
   connection: AgentConnection,
+  requiresPrivate: boolean,
   targets: { starId: string }[],
   selection?: { githubRepoIds: number[] }
 ) {
+  // A public-only plan must still be public when committed. Otherwise its
+  // receipt would let a later, narrower grant recover private counts.
+  const allowed = requiresPrivate
+    ? starsReadableNow(connection)
+    : readableStars({ userId: connection.userId, visibility: ["public"] });
+
   const ids = targets.map(({ starId }) => starId);
 
   const allReadable = (
@@ -127,16 +141,14 @@ export function targetsReadableNow(
       db
         .select({ id: star.id })
         .from(sql`json_each(${JSON.stringify(values)}) as target`)
-        .leftJoin(
-          star,
-          and(eq(column, sql`target.value`), starsReadableNow(connection))
-        )
+        .leftJoin(star, and(eq(column, sql`target.value`), allowed))
         .where(isNull(star.id))
     );
 
   // The first result also reports the size of the saved selection. Protect
   // that count if access to a later repository changed during planning.
   return and(
+    requiresPrivate ? privateAccessNow(connection) : undefined,
     allReadable(star.id, ids),
     selection &&
       allReadable(star.githubRepoId, selection.githubRepoIds.slice(ids.length))

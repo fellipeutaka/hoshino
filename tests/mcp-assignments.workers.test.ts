@@ -1,4 +1,5 @@
-import { lt } from "drizzle-orm";
+import { is, lt } from "drizzle-orm";
+import { SQLiteInsertBase } from "drizzle-orm/sqlite-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "#/db/index.ts";
@@ -81,18 +82,35 @@ async function assignAfter(
   selection: Partial<AssignmentsInput> = assignReading
 ) {
   const batch = db.batch.bind(db);
+  let injected = false;
 
-  vi.spyOn(db, "batch").mockImplementationOnce(async (statements) => {
-    await meanwhile();
+  const interceptor = vi
+    .spyOn(db, "batch")
+    .mockImplementation(async (statements) => {
+      // Planning also batches reads. Intercept the first write, regardless of
+      // the number or order of lookups and leave any retries alone.
+      if (
+        !injected &&
+        statements.some((statement) => is(statement, SQLiteInsertBase))
+      ) {
+        injected = true;
+        await meanwhile();
+      }
 
-    return await batch(statements);
-  });
+      return await batch(statements);
+    });
 
-  return await changeAssignments(
-    "assign_tags",
-    { ...selection, idempotencyKey: "key" },
-    connection
-  );
+  try {
+    return await changeAssignments(
+      "assign_tags",
+      { ...selection, idempotencyKey: "key" },
+      connection
+    );
+  } finally {
+    interceptor.mockRestore();
+
+    expect(injected).toBeTruthy();
+  }
 }
 
 async function scopes(...granted: string[]) {
@@ -185,6 +203,20 @@ const tagsInCatalog = async () =>
 
 describe("a batch planned on a library that changed before it committed", () => {
   beforeEach(connectOwner);
+
+  it("commits to the resolved ID even if the repository is renamed before the write", async () => {
+    const result = await assignAfter(
+      async () => {
+        await db.update(star).set({ fullName: "vault/renamed" });
+      },
+      { repositories: [{ fullName: "vault/plans" }], tags: ["Reading"] }
+    );
+
+    expect(result.changed).toBe(1);
+    await expect(
+      db.select({ starId: starTag.starId }).from(starTag)
+    ).resolves.toStrictEqual([{ starId: "star" }]);
+  });
 
   it("reuses a tag that someone else created meanwhile", async () => {
     const result = await assignAfter(async () => {
@@ -485,19 +517,12 @@ describe("a preview applied while the library changes", () => {
   });
 
   it("withholds preview counts when private access is withdrawn during planning", async () => {
-    const batch = db.batch.bind(db);
-
-    vi.spyOn(db, "batch").mockImplementationOnce(async (statements) => {
-      await scopes("stars:read", "tags:read", "tags:write");
-
-      return await batch(statements);
-    });
-
     await expect(
-      changeAssignments(
-        "assign_tags",
-        { filters: { untagged: true }, tags: ["Reading"], dryRun: true },
-        connection
+      assignAfter(
+        async () => {
+          await scopes("stars:read", "tags:read", "tags:write");
+        },
+        { filters: { untagged: true }, tags: ["Reading"], dryRun: true }
       )
     ).rejects.toThrow(expect.objectContaining({ code: "preview_outdated" }));
 
@@ -505,20 +530,13 @@ describe("a preview applied while the library changes", () => {
   });
 
   it("keeps the tag revision that the dry run resolved by name", async () => {
-    const batch = db.batch.bind(db);
-
-    vi.spyOn(db, "batch").mockImplementationOnce(async (statements) => {
-      await db
-        .update(userTag)
-        .set({ name: "Read", normalizedName: "read", revision: 2 });
-
-      return await batch(statements);
-    });
-
-    const { preview } = await changeAssignments(
-      "assign_tags",
-      { filters: { untagged: true }, tags: ["Reading"], dryRun: true },
-      connection
+    const { preview } = await assignAfter(
+      async () => {
+        await db
+          .update(userTag)
+          .set({ name: "Read", normalizedName: "read", revision: 2 });
+      },
+      { filters: { untagged: true }, tags: ["Reading"], dryRun: true }
     );
 
     await expect(

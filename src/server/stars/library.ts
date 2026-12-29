@@ -117,6 +117,7 @@ export async function findStarIds(
       .select({
         index: sql<number>`requested.key`.as("requested_index"),
         starId: star.id,
+        visibility: star.visibility,
       })
       .from(requested)
       .crossJoin(star)
@@ -135,5 +136,10 @@ export async function findStarIds(
     found[index].push(starId);
   }
 
-  return found;
+  return {
+    found,
+    includesPrivate: matches.some((rows) =>
+      rows.some((row) => row.visibility === "private")
+    ),
+  };
 }

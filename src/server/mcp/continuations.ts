@@ -106,6 +106,13 @@ export async function planNextBatch(
     throw invalidContinuation();
   }
 
+  if (
+    saved.requiresPrivate &&
+    !connection.permissions.includes("stars:read:private")
+  ) {
+    throw unavailableRepositories();
+  }
+
   const batch = {
     continuationId: saved.id,
     createdAt: saved.createdAt,
@@ -116,7 +123,14 @@ export async function planNextBatch(
 
   // Finished by an earlier call. Asking again is harmless.
   if (saved.selection === null) {
-    return { targets: [], newTags: [], names: [], revisions: new Map(), batch };
+    return {
+      requiresPrivate: saved.requiresPrivate,
+      targets: [],
+      newTags: [],
+      names: [],
+      revisions: new Map(),
+      batch,
+    };
   }
 
   const { githubRepoIds, tags } = frozenSelectionSchema.parse(
@@ -136,7 +150,7 @@ export async function planNextBatch(
     );
   }
 
-  const found = await findStarIds(
+  const { found, includesPrivate } = await findStarIds(
     agentAccess(connection),
     githubRepoIds
       .slice(batch.from, batch.to)
@@ -150,6 +164,7 @@ export async function planNextBatch(
   }
 
   return {
+    requiresPrivate: saved.requiresPrivate || includesPrivate,
     targets: starIds.map((starId) => ({ starId, tagIds })),
     newTags: [],
     names: [],
@@ -168,7 +183,8 @@ export async function planNextBatch(
 export function saveProgress(
   tool: Tool,
   { continuationId, createdAt, total, from, to, selection }: SelectionBatch,
-  connection: AgentConnection
+  connection: AgentConnection,
+  requiresPrivate: boolean
 ) {
   if (selection) {
     return {
@@ -176,6 +192,7 @@ export function saveProgress(
         id: continuationId,
         connectionId: connection.connectionId,
         operation: tool,
+        requiresPrivate,
         selection: JSON.stringify(selection),
         total,
         position: to,
@@ -198,7 +215,11 @@ export function saveProgress(
     ),
     statement: db
       .update(agentContinuation)
-      .set({ position: to, ...(to === total && { selection: null }) })
+      .set({
+        requiresPrivate,
+        position: to,
+        ...(to === total && { selection: null }),
+      })
       // The guard already checked expiry in this transaction. Crossing the
       // deadline after it passes must still advance the position.
       .where(eq(agentContinuation.id, continuationId)),

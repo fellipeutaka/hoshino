@@ -152,7 +152,11 @@ export async function findRepositories(
   references: RepositoryReference[],
   connection: AgentConnection
 ) {
-  const found = await findStarIds(agentAccess(connection), references);
+  const { found, includesPrivate } = await findStarIds(
+    agentAccess(connection),
+    references
+  );
+
   const unknown = references.filter((_, index) => !found[index].length);
 
   if (unknown.length) {
@@ -174,5 +178,5 @@ export async function findRepositories(
     );
   }
 
-  return found.map(([starId]) => starId);
+  return { starIds: found.map(([starId]) => starId), includesPrivate };
 }

@@ -41,7 +41,7 @@ An agent write commits its change, its history and the result for retries in one
 
 - **Planning:** Names, filters and tags to create are resolved once into exact repository IDs, links and new tags. The batch then writes that plan and checks that every repository and existing tag in it is still available. If the check fails, nothing is written. Retrying tag resolution for a direct write preserves the original repository selection.
 - **Created tags:** At most 100 per batch, created before the links that use them. This keeps a misread request from flooding the catalog. A reference shaped like an ID is never turned into a name.
-- **Retries:** A receipt per connection and key holds a hash of the exact request and its result. Copies that arrive together compete for one receipt, so only one commits. Receipts disappear with the connection.
+- **Retries:** A receipt per connection and key holds a hash of the exact request and its result. Copies that arrive together compete for one receipt, so only one commits. Receipts disappear with the connection. Receipts, previews and continuation progress remember whether any original match or an explicit private filter required private access. This includes no-ops and completed selections. Retries must still have that access. Public-only results remain available.
 - **History:** Each change describes the connection itself and names tags by ID without a foreign key, so it outlives both.
 - **Later edits:** Every edit to a tag raises its `revision`, on the web too. Undo acts only if the revision is the one the change left. Renaming a tag and back still counts as an edit, and a tag recreated under the same name has another ID.
 - **Assignments:** History lists every link that really changed and none that were already as requested. Links carry the ID of the agent change that added them, and undo removes only links that still have its ID. A removed link leaves nothing to compare, so whoever adds it again marks the earlier removal as superseded in the same batch, on the web too. Undo restores only removals without that mark.
@@ -58,7 +58,7 @@ A dry run stores a short-lived plan in D1 under the connection and tool. It reco
 
 Applying uses the stored plan. In the same D1 batch as the write, Hoshino checks the live connection, the database clock, repository access, name lookups, the exact filter matches, tag revisions and every requested assignment. The unique index on tag names blocks a proposed creation if another writer got there first. Unrelated edits can go ahead. A changed impact rolls back the batch and invalidates the preview without naming the affected repositories.
 
-A preview of the first batch checks every original filter match on apply, including later batches. Only application starts the continuation. Subsequent previews refer to one position in the saved selection, so advancing elsewhere invalidates them even when the requested links are all unchanged.
+A preview of the first batch checks every original filter match on apply, including later batches. Only application starts the continuation. A continuation must have five minutes left for a new preview. Subsequent previews refer to one position in the saved selection, so advancing elsewhere invalidates them even when the requested links are all unchanged.
 
 Success consumes the preview in the same batch as the edits, history and retry receipt. A retry checks the receipt first, so even an expired preview can recover a committed result. A different key cannot apply it again. Pending previews disappear with the connection.
 

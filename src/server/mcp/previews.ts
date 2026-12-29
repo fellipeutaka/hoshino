@@ -14,9 +14,15 @@ import {
   targetsReadableNow,
 } from "./access.ts";
 import type { AgentConnection } from "./access.ts";
+import { requestedLinks } from "./assignment-links.ts";
 import type { ResolvedAssignmentPlan } from "./assignment-plan.ts";
 import { frozenSelectionSchema } from "./continuations.ts";
-import { applicable, previewExpired, previewLifetime } from "./retention.ts";
+import {
+  applicable,
+  continuationLifetime,
+  previewExpired,
+  previewLifetime,
+} from "./retention.ts";
 import { tagSchema } from "./tags.ts";
 import { permissionRequired, ToolError } from "./tools/tool-error.ts";
 
@@ -29,6 +35,7 @@ const positions = z.array(z.int());
  * `tags`, because 500 repositories with 20 tags would repeat 10,000 IDs.
  */
 const storedPlanSchema = z.object({
+  requiresPrivate: z.boolean().default(true),
   /** ID and revision. New tags have none. */
   tags: z.array(z.tuple([z.string(), z.int().nullable()])),
   newTags: z.array(tagSchema),
@@ -57,6 +64,7 @@ async function describePlan({
   selection,
   batch,
   names,
+  requiresPrivate,
   revisions,
 }: ResolvedAssignmentPlan): Promise<StoredPlan> {
   // A tag used only to select repositories can also be renamed or replaced.
@@ -69,21 +77,16 @@ async function describePlan({
 
   // Positions, because this can find 10,000 links. The cross join keeps SQLite
   // from reading every tag of a repository for each requested one.
+  const requested = requestedLinks(targets);
+
   const links = await db
     .select({
-      target: sql<number>`target.key`.as("target"),
-      tag: sql<number>`wanted.key`.as("tag"),
+      target: requested.targetIndex.as("target"),
+      tag: requested.tagIndex.as("tag"),
     })
-    .from(
-      sql`json_each(${JSON.stringify(targets)}) as target, json_each(target.value, '$.tagIds') as wanted`
-    )
+    .from(requested.rows)
     .crossJoin(starTag)
-    .where(
-      and(
-        eq(starTag.starId, sql`target.value ->> 'starId'`),
-        eq(starTag.tagId, sql`wanted.value`)
-      )
-    );
+    .where(requested.isLink);
 
   const positionOf = new Map(tagIds.map((id, position) => [id, position]));
   const linked = targets.map(() => new Set<number>());
@@ -93,6 +96,7 @@ async function describePlan({
   }
 
   return {
+    requiresPrivate,
     tags: tagIds.map((id) => [id, revisions.get(id) ?? null]),
     newTags,
     targets: targets.map((target, index) => {
@@ -140,18 +144,6 @@ function previewNotFound() {
   );
 }
 
-/** Even a private filter with no targets requires both token and grant access. */
-function filterPermission(
-  selection: StoredPlan["selection"],
-  connection: AgentConnection
-) {
-  const privateAccess = connection.permissions.includes("stars:read:private")
-    ? exists(liveConnection(connection, "stars:read:private"))
-    : sql`false`;
-
-  return selection?.isPrivate ? privateAccess : undefined;
-}
-
 /** Keep a plan for five minutes and tell the agent what it would change. */
 export async function storePreview(
   tool: Tool,
@@ -160,13 +152,27 @@ export async function storePreview(
 ) {
   const stored = await describePlan(plan);
 
-  const allowed = and(
-    targetsReadableNow(connection, plan.targets, plan.batch?.selection),
-    filterPermission(plan.selection, connection)
+  const allowed = targetsReadableNow(
+    connection,
+    plan.requiresPrivate,
+    plan.targets,
+    plan.batch?.selection
   );
 
   const id = crypto.randomUUID();
   const createdAt = new Date();
+  const expiresAt = createdAt.getTime() + previewLifetime;
+
+  if (
+    plan.batch &&
+    !plan.batch.selection &&
+    expiresAt > plan.batch.createdAt.getTime() + continuationLifetime
+  ) {
+    throw new ToolError(
+      "invalid_continuation",
+      "This continuation has less than five minutes left for a preview. Nothing changed. Review the current filters and start a new selection to preview it."
+    );
+  }
 
   try {
     await db.batch([
@@ -220,7 +226,7 @@ export async function storePreview(
     operationId: null,
     preview: {
       id,
-      expiresAt: new Date(createdAt.getTime() + previewLifetime).toISOString(),
+      expiresAt: new Date(expiresAt).toISOString(),
       newTags: plan.newTags.map(({ name }) => name),
     },
   };
@@ -231,15 +237,9 @@ function linksIn(
   targets: { starId: string; missing: string[]; present: string[] }[],
   list: "missing" | "present"
 ) {
-  return {
-    rows: sql`json_each(${JSON.stringify(
-      targets.map((target) => ({ starId: target.starId, tagIds: target[list] }))
-    )}) as target, json_each(target.value, '$.tagIds') as wanted`,
-    isLink: and(
-      eq(starTag.starId, sql`target.value ->> 'starId'`),
-      eq(starTag.tagId, sql`wanted.value`)
-    ),
-  };
+  return requestedLinks(
+    targets.map((target) => ({ starId: target.starId, tagIds: target[list] }))
+  );
 }
 
 /**
@@ -264,7 +264,7 @@ export async function openPreview(
     throw previewNotFound();
   }
 
-  const { tags, newTags, targets, selection, names, batch } =
+  const { tags, newTags, targets, selection, names, batch, requiresPrivate } =
     storedPlanSchema.parse(JSON.parse(row.plan));
 
   const tagsAt = (list: number[]) => list.map((position) => tags[position][0]);
@@ -281,6 +281,7 @@ export async function openPreview(
 
   return {
     plan: {
+      requiresPrivate,
       targets: links.map((target) => ({
         starId: target.starId,
         tagIds: [...target.missing, ...target.present],
@@ -290,7 +291,6 @@ export async function openPreview(
       batch: batch?.selection ? { ...batch, createdAt: new Date() } : batch,
     },
     unchanged: and(
-      filterPermission(selection, connection),
       exists(
         db.select({ id: agentPreview.id }).from(agentPreview).where(isPreview)
       ),
@@ -304,7 +304,7 @@ export async function openPreview(
       ),
       notExists(
         db
-          .select({ wanted: sql`wanted.value` })
+          .select({ wanted: present.tagId })
           .from(present.rows)
           .leftJoin(starTag, present.isLink)
           .where(isNull(starTag.tagId))

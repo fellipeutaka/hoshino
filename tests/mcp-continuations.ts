@@ -564,6 +564,14 @@ void test("a continuation lasts 24 hours and is erased after use, expiry or acco
   await passTime(app, days(1) - 60);
   tokens = await tokensOf(await renew(app, clientId, tokens.refresh_token));
 
+  const late = await changeBatchError(app, tokens.access_token, "assign_tags", {
+    continuation: continuationOf(first),
+    dryRun: true,
+  });
+
+  assert.equal(late.code, "invalid_continuation");
+  assert.match(late.message, /five minutes/u);
+
   const last = await changeBatch(...proceed(continuationOf(first)));
   assert.equal(last.progress?.remaining, 0);
 
@@ -794,4 +802,162 @@ void test("a preview cannot advance a continuation that moved without changing a
     progress: { remaining: 0 },
   });
   assert.equal(await page.countChanges(), 0);
+});
+
+void test("a narrower grant cannot replay private changes or no-ops, even with the original token", async (t) => {
+  const { app, rpc, page } = await startTagWorker(
+    t,
+    starred(1, "vault/plans", secret),
+    starred(2, "acme/public")
+  );
+
+  const clientId = await registerClient(app);
+  const all = `${manage} stars:read:private`;
+  const wide = await approve(app, clientId, page.cookie, all);
+  const tag = await rpc.tags.create({ name: "Triage" });
+  const request = { repositories: [1], tags: ["Triage"] };
+  const visible = { ...request, repositories: [2] };
+  const key = randomUUID();
+  const noop = randomUUID();
+  const publicKey = randomUUID();
+
+  const first = await changeBatch(
+    app,
+    wide.access_token,
+    "assign_tags",
+    request,
+    key
+  );
+
+  const unchanged = await changeBatch(
+    app,
+    wide.access_token,
+    "assign_tags",
+    request,
+    noop
+  );
+
+  const allowed = await changeBatch(
+    app,
+    wide.access_token,
+    "assign_tags",
+    visible,
+    publicKey
+  );
+
+  await rpc.tags.unassign({ githubRepoId: 1, tagId: tag.id });
+  const narrow = await approve(app, clientId, page.cookie, manage);
+
+  const blocked = await changeBatchError(
+    app,
+    wide.access_token,
+    "assign_tags",
+    request,
+    key
+  );
+
+  assert.deepEqual(Object.keys(blocked).toSorted(), ["code", "message"]);
+  assert.equal(blocked.code, "permission_required");
+  assert.deepEqual(
+    await changeBatchError(
+      app,
+      narrow.access_token,
+      "assign_tags",
+      request,
+      noop
+    ),
+    blocked
+  );
+  assert.deepEqual(
+    await changeBatch(
+      app,
+      narrow.access_token,
+      "assign_tags",
+      visible,
+      publicKey
+    ),
+    allowed
+  );
+  await approve(app, clientId, page.cookie, all);
+  assert.deepEqual(
+    await changeBatch(app, wide.access_token, "assign_tags", request, key),
+    first
+  );
+  assert.deepEqual(
+    await changeBatch(app, wide.access_token, "assign_tags", request, noop),
+    unchanged
+  );
+  assert.deepEqual(await taggedLibrary(rpc), {
+    "vault/plans": [],
+    "acme/public": ["Triage"],
+  });
+  assert.equal(await page.countChanges(), 2);
+});
+
+void test("private matches in earlier batches protect progress, even after completion", async (t) => {
+  const { app, rpc, page } = await startTagWorker(
+    t,
+    starred(1, "vault/plans", secret),
+    ...repositories(501).slice(1)
+  );
+
+  const client = await registerClient(app);
+
+  const wide = async () =>
+    await approve(app, client, page.cookie, `${manage} stars:read:private`);
+
+  const narrow = async () => await approve(app, client, page.cookie, manage);
+  await rpc.tags.create({ name: "Triage" });
+  const token = await wide();
+
+  const first = await changeBatch(
+    app,
+    token.access_token,
+    "assign_tags",
+    untagged
+  );
+
+  const next = { continuation: continuationOf(first) };
+
+  const pending = await previewBatch(
+    app,
+    token.access_token,
+    "assign_tags",
+    next
+  );
+
+  const restricted = await narrow();
+
+  const denied = async (selection: JsonObject) => {
+    const { code } = await changeBatchError(
+      app,
+      restricted.access_token,
+      "assign_tags",
+      selection
+    );
+
+    return code;
+  };
+
+  assert.equal(await denied(next), "unavailable_repositories");
+  assert.equal(
+    await denied({ ...next, dryRun: true }),
+    "unavailable_repositories"
+  );
+  assert.equal(
+    await denied({ previewId: pending.preview.id }),
+    "preview_outdated"
+  );
+  const restored = await wide();
+
+  const last = await changeBatch(
+    app,
+    restored.access_token,
+    "assign_tags",
+    next
+  );
+
+  assert.equal(last.progress?.remaining, 0);
+  await narrow();
+  assert.equal(await denied(next), "unavailable_repositories");
 });

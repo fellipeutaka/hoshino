@@ -484,6 +484,10 @@ export const agentWriteReceipt = sqliteTable(
     // Identifies the exact request without keeping it.
     intentHash: text("intent_hash").notNull(),
     result: text("result").notNull(),
+    // Retained even after the targets are gone. Legacy rows fail closed.
+    requiresPrivate: integer("requires_private", { mode: "boolean" })
+      .default(true)
+      .notNull(),
     createdAt: timestamp("created_at").notNull(),
   },
   (table) => [
@@ -568,6 +572,10 @@ export const agentContinuation = sqliteTable(
     // JSON with the GitHub IDs and the tags, as they were at the first batch.
     // Erased by the last batch.
     selection: text("selection"),
+    // Retained even after the targets are gone. Legacy rows fail closed.
+    requiresPrivate: integer("requires_private", { mode: "boolean" })
+      .default(true)
+      .notNull(),
     total: integer("total").notNull(),
     // Number of repositories processed in committed batches.
     position: integer("position").notNull(),

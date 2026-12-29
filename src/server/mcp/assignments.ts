@@ -17,6 +17,7 @@ import { insertUserTags, isTagNameConflict } from "#/server/tags/user-tag.ts";
 
 import { targetsReadableNow } from "./access.ts";
 import type { AgentConnection } from "./access.ts";
+import { requestedLinks } from "./assignment-links.ts";
 import { planAssignments, selectRepositories } from "./assignment-plan.ts";
 import type { AssignmentPlan, AssignmentsInput } from "./assignment-plan.ts";
 import {
@@ -68,21 +69,10 @@ export const assignmentsOutputSchema = z.object({
 
 type Tool = "assign_tags" | "unassign_tags";
 
-type Targets = AssignmentPlan["targets"];
-
-/** One row per repository and tag. Takes one parameter, whatever the length. */
-function requestedLinks(targets: Targets) {
-  return {
-    rows: sql`json_each(${JSON.stringify(targets)}) as target, json_each(target.value, '$.tagIds') as wanted`,
-    starId: sql<string>`target.value ->> 'starId'`,
-    tagId: sql<string>`wanted.value`,
-  };
-}
-
 /** Whether the connection can still change every target when this runs. */
 function planHolds(
   connection: AgentConnection,
-  { targets, newTags, batch }: AssignmentPlan
+  { targets, newTags, batch, requiresPrivate }: AssignmentPlan
 ) {
   const planned = new Set(newTags.map(({ id }) => id));
 
@@ -92,7 +82,7 @@ function planHolds(
   );
 
   return and(
-    targetsReadableNow(connection, targets, batch?.selection),
+    targetsReadableNow(connection, requiresPrivate, targets, batch?.selection),
     sql`(select count(*) from ${userTag} where ${userTag.userId} = ${connection.userId} and ${inArray(userTag.id, valueList([...tagIds]))}) = ${tagIds.size}`
   );
 }
@@ -108,11 +98,9 @@ function changeLinks(
   { targets, newTags }: AssignmentPlan
 ): BatchItem<"sqlite">[] {
   const { userId } = connection;
-  const { rows, starId, tagId } = requestedLinks(targets);
+  const { rows, starId, tagId, isLink } = requestedLinks(targets);
   const adds = tool === "assign_tags";
   const inChange = eq(agentChangeAssignment.changeId, changeId);
-
-  const isLinked = and(eq(starTag.starId, starId), eq(starTag.tagId, tagId));
 
   const requested = db
     .select({
@@ -145,8 +133,8 @@ function changeLinks(
       .insert(agentChangeAssignment)
       .select(
         adds
-          ? requested.leftJoin(starTag, isLinked).where(isNull(starTag.tagId))
-          : requested.crossJoin(starTag).where(isLinked)
+          ? requested.leftJoin(starTag, isLink).where(isNull(starTag.tagId))
+          : requested.crossJoin(starTag).where(isLink)
       ),
     ...(adds
       ? [
@@ -223,7 +211,10 @@ function applyPlan(
   const changeId = crypto.randomUUID();
   const matched = plan.targets.length;
   const change = sql`from ${agentChange} where ${eq(agentChange.id, changeId)}`;
-  const progress = plan.batch && saveProgress(tool, plan.batch, connection);
+
+  const progress =
+    plan.batch &&
+    saveProgress(tool, plan.batch, connection, plan.requiresPrivate);
 
   const reported = plan.batch
     ? sql`, 'progress', json(${JSON.stringify(progressOf(plan.batch))})`
@@ -232,6 +223,7 @@ function applyPlan(
   const changed = sql`coalesce((select ${agentChange.repositoryCount} ${change}), 0)`;
 
   return {
+    requiresPrivate: plan.requiresPrivate,
     guard: and(planHolds(connection, plan), progress?.guard, condition),
     statements: [
       ...changeLinks(connection, changeId, tool, plan),

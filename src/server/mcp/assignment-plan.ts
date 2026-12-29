@@ -70,7 +70,7 @@ const selection = z.strictObject({
     .boolean()
     .optional()
     .describe(
-      "Change nothing and return what would change, with a preview to apply within five minutes"
+      "Change nothing and return what would change, with a preview to apply within five minutes. A continuation needs at least five minutes left."
     ),
   previewId: z
     .string()
@@ -90,7 +90,7 @@ const createMissingTags = z
 const idempotencyKey = idempotencyKeySchema
   .optional()
   .describe(
-    "Required unless dryRun is true. A new unique value for each change, such as a UUID. Send the same value again only to retry the same request."
+    "Required unless dryRun is true. Retrieving a previous result requires its original repository permissions. A new unique value for each change, such as a UUID. Send the same value again only to retry the same request."
   );
 
 function checkSelection(
@@ -160,6 +160,7 @@ export type AssignmentsInput = z.output<typeof assignInputSchema>;
  * by name or filter after this.
  */
 export interface AssignmentPlan {
+  requiresPrivate: boolean;
   /** Each repository once, with the tags to add or remove. */
   targets: { starId: string; tagIds: string[] }[];
   /** Tags to create first. Targets already use their IDs. */
@@ -213,6 +214,9 @@ export async function selectRepositories(
 
     return {
       filters: resolved,
+      requiresPrivate:
+        resolved.selection.isPrivate === true ||
+        matches.some(({ visibility }) => visibility === "private"),
       selected: matches
         .slice(0, batchLimit)
         .map(({ starId }) => ({ starId, tags, fullName: undefined })),
@@ -225,13 +229,14 @@ export async function selectRepositories(
     repositories?.map((repository) => ({ repository, tags })) ??
     [];
 
-  const starIds = await findRepositories(
+  const { starIds, includesPrivate } = await findRepositories(
     requested.map(({ repository }) => repository),
     connection
   );
 
   return {
     filters: undefined,
+    requiresPrivate: includesPrivate,
     selected: requested.map((entry, index) => ({
       starId: starIds[index],
       fullName:
@@ -251,6 +256,7 @@ export async function planAssignments(
   {
     filters,
     selected,
+    requiresPrivate,
     githubRepoIds = [],
   }: Awaited<ReturnType<typeof selectRepositories>>
 ): Promise<ResolvedAssignmentPlan> {
@@ -295,6 +301,7 @@ export async function planAssignments(
   }
 
   return {
+    requiresPrivate,
     targets: [...targets].map(([starId, tagIds]) => ({
       starId,
       tagIds: [...tagIds],
