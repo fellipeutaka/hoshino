@@ -15,6 +15,11 @@ export const assignments = (count: number) =>
 
 const shownNames = 5;
 
+/** A short heading already names every affected repository and tag. */
+export function hasMoreDetails({ repositories: { count }, tags }: AgentChange) {
+  return count > 1 || (count === 1 && tags.length > shownNames);
+}
+
 /** Name a few tags and count the rest, because a batch can have hundreds. */
 export function nameTags(names: string[]) {
   const shown = names.slice(0, shownNames).map((name) => `“${name}”`);
@@ -56,6 +61,10 @@ export function describeChange({
         .join(", ");
     }
 
+    case "delete_tag": {
+      return `Deleted tag ${names}${count === 0 ? "" : `, which was on ${where}`}`;
+    }
+
     default: {
       return operation satisfies never;
     }
@@ -64,6 +73,25 @@ export function describeChange({
 
 const editedSince = (count: number) =>
   `${count === 1 ? "was" : "were"} edited after the agent’s change.`;
+
+/** Say why undo left some assignments of a change as they were. */
+export function describeSkipped({ operation }: AgentChange) {
+  // Nobody can edit the assignments of a tag that does not exist.
+  return operation === "delete_tag"
+    ? "repository no longer in Hoshino"
+    : "edited later";
+}
+
+function describeRestored(name: string, reversed: number, skipped: number) {
+  const place =
+    reversed === 0 ? "in your library" : `on ${repositories(reversed)}`;
+
+  const missing = skipped
+    ? ` Skipped ${repositories(skipped)} that Hoshino no longer has.`
+    : "";
+
+  return `Undone. “${name}” is back ${place}.${missing}`;
+}
 
 /** Say what undo did, or which later work it kept and what to do instead. */
 export function describeOutcome(
@@ -74,6 +102,10 @@ export function describeOutcome(
 
   if (result.status === "undone") {
     const { reversed, skipped } = result;
+
+    if (operation === "delete_tag") {
+      return describeRestored(tag.name, reversed, skipped);
+    }
 
     if (reversed + skipped === 0) {
       return isRename
@@ -108,7 +140,7 @@ export function describeOutcome(
     }
 
     case "name_taken": {
-      return `Not undone, because another tag is now called “${tag.previousName}”. Rename or delete that tag in your library, then undo this again.`;
+      return `Not undone, because another tag is now called “${tag.previousName ?? tag.name}”. Rename or delete that tag in your library, then undo this again.`;
     }
 
     default: {

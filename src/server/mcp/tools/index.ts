@@ -1,5 +1,6 @@
 import { assignTags } from "./assign-tags.ts";
 import { createTag } from "./create-tag.ts";
+import { deleteTag } from "./delete-tag.ts";
 import { getConfirmationStatus } from "./get-confirmation-status.ts";
 import { getConnection } from "./get-connection.ts";
 import { getLibrarySummary } from "./get-library-summary.ts";
@@ -22,5 +23,6 @@ export const tools = [
   assignTags,
   unassignTags,
   renameTag,
+  deleteTag,
   getConfirmationStatus,
 ];

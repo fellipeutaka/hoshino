@@ -3,7 +3,7 @@ import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { db } from "#/db/index.ts";
-import { agentChangeAssignment, starTag, userTag } from "#/db/schema.ts";
+import { agentChangeAssignment, star, starTag, userTag } from "#/db/schema.ts";
 
 const { starId, tagId, effect, linkedBy, supersededBy, undone } =
   agentChangeAssignment;
@@ -36,6 +36,11 @@ export function undoAssignments(
     .from(userTag)
     .where(and(eq(userTag.id, tagId), eq(userTag.userId, userId)));
 
+  const repository = db
+    .select({ id: star.id })
+    .from(star)
+    .where(and(eq(star.id, starId), eq(star.userId, userId)));
+
   const marked = (direction: "added" | "removed") =>
     and(inChange, eq(effect, direction), eq(undone, true), open);
 
@@ -62,7 +67,8 @@ export function undoAssignments(
               eq(effect, "removed"),
               isNull(supersededBy),
               notExists(link()),
-              exists(tag)
+              exists(tag),
+              exists(repository)
             )
           )
         )

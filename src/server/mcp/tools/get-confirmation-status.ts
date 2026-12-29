@@ -15,7 +15,7 @@ export const getConfirmationStatus = defineTool({
   name: "get_confirmation_status",
   title: "Get confirmation status",
   description:
-    "Check whether the user has answered a request this connection made, such as one from rename_tag. approved means the change is done. declined and expired mean nothing changed. Do not repeat a declined request unless the user asks for it.",
+    "Check whether the user has answered a request this connection made, such as one from rename_tag or delete_tag. approved means the change is done. declined and expired mean nothing changed. Do not repeat a declined request unless the user asks for it.",
   annotations: { readOnlyHint: true },
   permission: "tags:write",
   input: z.strictObject({ confirmationId: z.string().min(1) }),

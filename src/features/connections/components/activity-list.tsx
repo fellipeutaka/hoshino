@@ -19,7 +19,9 @@ import {
   assignments,
   describeChange,
   describeOutcome,
+  describeSkipped,
   describeUndoError,
+  hasMoreDetails,
   nameTags,
 } from "#/features/connections/lib/agent-changes.ts";
 import {
@@ -30,6 +32,8 @@ import {
 import type { AgentChange } from "#/features/connections/queries.ts";
 import { starsListQueryOptions } from "#/features/stars/queries.ts";
 import { userTagsQueryOptions } from "#/features/tags/queries.ts";
+
+import { ChangedRepositories } from "./changed-repositories.tsx";
 
 export function ActivityList({ sessionId }: { sessionId: string }) {
   const activity = useInfiniteQuery(activityQueryOptions(sessionId));
@@ -211,7 +215,9 @@ function ActivityItem({
           {change.skipped > 0 && (
             <>
               <dt>Skipped</dt>
-              <dd>{assignments(change.skipped)}, edited later</dd>
+              <dd>
+                {assignments(change.skipped)}, {describeSkipped(change)}
+              </dd>
             </>
           )}
           {change.keptTags.length > 0 && (
@@ -223,6 +229,13 @@ function ActivityItem({
             </>
           )}
         </dl>
+        {hasMoreDetails(change) && (
+          <ChangedRepositories
+            changeId={change.id}
+            heading={heading}
+            sessionId={sessionId}
+          />
+        )}
         <output
           className="block rounded-md text-sm outline-offset-4 empty:sr-only"
           ref={outcome}

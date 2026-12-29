@@ -56,7 +56,7 @@ Registration requests, token requests and opening Activity trigger cleanup in th
 | Clients no signed-in user ever answered | After 7 days without an authorization attempt |
 | History of agent changes and results kept for retries | 30 days after the change |
 | Saved selections for large changes | At completion, with the connection or during cleanup after 24 hours |
-| Requests to rename a tag | 30 days after the agent asked, or with the connection |
+| Requests to rename or delete a tag | 30 days after the agent asked, or with the connection |
 | The affected repositories stored with such a request | When the user answers, or at the next cleanup after it expires |
 | Other clients without a connection | A year after a user last answered them or they last received tokens |
 
