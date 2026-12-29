@@ -93,8 +93,8 @@ export function PrivacyPolicy() {
           D1 keeps a record of each change an agent makes so you can review and
           undo it in <strong>Connected apps</strong>. The record includes the
           agent’s name, when you connected it, what it changed, the names of the
-          affected tags and when the change was made or undone. Only you can see
-          it.
+          affected tags, which repositories gained or lost them and when the
+          change was made or undone. Only you can see it.
         </p>
         <p>
           You can use each record for 30 days from the change, even if you

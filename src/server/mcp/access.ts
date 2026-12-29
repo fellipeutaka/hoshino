@@ -1,13 +1,20 @@
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { OAuthError, OAuthErrorCode } from "@modelcontextprotocol/server";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, exists, gt, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "#/db/index.ts";
-import { oauthAccessToken, oauthClient, oauthConsent } from "#/db/schema.ts";
+import {
+  oauthAccessToken,
+  oauthClient,
+  oauthConsent,
+  star,
+} from "#/db/schema.ts";
+import { readableStars } from "#/server/stars/library.ts";
 import type { LibraryAccess } from "#/server/stars/library.ts";
 
 import { permissions, usablePermissions } from "./scopes.ts";
+import type { Permission } from "./scopes.ts";
 import { accessTokenPrefix, hashToken, mcpResource } from "./tokens.ts";
 
 /** Read a list of scopes or resources as Better Auth stores it. */
@@ -56,6 +63,42 @@ export function agentAccess({
       ? ["public", "private"]
       : ["public"],
   };
+}
+
+/** Match connections whose latest approval includes a permission. */
+export function hasPermission(permission: Permission) {
+  return sql`exists (select 1 from json_each(${oauthConsent.scopes}) where value = ${permission})`;
+}
+
+/**
+ * Select the connection if it still exists and has this permission when the
+ * query runs. A request authenticated before a revocation can still be busy.
+ */
+export function liveConnection(
+  { connectionId, userId }: AgentConnection,
+  permission: Permission
+) {
+  return db
+    .select({ id: oauthConsent.id })
+    .from(oauthConsent)
+    .where(
+      and(
+        eq(oauthConsent.id, connectionId),
+        eq(oauthConsent.userId, userId),
+        hasPermission(permission)
+      )
+    );
+}
+
+/** Like `readableStars`, but decides again when a write commits. */
+export function starsReadableNow(connection: AgentConnection) {
+  return and(
+    readableStars(agentAccess(connection)),
+    or(
+      ne(star.visibility, "private"),
+      exists(liveConnection(connection, "stars:read:private"))
+    )
+  );
 }
 
 /**

@@ -7,11 +7,8 @@ import {
   updateUserTagName,
 } from "#/server/tags/user-tag.ts";
 
+import type { UndoResult } from "./history.ts";
 import { retained } from "./retention.ts";
-
-export type UndoRenameResult =
-  | { status: "undone" }
-  | { status: "conflict"; reason: "changed" | "deleted" | "name_taken" };
 
 /**
  * Give a tag its previous name back if nobody edited it since and no other tag
@@ -20,7 +17,7 @@ export type UndoRenameResult =
 export async function undoRename(
   userId: string,
   changeId: string
-): Promise<UndoRenameResult | undefined> {
+): Promise<UndoResult | undefined> {
   const change = and(
     eq(agentChange.id, changeId),
     eq(agentChange.userId, userId),
@@ -91,7 +88,7 @@ export async function undoRename(
     ]);
 
     if (state?.undoneAt || current?.revision === revision) {
-      return { status: "undone" };
+      return { status: "undone", reversed: 0, skipped: 0 };
     }
 
     return { status: "conflict", reason: current ? "changed" : "deleted" };

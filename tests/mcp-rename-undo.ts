@@ -18,6 +18,8 @@ import {
 import { githubCode, secondGithub } from "./fixtures/github-oauth.ts";
 import { days, passTime, setAgentOptions } from "./fixtures/mcp-client.ts";
 
+const undone = { status: "undone", reversed: 0, skipped: 0 };
+
 /** A tag that an approved request renamed from Reading to Books. */
 async function startRenamed(t: TestContext) {
   const worker = await startTagWorker(t, starred(1, "acme/rocket"));
@@ -47,7 +49,7 @@ void test("undo gives a renamed tag its previous name back", async (t) => {
   // Using the tag is not an edit of its name.
   await rpc.tags.assign({ githubRepoId: 1, tagId: tag.id });
 
-  assert.deepEqual(await undo(), { status: "undone" });
+  assert.deepEqual(await undo(), undone);
   assert.deepEqual(await rpc.tags.list(), [tag]);
 
   const { items } = await rpc.stars.list({});
@@ -61,7 +63,7 @@ void test("undo gives a renamed tag its previous name back", async (t) => {
   assert.ok(change.undoneAt);
 
   // Neither another tab nor the old link renames the tag again.
-  assert.deepEqual(await undo(), { status: "undone" });
+  assert.deepEqual(await undo(), undone);
   await confirmationsOf(page).approve(confirmationId);
   assert.deepEqual(await rpc.tags.list(), [tag]);
   assert.equal(await page.countChanges(), 1);
@@ -72,7 +74,7 @@ void test("undo gives a renamed tag its previous name back", async (t) => {
   // Asking twice does not disturb a name the owner chose afterwards.
   const papers = { id: tag.id, name: "Papers" };
   await rpc.tags.rename({ tagId: tag.id, name: "Papers" });
-  assert.deepEqual(await undo(), { status: "undone" });
+  assert.deepEqual(await undo(), undone);
   assert.deepEqual(await rpc.tags.list(), [papers]);
 });
 
@@ -93,7 +95,7 @@ void test("undo keeps a rename that a later edit replaced", async (t) => {
   await confirmationsOf(page).approve(confirmationId);
   assert.deepEqual(await undo(), changed);
   const [latest] = await page.changes();
-  assert.deepEqual(await page.undo(latest.id), { status: "undone" });
+  assert.deepEqual(await page.undo(latest.id), undone);
   assert.deepEqual(await rpc.tags.list(), [renamed]);
 
   await rpc.tags.delete({ tagId: tag.id });
@@ -111,7 +113,7 @@ void test("undo reports that the previous name is in use and can be repeated", a
   assert.equal(undoneAt, null);
 
   await rpc.tags.delete({ tagId: other.id });
-  assert.deepEqual(await undo(), { status: "undone" });
+  assert.deepEqual(await undo(), undone);
   assert.deepEqual(await rpc.tags.list(), [tag]);
 });
 
@@ -129,7 +131,7 @@ void test("undoing a rename also works on a tag an agent created", async (t) => 
     status: "conflict",
     reason: "changed",
   });
-  assert.deepEqual(await page.undo(rename.id), { status: "undone" });
+  assert.deepEqual(await page.undo(rename.id), undone);
   assert.deepEqual(await rpc.tags.list(), [tag]);
 });
 
@@ -147,7 +149,7 @@ void test("only the owner can undo a rename, within 30 days and after disconnect
   await setAgentOptions(app);
   await passTime(app, days(30) - 60);
   assert.deepEqual(await rpc.tags.list(), [renamed]);
-  assert.deepEqual(await undo(), { status: "undone" });
+  assert.deepEqual(await undo(), undone);
   assert.deepEqual(await rpc.tags.list(), [tag]);
 
   await passTime(app, 61);

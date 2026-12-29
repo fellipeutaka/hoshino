@@ -16,6 +16,7 @@ import { Item, ItemActions, ItemContent } from "#/components/ui/item.tsx";
 import { UtcTime } from "#/components/utc-time.tsx";
 import { recheckSession } from "#/features/auth/lib/session.ts";
 import {
+  assignments,
   describeChange,
   describeOutcome,
   describeUndoError,
@@ -65,7 +66,7 @@ export function ActivityList({ sessionId }: { sessionId: string }) {
           <EmptyHeader>
             <EmptyTitle>No changes in the last 30 days</EmptyTitle>
             <EmptyDescription>
-              Tags that agents create or rename for you appear here.
+              Changes that agents make to your tags appear here.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -121,8 +122,10 @@ function ActivityItem({
 
   const undo = useMutation({
     ...undoChangeMutationOptions(),
-    onSuccess: ({ status }) => {
-      if (status === "undone") {
+    onSuccess: (result) => {
+      if (result.status === "undone") {
+        const { reversed, skipped } = result;
+
         queryClient.setQueryData(
           queryKey,
           (current) =>
@@ -132,7 +135,7 @@ function ActivityItem({
                 ...page,
                 changes: page.changes.map((shown) =>
                   shown.id === change.id
-                    ? { ...shown, undoneAt: new Date() }
+                    ? { ...shown, undoneAt: new Date(), reversed, skipped }
                     : shown
                 ),
               })),
@@ -143,7 +146,6 @@ function ActivityItem({
         void queryClient.invalidateQueries({
           queryKey: userTagsQueryOptions().queryKey,
         });
-        // Repositories show the names of their tags.
         void queryClient.invalidateQueries({
           queryKey: starsListQueryOptions({}).queryKey,
         });
@@ -188,6 +190,18 @@ function ActivityItem({
               <dd>
                 <UtcTime value={change.undoneAt} />
               </dd>
+            </>
+          )}
+          {change.reversed > 0 && (
+            <>
+              <dt>Reversed</dt>
+              <dd>{assignments(change.reversed)}</dd>
+            </>
+          )}
+          {change.skipped > 0 && (
+            <>
+              <dt>Skipped</dt>
+              <dd>{assignments(change.skipped)}, edited later</dd>
             </>
           )}
         </dl>

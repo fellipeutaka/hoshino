@@ -21,12 +21,12 @@ import {
 } from "#/server/tags/user-tag.ts";
 import type { UserTagSummary } from "#/server/tags/user-tag.ts";
 
+import { hasPermission } from "./access.ts";
 import type { AgentConnection } from "./access.ts";
 import { connectionEnded } from "./connections.ts";
 import { recordChange } from "./history.ts";
 import { answerable, confirmationLifetime, retained } from "./retention.ts";
 import { enabledPermissions } from "./scopes.ts";
-import { mayChangeTags } from "./writes.ts";
 
 /** A change to a whole tag that only its owner can approve. */
 export interface ProposedChange {
@@ -141,7 +141,7 @@ const requestOf = (userId: string, confirmationId: string) =>
 
 /** Match a live connection that can change tags now. */
 const canChangeTags = () =>
-  sql`(${mayChangeTags} and not ${connectionEnded()})`;
+  sql`(${hasPermission("tags:write")} and not ${connectionEnded()})`;
 
 /** Match a request whose tag and assignments are as they were when asked. */
 const isUnchanged = sql`(${agentConfirmation.revision} = ${userTag.revision} and ${agentConfirmation.assignedStars} = ${assignedStars(agentConfirmation.tagId)})`;

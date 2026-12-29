@@ -3,6 +3,7 @@ import {
   desc,
   eq,
   exists,
+  inArray,
   isNotNull,
   isNull,
   lt,
@@ -18,6 +19,7 @@ import { z } from "zod";
 import { db } from "#/db/index.ts";
 import {
   agentChange,
+  agentChangeAssignment,
   agentChangeTag,
   agentConfirmation,
   agentWriteReceipt,
@@ -28,6 +30,7 @@ import {
 
 import type { AgentConnection } from "./access.ts";
 import { answerable, expired, retained } from "./retention.ts";
+import { undoAssignments } from "./undo-assignments.ts";
 
 type Change = Pick<typeof agentChange.$inferInsert, "id" | "operation"> & {
   tags: (Pick<
@@ -108,7 +111,15 @@ export async function listChanges(
     orderBy: [desc(agentChange.createdAt), desc(agentChange.id)],
     // One more tells whether another page follows.
     limit: pageSize + 1,
-    with: { tags: true },
+    with: {
+      tags: true,
+      // Enough to name the repository when there is only one.
+      assignments: {
+        columns: {},
+        limit: 1,
+        with: { star: { columns: { fullName: true } } },
+      },
+    },
   });
 
   const changes = rows
@@ -121,6 +132,10 @@ export async function listChanges(
         operation,
         createdAt,
         undoneAt,
+        repositoryCount,
+        reversedCount,
+        skippedCount,
+        assignments,
         tags,
       }) => ({
         id,
@@ -129,6 +144,13 @@ export async function listChanges(
         operation,
         changedAt: createdAt,
         undoneAt,
+        /** Assignments, counted when the change was undone. */
+        reversed: reversedCount,
+        skipped: skippedCount,
+        repositories: {
+          count: repositoryCount,
+          example: assignments.at(0)?.star.fullName ?? null,
+        },
         tags: tags.map(({ tagId, name, previousName }) => ({
           id: tagId,
           name,
@@ -149,14 +171,73 @@ export async function listChanges(
 }
 
 export type UndoResult =
-  | { status: "undone" }
+  /** Counts assignments. Creating a tag has none. */
+  | { status: "undone"; reversed: number; skipped: number }
+  /** Every assignment was edited since. */
+  | { status: "conflict"; reason: "edited"; skipped: number }
+  /** About the tag a change created. */
   | { status: "conflict"; reason: "changed" | "deleted" }
   /** Counts every repository, including private and inactive ones. */
-  | { status: "conflict"; reason: "in_use"; repositories: number };
+  | { status: "conflict"; reason: "in_use"; repositories: number }
+  /** Another tag now has the previous name of a renamed one. */
+  | { status: "conflict"; reason: "name_taken" };
+
+/** Delete the tags a change created if they are unchanged and unused. */
+function undoCreatedTags(
+  userId: string,
+  changeId: string,
+  open: SQL
+): BatchItem<"sqlite">[] {
+  const createdHere = and(
+    eq(agentChangeTag.changeId, changeId),
+    eq(agentChangeTag.effect, "created")
+  );
+
+  const untouched = db
+    .select({ id: userTag.id })
+    .from(userTag)
+    .where(
+      and(
+        eq(userTag.id, agentChangeTag.tagId),
+        eq(userTag.userId, userId),
+        eq(userTag.revision, agentChangeTag.revision),
+        notExists(
+          db
+            .select({ starId: starTag.starId })
+            .from(starTag)
+            .where(eq(starTag.tagId, agentChangeTag.tagId))
+        )
+      )
+    );
+
+  return [
+    db
+      .update(agentChangeTag)
+      .set({ undone: true })
+      .where(and(createdHere, open, exists(untouched))),
+    db.delete(userTag).where(
+      and(
+        eq(userTag.userId, userId),
+        inArray(
+          userTag.id,
+          db
+            .select({ id: agentChangeTag.tagId })
+            .from(agentChangeTag)
+            .where(and(createdHere, eq(agentChangeTag.undone, true), open))
+        )
+      )
+    ),
+  ];
+}
 
 /**
- * Undo the creation of a tag if the tag is unchanged and unused. The answer
- * describes the state the same batch acted on, so no edit can slip between.
+ * Undo what is left of an agent's change and keep every later edit. If nothing
+ * is left, the change stays open, so the owner can resolve the conflict and try
+ * again. Otherwise it is final, even when parts were skipped.
+ *
+ * One batch decides and acts, so no edit can slip between. Each kind of effect
+ * first marks its rows as undone where nothing was edited, then reverses the
+ * marked ones. The last statement closes the change.
  */
 export async function undoChange(
   userId: string,
@@ -168,24 +249,41 @@ export async function undoChange(
     retained(agentChange.createdAt)
   );
 
-  const createdTag = and(
-    eq(agentChangeTag.changeId, changeId),
-    eq(agentChangeTag.effect, "created"),
-    eq(agentChangeTag.tagId, userTag.id),
-    eq(agentChangeTag.revision, userTag.revision)
+  const stillOpen = and(change, isNull(agentChange.undoneAt));
+
+  const open = exists(
+    db.select({ id: agentChange.id }).from(agentChange).where(stillOpen)
   );
 
-  const assignments = db
-    .select({ starId: starTag.starId })
-    .from(starTag)
-    .where(eq(starTag.tagId, userTag.id));
+  const assignments = (undone?: boolean) =>
+    db
+      .select({ count: sql<number>`count(*)`.as("count") })
+      .from(agentChangeAssignment)
+      .where(
+        and(
+          eq(agentChangeAssignment.changeId, changeId),
+          undone === undefined
+            ? undefined
+            : eq(agentChangeAssignment.undone, undone)
+        )
+      );
 
-  const [[found]] = await db.batch([
+  const undoneTags = db
+    .select({ tagId: agentChangeTag.tagId })
+    .from(agentChangeTag)
+    .where(
+      and(
+        eq(agentChangeTag.changeId, changeId),
+        eq(agentChangeTag.undone, true)
+      )
+    );
+
+  const [[before]] = await db.batch([
     db
       .select({
-        undoneAt: agentChange.undoneAt,
         // D1 batches merge columns that share a name, so give these their own.
-        leftAt: sql<number>`${agentChangeTag.revision}`.as("left_at"),
+        assignments: sql<number>`${assignments()}`.as("assignments"),
+        leftAt: sql<number | null>`${agentChangeTag.revision}`.as("left_at"),
         revision: sql<number | null>`${userTag.revision}`.as("current"),
         repositories:
           sql<number>`(select count(*) from ${starTag} where ${starTag.tagId} = ${agentChangeTag.tagId})`.as(
@@ -193,67 +291,70 @@ export async function undoChange(
           ),
       })
       .from(agentChange)
-      .innerJoin(agentChangeTag, eq(agentChangeTag.changeId, agentChange.id))
+      .leftJoin(
+        agentChangeTag,
+        and(
+          eq(agentChangeTag.changeId, agentChange.id),
+          eq(agentChangeTag.effect, "created")
+        )
+      )
       .leftJoin(
         userTag,
-        and(
-          eq(userTag.id, agentChangeTag.tagId),
-          eq(userTag.userId, agentChange.userId)
-        )
+        and(eq(userTag.id, agentChangeTag.tagId), eq(userTag.userId, userId))
       )
       .where(change),
+    // Assignments first, so a tag created with them is unused afterwards.
+    ...undoAssignments(userId, changeId, open),
+    ...undoCreatedTags(userId, changeId, open),
     db
       .update(agentChange)
-      .set({ undoneAt: new Date() })
+      .set({
+        undoneAt: new Date(),
+        reversedCount: sql`${assignments(true)}`,
+        skippedCount: sql`${assignments(false)}`,
+      })
       .where(
-        and(
-          change,
-          isNull(agentChange.undoneAt),
-          exists(
-            db
-              .select({ id: userTag.id })
-              .from(userTag)
-              .innerJoin(agentChangeTag, createdTag)
-              .where(and(eq(userTag.userId, userId), notExists(assignments)))
-          )
-        )
+        and(stillOpen, or(sql`${assignments(true)} > 0`, exists(undoneTags)))
       ),
-    db.delete(userTag).where(
-      and(
-        eq(userTag.userId, userId),
-        exists(
-          db
-            .select({ id: agentChange.id })
-            .from(agentChange)
-            .innerJoin(agentChangeTag, createdTag)
-            .where(and(change, isNotNull(agentChange.undoneAt)))
-        ),
-        notExists(assignments)
-      )
-    ),
   ]);
 
-  if (!found) {
+  if (!before) {
     return undefined;
   }
 
-  const { undoneAt, leftAt, revision, repositories } = found;
+  // Never changes again once the change is closed.
+  const closed = await db.query.agentChange.findFirst({
+    columns: { reversedCount: true, skippedCount: true },
+    where: and(eq(agentChange.id, changeId), isNotNull(agentChange.undoneAt)),
+  });
 
-  if (undoneAt) {
-    return { status: "undone" };
+  if (closed) {
+    return {
+      status: "undone",
+      reversed: closed.reversedCount,
+      skipped: closed.skippedCount,
+    };
   }
 
-  if (revision === null) {
+  if (before.assignments > 0) {
+    return {
+      status: "conflict",
+      reason: "edited",
+      skipped: before.assignments,
+    };
+  }
+
+  if (before.revision === null) {
     return { status: "conflict", reason: "deleted" };
   }
 
-  if (revision !== leftAt) {
-    return { status: "conflict", reason: "changed" };
-  }
-
-  return repositories > 0
-    ? { status: "conflict", reason: "in_use", repositories }
-    : { status: "undone" };
+  return before.revision === before.leftAt
+    ? {
+        status: "conflict",
+        reason: "in_use",
+        repositories: before.repositories,
+      }
+    : { status: "conflict", reason: "changed" };
 }
 
 /** Erase what no read returns anymore. */

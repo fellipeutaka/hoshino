@@ -1,6 +1,6 @@
 # Hoshino MCP tools
 
-This document describes the tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint, its [authorization](mcp-authorization.md), `get_star`, `list_filters`, `list_tags` and `search_stars` work behind a disabled flag. `create_tag`, `rename_tag` and `get_confirmation_status` need a second one for writes. The other tools are still in design.
+This document describes the tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint, its [authorization](mcp-authorization.md), `get_star`, `list_filters`, `list_tags` and `search_stars` work behind a disabled flag. `create_tag`, `assign_tags`, `unassign_tags`, `rename_tag` and `get_confirmation_status` need a second one for writes. The other tools are still in design.
 
 ## Reading the library
 
@@ -167,7 +167,7 @@ Writes require `tags:write`. Accept tag IDs or names and repository IDs or full 
 | `unassign_tags` | Remove selected assignments while preserving the tags in the catalog. |
 | `get_confirmation_status` | Check the outcome of a pending rename or deletion requested by this connection. |
 
-Assignment changes can target an explicit repository selection or a filter selection. A single [atomic batch](adr/0004-agent-tag-changes.md) can also specify different tags per repository. Missing tags are created only when `assign_tags` receives `createMissingTags: true`. The default is `false`. Assigning `frontend` reuses an existing `Frontend` tag with its spelling intact. An explicit `create_tag` call for the same name returns a conflict with the existing tag ID.
+Assignment changes can target an explicit repository selection or a filter selection. A single [atomic batch](adr/0004-agent-tag-changes.md) can also specify different tags per repository. So far, both tools take [one repository per call](#add-and-remove-tags). Missing tags are created only when `assign_tags` receives `createMissingTags: true`. The default is `false`. Assigning `frontend` reuses an existing `Frontend` tag with its spelling intact. An explicit `create_tag` call for the same name returns a conflict with the existing tag ID.
 
 ### Create a tag
 
@@ -221,6 +221,29 @@ Repeating the request with the same key returns the same link, even after the us
 | `expired` | 15 minutes passed without an approval. Nothing changed. |
 
 **A pending request can be impossible to approve.** The tag, its repositories or the names in the catalog may have changed since the agent asked. Only the user learns this. The agent keeps reading `pending_confirmation` until the request expires, because any other answer would reveal a change it may not be allowed to see. If a request expires, ask the user before making a new one.
+
+### Add and remove tags
+
+`assign_tags` adds tags to a repository and `unassign_tags` removes them. Both take the same arguments and leave every other tag of the repository as it is.
+
+```json
+{
+  "assignments": [{ "repository": "honojs/hono", "tags": ["Backend", "edge"] }],
+  "idempotencyKey": "0b8f6f0e-6a55-4a0c-8f7e-0f3f3c1b2a9d"
+}
+```
+
+`assignments` has exactly one entry for now, with 1 to 20 `tags`. Batches, filter selections, `createMissingTags` and `dryRun` are not available yet and are refused with `invalid_input`. The repository is a GitHub ID or full name, as in `get_star`. Tags are IDs or [names](#tags).
+
+```json
+{ "matched": 1, "changed": 1, "unchanged": 0, "operationId": "..." }
+```
+
+The counts are repositories. One with some new and some existing tags counts as changed, and only the new ones become part of the change. If nothing changed, `operationId` is `null` and Activity has no entry.
+
+- **All or nothing:** if one tag or the repository does not resolve, nothing changes. The repository is checked first, so the answer for one the connection cannot read is always the same `not_found`.
+- **Checked again on commit:** if the repository was hidden, the tag deleted or a permission withdrawn in the meantime, the request fails and changes nothing.
+- **Retries** follow the same rules as [`create_tag`](#create-a-tag). A retry returns the first result even if the names no longer resolve, and it does not repeat a change the user has edited or undone since.
 
 ### Large selections and retries
 
