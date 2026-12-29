@@ -241,8 +241,16 @@ describe("home library", () => {
       total: 1,
       pageSize: 25,
     });
-    session.mockResolvedValueOnce(signedIn("Ada"));
+
+    const check = createControlledPromise<Response>();
+    session.mockReturnValueOnce(check);
     fireEvent(document, new Event("visibilitychange"));
+
+    // Let React finish the session refresh before querying the new library.
+    await act(async () => {
+      check.resolve(signedIn("Ada"));
+      await check;
+    });
 
     const ownRepo = await screen.findByRole("link", { name: "ada/private" });
     const library = screen.getByRole("list", { name: "Starred repositories" });
