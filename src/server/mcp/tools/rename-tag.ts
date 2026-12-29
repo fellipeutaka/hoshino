@@ -9,15 +9,9 @@ import {
 import { requestConfirmation } from "../confirmations.ts";
 import { findTags, tagReferenceSchema } from "../tags.ts";
 import { idempotencyKeySchema, writeOnce } from "../writes.ts";
+import { confirmationOutputSchema } from "./confirmation-output.ts";
 import { defineTool } from "./define-tool.ts";
 import { ToolError } from "./tool-error.ts";
-
-const output = z.object({
-  status: z.literal("pending_confirmation"),
-  confirmationId: z.string().describe("Pass this to get_confirmation_status"),
-  url: z.string().describe("Give this link to the user"),
-  expiresAt: z.iso.datetime().describe("The user can answer until this time"),
-});
 
 export const renameTag = defineTool({
   name: "rename_tag",
@@ -36,13 +30,13 @@ export const renameTag = defineTool({
     name: tagNameSchema.describe("The new name, 1 to 50 characters, trimmed"),
     idempotencyKey: idempotencyKeySchema,
   }),
-  output,
+  output: confirmationOutputSchema,
   run: async (input, connection) => {
     const { userId } = connection;
 
     return await writeOnce(
       connection,
-      { tool: "rename_tag", input, output },
+      { tool: "rename_tag", input, output: confirmationOutputSchema },
       async () => {
         const [[tag], holder] = await Promise.all([
           findTags([input.tag], connection),

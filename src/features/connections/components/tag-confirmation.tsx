@@ -303,6 +303,7 @@ function RequestDetails({
                 onClick={answer.handleApprove}
                 size="lg"
                 type="button"
+                variant={text.isDestructive ? "destructive" : "default"}
               >
                 {text.approve}
               </Button>

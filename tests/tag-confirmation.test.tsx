@@ -107,6 +107,12 @@ const pending: Confirmation = {
   ],
 };
 
+const deletion: Confirmation = {
+  ...pending,
+  operation: "delete_tag",
+  newName: null,
+};
+
 function rpcResult(value: Confirmation): Reply {
   const [json, meta] = new StandardRPCJsonSerializer().serialize(value);
 
@@ -297,6 +303,47 @@ describe("tag confirmation", () => {
     ]);
   });
 
+  it("shows what a deletion removes and approves it", async () => {
+    serve({ request: deletion });
+    open();
+
+    await screen.findByRole("heading", { name: "Delete the tag “Reading”?" });
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(document.body.textContent).toMatch(
+      /removes it from every repository.*stay in your library.*This tag is on 3 repositories/u
+    );
+
+    fireEvent.click(await button("Delete tag"));
+
+    const outcome = await screen.findByText(/^Approved\. The tag was deleted/u);
+
+    expect(document.activeElement).toBe(outcome.closest("output"));
+    expect(screen.getByRole("link", { name: "Connected apps" })).toBeTruthy();
+    expect(sent(approvePath)).toHaveLength(1);
+  });
+
+  it("says when a tag to delete is already gone", async () => {
+    const server = serve({ request: deletion });
+    open();
+    const approve = await button("Delete tag");
+
+    // Another tab deleted it while this page was open.
+    server.approve = () => {
+      server.request = { ...deletion, problem: "deleted", repositories: [] };
+
+      return rpcResult(server.request);
+    };
+
+    fireEvent.click(approve);
+    await screen.findByText(/this tag was already deleted/u);
+
+    expect(screen.queryByRole("button", { name: "Delete tag" })).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Decline" })
+    );
+  });
+
   it("declines without changing anything", async () => {
     serve();
     open();
@@ -332,6 +379,7 @@ describe("tag confirmation", () => {
 
   it.each([
     ["changed", /changed after the agent asked/u],
+    ["deleted", /this tag was already deleted/u],
     ["name_taken", /another tag is already called “Books”/u],
     ["not_permitted", /can no longer change your tags/u],
   ] as const)("explains why it cannot approve: %s", async (problem, text) => {

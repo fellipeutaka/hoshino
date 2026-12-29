@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { TestContext } from "node:test";
 
-import type { Request as WorkerRequest } from "miniflare";
+import type { Miniflare, Request as WorkerRequest } from "miniflare";
 
-import { requestRename } from "./fixtures/agent-confirmations.ts";
+import {
+  requestDeletion,
+  requestRename,
+} from "./fixtures/agent-confirmations.ts";
 import { starred } from "./fixtures/agent-library.ts";
 import { manage } from "./fixtures/agent-tags.ts";
 import { signIn } from "./fixtures/app-session.ts";
@@ -15,7 +19,11 @@ import {
 import { assertFits, local, openBrowser } from "./fixtures/browser.ts";
 import { approve, canonical, registerClient } from "./fixtures/mcp-client.ts";
 
-void test("a phone and keyboard can sign in, review and approve a rename, then undo it", async (t) => {
+/** A phone, and an agent that can ask about a tag on 31 repositories. */
+async function startPhone(
+  t: TestContext,
+  ask: (...agent: [Miniflare, string, string]) => Promise<{ url: string }>
+) {
   const longName = `acme/${"unbroken".repeat(10)}`;
 
   const stars = [
@@ -33,7 +41,6 @@ void test("a phone and keyboard can sign in, review and approve a rename, then u
   const { cookie, rpc } = await signIn(app, canonical);
   await rpc.stars.sync();
   const before = "Reading".repeat(7);
-  const after = "Books".repeat(10);
   const tag = await rpc.tags.create({ name: before });
 
   for (const { repo } of stars) {
@@ -47,7 +54,7 @@ void test("a phone and keyboard can sign in, review and approve a rename, then u
   );
 
   const { access_token: token } = await approve(app, client, cookie, manage);
-  const { url } = await requestRename(app, token, tag.id, after);
+  const { url } = await ask(app, token, tag.id);
 
   await app.setOptions(workerOptions(local, undefined, github, options));
   const page = await openBrowser(t, app);
@@ -59,8 +66,18 @@ void test("a phone and keyboard can sign in, review and approve a rename, then u
     }
   });
 
+  return { page, problems, before, link: `${local}${new URL(url).pathname}` };
+}
+
+void test("a phone and keyboard can sign in, review and approve a rename, then undo it", async (t) => {
+  const after = "Books".repeat(10);
+
+  const { page, problems, before, link } = await startPhone(
+    t,
+    async (...agent) => await requestRename(...agent, after)
+  );
+
   // The link survives signing in with GitHub.
-  const link = `${local}${new URL(url).pathname}`;
   await page.goto(link);
   await page
     .getByRole("button", { name: "Sign in with GitHub" })
@@ -105,5 +122,33 @@ void test("a phone and keyboard can sign in, review and approve a rename, then u
   await assertFits(page);
   await page.getByRole("button", { name: "Undo" }).press("Enter");
   await page.getByText(`The tag is called “${before}” again.`).waitFor();
+  assert.deepEqual(problems, []);
+});
+
+void test("a phone and keyboard can approve a deletion, then restore the tag", async (t) => {
+  const { page, problems, before, link } = await startPhone(t, requestDeletion);
+  await page.goto(link);
+  await page
+    .getByRole("button", { name: "Sign in with GitHub" })
+    .press("Enter");
+  await page
+    .getByRole("heading", { name: `Delete the tag “${before}”?` })
+    .waitFor();
+  await page.getByText("This tag is on 31 repositories").waitFor();
+  await assertFits(page);
+
+  await page.getByRole("button", { name: "Delete tag" }).press("Enter");
+  await page.getByText(/^Approved\. The tag was deleted/u).waitFor();
+
+  await page.getByRole("link", { name: "Connected apps" }).press("Enter");
+  await page
+    .getByRole("heading", {
+      name: `Deleted tag “${before}”, which was on 31 repositories`,
+    })
+    .waitFor();
+  await assertFits(page);
+  await page.getByRole("button", { name: "Undo" }).press("Enter");
+  await page.getByText(`“${before}” is back on 31 repositories.`).waitFor();
+  await assertFits(page);
   assert.deepEqual(problems, []);
 });

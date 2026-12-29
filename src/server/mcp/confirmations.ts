@@ -27,6 +27,7 @@ import { connectionEnded } from "./connections.ts";
 import { recordChange } from "./history.ts";
 import { answerable, confirmationLifetime, retained } from "./retention.ts";
 import { enabledPermissions } from "./scopes.ts";
+import { deleteRecordedTag } from "./tag-deletion.ts";
 
 /** A change to a whole tag that only its owner can approve. */
 export interface ProposedChange {
@@ -158,6 +159,7 @@ async function problemOf(
   userId: string,
   request: Parameters<typeof statusOf>[0] & {
     isPermitted: boolean;
+    isDeleted: boolean;
     isUnchanged: boolean;
     tagId: string;
     newName: string | null;
@@ -169,6 +171,10 @@ async function problemOf(
 
   if (!writesEnabled || !request.isPermitted) {
     return "not_permitted" as const;
+  }
+
+  if (request.isDeleted) {
+    return "deleted" as const;
   }
 
   if (!request.isUnchanged) {
@@ -205,6 +211,7 @@ export async function findConfirmation(userId: string, confirmationId: string) {
         decision: agentConfirmation.decision,
         isOpen: isAnswerable.as("is_open"),
         isPermitted: canChangeTags().mapWith(Boolean).as("is_permitted"),
+        isDeleted: sql`${isNull(userTag.id)}`.mapWith(Boolean).as("is_deleted"),
         isUnchanged: isUnchanged.mapWith(Boolean).as("is_unchanged"),
       })
       .from(agentConfirmation)
@@ -268,28 +275,41 @@ type PendingChange = Pick<
 >;
 
 interface AppliedChange {
-  statements: BatchItem<"sqlite">[];
+  /** What the history then describes, including the tag's new revision. */
+  before?: BatchItem<"sqlite">[];
   tags: Parameters<typeof recordChange>[1]["tags"];
+  /** What the history has to describe before it is gone. */
+  after?: BatchItem<"sqlite">[];
+}
+
+interface Approval {
+  changeId: string;
+  /** Holds only within the batch that approves the request. */
+  approved: SQL;
 }
 
 /**
  * How to carry out each kind of request, and what its history says. Every
- * statement must require `approved`, which holds only within the approval.
+ * statement must require `approved`.
  */
 const apply: Record<
   ProposedChange["operation"],
-  (userId: string, change: PendingChange, approved: SQL) => AppliedChange
+  (userId: string, change: PendingChange, approval: Approval) => AppliedChange
 > = {
-  rename_tag: (userId, { tagId: id, tagName, newName: name }, approved) => {
+  rename_tag: (userId, { tagId: id, tagName, newName: name }, { approved }) => {
     if (name === null) {
       throw new Error("A rename has no new name");
     }
 
     return {
-      statements: [updateUserTagName(userId, { id, name }, approved)],
+      before: [updateUserTagName(userId, { id, name }, approved)],
       tags: [{ id, name, previousName: tagName, effect: "renamed" }],
     };
   },
+  delete_tag: (userId, { tagId: id, tagName }, { changeId, approved }) => ({
+    tags: [{ id, name: tagName, effect: "deleted" }],
+    after: deleteRecordedTag(userId, changeId, id, approved),
+  }),
 };
 
 /** Whether a batch failed because the request could not be approved. */
@@ -343,7 +363,11 @@ export async function approveConfirmation(
         .where(and(isRequest, eq(agentConfirmation.changeId, changeId)))
     );
 
-    const { statements, tags } = apply[operation](userId, request, approved);
+    const {
+      before = [],
+      tags,
+      after = [],
+    } = apply[operation](userId, request, { changeId, approved });
 
     try {
       await db.batch([
@@ -376,7 +400,7 @@ export async function approveConfirmation(
               )
             )
           ),
-        ...statements,
+        ...before,
         // Fails the whole batch unless the statement above approved it.
         ...recordChange(
           {
@@ -387,6 +411,7 @@ export async function approveConfirmation(
           { id: changeId, operation, tags },
           approved
         ),
+        ...after,
       ]);
     } catch (error) {
       if (!(error instanceof Error && isRefusal(error))) {

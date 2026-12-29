@@ -37,8 +37,20 @@ export async function sendRename(
   });
 }
 
-export async function requestRename(...request: Parameters<typeof sendRename>) {
-  const { isError, body } = await sendRename(...request);
+/** Ask to delete a tag, with a new key unless the test retries a request. */
+export async function sendDeletion(
+  app: Miniflare,
+  token: string,
+  tag: string,
+  idempotencyKey: string = randomUUID()
+) {
+  return await callTool(app, token, "delete_tag", { tag, idempotencyKey });
+}
+
+function pendingRequest({
+  isError,
+  body,
+}: Awaited<ReturnType<typeof callTool>>) {
   assert.equal(isError, false, JSON.stringify(body));
   const pending = requestSchema.parse(body);
 
@@ -48,6 +60,25 @@ export async function requestRename(...request: Parameters<typeof sendRename>) {
   );
 
   return pending;
+}
+
+export async function requestRename(...request: Parameters<typeof sendRename>) {
+  return pendingRequest(await sendRename(...request));
+}
+
+export async function requestDeletion(
+  ...request: Parameters<typeof sendDeletion>
+) {
+  return pendingRequest(await sendDeletion(...request));
+}
+
+export async function deletionError(
+  ...request: Parameters<typeof sendDeletion>
+) {
+  const { isError, body } = await sendDeletion(...request);
+  assert.equal(isError, true, JSON.stringify(body));
+
+  return errorSchema.parse(body).error;
 }
 
 export async function renameError(...request: Parameters<typeof sendRename>) {

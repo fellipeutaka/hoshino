@@ -323,7 +323,7 @@ void test("a request cannot be approved after its tag was edited or deleted", as
 
   assert.partialDeepStrictEqual(await deleted.approve(), {
     status: "pending",
-    problem: "changed",
+    problem: "deleted",
     repositories: [],
   });
   assert.deepEqual(await rpc.tags.list(), [recreated]);
