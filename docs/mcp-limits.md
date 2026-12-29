@@ -1,0 +1,125 @@
+# MCP read limits
+
+Hoshino limits how many requests agents can send, so a looping agent cannot use up the Worker and D1 allowance everyone shares. This covers [#112](https://github.com/fellipeutaka/hoshino/issues/112). The defaults are provisional until [#113](https://github.com/fellipeutaka/hoshino/issues/113) measures the finished read tools.
+
+## Limits
+
+| Budget                                | Per minute | Per day |
+| ------------------------------------- | ---------- | ------- |
+| One connection                        | 60         | 500     |
+| All connections of one user, together | 120        | 1,000   |
+
+- **What counts:** every request to `/mcp` with a valid token, including the ones clients send to start a session. Codex sends three before its first tool call and Claude Code sends two. Requests without a valid token are refused earlier and count for nobody.
+- **Windows** start at the first request and reset completely when they end. The daily window is 24 hours from that request, not a calendar day.
+- **Refused requests do not count.** Retrying early never extends the wait.
+- **Batches are refused** with HTTP 400. Older protocol revisions allow up to 100 calls in one request, which would count as one.
+- **The web app and manual sync** use none of these budgets.
+
+To change the limits, export `HOSHINO_MCP_READ_LIMITS` before starting development or building. Each list can hold any number of windows of up to 86,400 seconds. An invalid value fails the build.
+
+```sh
+export HOSHINO_MCP_READ_LIMITS='{
+  "connection": [{ "requests": 60, "seconds": 60 }, { "requests": 500, "seconds": 86400 }],
+  "user": [{ "requests": 120, "seconds": 60 }, { "requests": 1000, "seconds": 86400 }]
+}'
+```
+
+## What a client receives
+
+HTTP 429 with a `Retry-After` header in seconds and a JSON-RPC error for the same request ID. If several budgets are spent, the answer names the longest wait.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 7,
+  "error": {
+    "code": -32000,
+    "message": "Hoshino read limit reached. Wait 42 seconds, until 2026-12-29T19:36:35.094Z, before calling any Hoshino tool again.",
+    "data": { "retryAt": "2026-12-29T19:36:35.094Z", "retryAfterSeconds": 42 }
+  }
+}
+```
+
+`pnpm run rehearse:mcp` drove the real clients through this on December 29, 2026, with a stub model:
+
+| Situation | Codex 0.180.0 | Claude Code 2.1.358 |
+| --- | --- | --- |
+| A tool call is refused | The model reads the message, including the wait | The model reads the message, including the wait |
+| A session starts while refused | Two attempts, then the session continues without Hoshino tools | Two attempts, then the session continues without Hoshino tools |
+| A new session after the wait | Works | Works |
+
+Neither client retried the tool call by itself. In the second case the model gets no explanation, so the user only sees that the tools are missing.
+
+## Where usage is counted
+
+Each user has their own `AuthStorage` instance, `agent-usage:<user ID>`, with one entry for all their counters. A Durable Object handles requests for one user in turn, wherever the Worker runs, so parallel requests cannot pass the limit. An alarm deletes the entry when its last window ends, at most 24 hours after the last new window starts. After account deletion, counters under the old internal user and connection IDs can remain that long.
+
+| Alternative | Why not |
+| --- | --- |
+| [Workers rate limit binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) | Counts separately in each Cloudflare location, is eventually consistent, has windows of only 10 or 60 seconds and gives no retry time. |
+| D1 | Spends the database allowance this is meant to protect. |
+| Memory of the Worker isolate | Each isolate would have its own limit. |
+| A new Durable Object class | Cloudflare [blocks rollbacks](https://developers.cloudflare.com/workers/versions-and-deployments/gradual-deployments/with-durable-objects/) to releases from before a class was added. |
+
+If the counter is unavailable, the request fails. Agents never get unlimited access.
+
+## Cost of a request
+
+Measured locally on December 29, 2026 with synthetic data. The storage and D1 figures are billed rows as SQLite reported them.
+
+| Request | Worker requests | Durable Object requests | Durable Object rows written | D1 rows read |
+| --- | --- | --- | --- | --- |
+| Accepted | 1 | 1 | 1 | 3, plus what the tool reads |
+| Refused with 429 | 1 | 1 | 0 | 3 |
+| Invalid token | 1 | 0 | 0 | At most 3 |
+
+The first request of a new longest window writes three rows and sets an alarm, which Cloudflare bills as one more.
+
+`pnpm run measure:mcp` sent 1,000 requests of each kind, 10 at a time, in two runs. All were answered as expected. The CPU time covers all of workerd, including its local D1 and AuthStorage, so it is not a Cloudflare measurement.
+
+| Request       | CPU            | Median     | 99th percentile |
+| ------------- | -------------- | ---------- | --------------- |
+| Accepted      | 1.20 – 1.26 ms | 10 – 11 ms | 25 – 35 ms      |
+| Throttled     | 1.10 – 1.18 ms | 10 – 11 ms | 16 – 17 ms      |
+| Invalid token | 1.01 – 1.10 ms | 10 – 11 ms | 14 – 17 ms      |
+
+### Library reads
+
+No tool reads repositories yet, so these are the web app's own queries on a library of 5,000 repositories, half of them tagged. Search tools will probably cost about the same.
+
+| Query | D1 rows read | Calls until the [5 million daily rows](https://developers.cloudflare.com/d1/platform/pricing/) of Workers Free are gone |
+| --- | --- | --- |
+| First page | 5,100 | 980 |
+| Page 100 | 7,500 | 667 |
+| Text search | 15,000 | 333 |
+| Untagged TypeScript repositories | 5,944 | 841 |
+| Filter options | 20,000 | 250 |
+
+**D1 rows run out first.** A user at the daily limit uses 1% of the 100,000 daily Worker and Durable Object requests. With 5,000 repositories they could still read all of D1's daily rows. These queries scan the library, so cost should shrink in proportion to its size.
+
+For #113, either count what tools read or make them read less:
+
+1. Avoid counting all matches on every page. That count is most of the cost of a first page.
+2. Add a budget of rows or repositories. `AuthStorage.spend` accepts an `amount` per budget for this.
+3. Otherwise lower the daily limits.
+
+## Limits of this protection
+
+- **Refused requests still cost** one Worker request, one Durable Object request and three D1 rows. A client that ignores the wait can still use up the daily Worker requests. Revoking its connection saves only the Durable Object request.
+- **Only the edge can stop that.** Cloudflare's Free plan includes [one rate limiting rule](https://developers.cloudflare.com/waf/rate-limiting-rules/), per IP address over 10 seconds. None is configured.
+- **Not deployed.** Everything ran in local workerd, not on Cloudflare's network.
+
+## Monitoring
+
+Each counted or refused request logs one line, following the [manual sync diagnostics](monitoring.md#count-manual-sync-outcomes). It never includes a user, connection, client, tool, repository, tag or request body.
+
+```json
+{ "event": "mcp_request", "budget": "read", "outcome": "accepted" }
+{ "event": "mcp_request", "budget": "read", "outcome": "throttled", "scope": "user", "seconds": 86400 }
+```
+
+Count by `outcome`, `scope` and `seconds` to see which limit is reached. Workers Logs are off in production, so there these lines are visible only in a live log session.
+
+## Tests
+
+`pnpm run test:mcp-limits` checks the built Worker over HTTP: concurrent refusal, recovery after the stated wait, two owners, a shared user budget, a Worker restart, independence from the web app and the complete log output. `tests/auth-storage.workers.test.ts` checks counting, cost and cleanup.

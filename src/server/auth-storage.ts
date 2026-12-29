@@ -1,6 +1,22 @@
 import { DurableObject } from "cloudflare:workers";
+import { z } from "zod";
 
 const liveEntry = "key = ? AND (expires_at IS NULL OR expires_at > ?)";
+
+const usageSchema = z.record(
+  z.string(),
+  z.object({ used: z.number(), resetsAt: z.number() })
+);
+
+export interface Budget {
+  /** Identifies the counter within its entry. */
+  name: string;
+  limit: number;
+  /** How long a counter runs after its first use before it starts over. */
+  seconds: number;
+  /** How much of the limit this uses. Must not exceed it. Defaults to 1. */
+  amount?: number;
+}
 
 export class AuthStorage extends DurableObject {
   private readonly sql = this.ctx.storage.sql;
@@ -165,6 +181,70 @@ export class AuthStorage extends DurableObject {
     await this.set(key, "1", ttl);
 
     return 1;
+  }
+
+  /**
+   * Use every budget, or none of them when one would go over its limit. Returns
+   * the budget that takes longest to recover, or null when all had room.
+   *
+   * A refusal changes nothing, so retrying early never extends the wait. All
+   * counters share one entry, which keeps this at one row written.
+   */
+  async spend(key: string, budgets: readonly Budget[]) {
+    // Everything before the first await runs without other requests between.
+    const now = Date.now();
+    const stored = this.get(key);
+
+    const usage = Object.fromEntries(
+      Object.entries(
+        stored === undefined ? {} : usageSchema.parse(JSON.parse(stored))
+      ).filter(([, { resetsAt }]) => resetsAt > now)
+    );
+
+    let spent: { name: string; resetsAt: number } | undefined;
+
+    for (const { name, limit, seconds, amount = 1 } of budgets) {
+      const counter = usage[name] ?? {
+        used: 0,
+        resetsAt: now + seconds * 1000,
+      };
+
+      const used = counter.used + amount;
+
+      if (used > limit && counter.resetsAt > (spent?.resetsAt ?? 0)) {
+        spent = { name, resetsAt: counter.resetsAt };
+      }
+
+      usage[name] = { ...counter, used };
+    }
+
+    if (spent) {
+      return {
+        name: spent.name,
+        retryAt: new Date(spent.resetsAt).toISOString(),
+        retryAfterSeconds: Math.ceil((spent.resetsAt - now) / 1000),
+      };
+    }
+
+    const value = JSON.stringify(usage);
+
+    const expiresAt = Math.max(
+      ...Object.values(usage).map(({ resetsAt }) => resetsAt)
+    );
+
+    // Leaving the indexed expiry alone saves a row on almost every request.
+    const updated = this.sql.exec(
+      "UPDATE entries SET value = ? WHERE key = ? AND expires_at = ?",
+      value,
+      key,
+      expiresAt
+    );
+
+    if (updated.rowsWritten === 0) {
+      await this.#writeEntry(key, value, expiresAt);
+    }
+
+    return null;
   }
 
   async #scheduleCleanup(expiresAt: number) {

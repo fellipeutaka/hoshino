@@ -2,6 +2,10 @@ import { bindings, defineConfig, exports } from "cf/config";
 import { z } from "zod";
 
 import { localDatabaseId } from "./src/config/local-d1.ts";
+import {
+  agentLimitsSchema,
+  defaultReadLimits,
+} from "./src/config/mcp-limits.ts";
 import * as entrypoint from "./src/server.ts" with { type: "cf-worker" };
 import * as maintenance from "./src/server/maintenance.ts" with { type: "cf-worker" };
 
@@ -12,6 +16,12 @@ const syncCooldownSeconds = z.coerce
   .max(86_400)
   .default(60)
   .parse(process.env.HOSHINO_SYNC_COOLDOWN_SECONDS);
+
+const readLimits = agentLimitsSchema.parse(
+  process.env.HOSHINO_MCP_READ_LIMITS
+    ? JSON.parse(process.env.HOSHINO_MCP_READ_LIMITS)
+    : defaultReadLimits
+);
 
 const maintenanceMode = process.env.HOSHINO_MAINTENANCE === "1";
 
@@ -56,6 +66,7 @@ export default defineConfig(({ mode }) => ({
         mode !== "production" &&
         process.env.HOSHINO_MCP_WRITES === "1" &&
         bindings.text("1"),
+      HOSHINO_MCP_READ_LIMITS: bindings.json(readLimits),
       BETTER_AUTH_URL: bindings.secret(),
       BETTER_AUTH_SECRET: bindings.secret(),
       GITHUB_CLIENT_ID: !maintenanceMode && bindings.secret(),

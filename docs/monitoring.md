@@ -52,6 +52,10 @@ Group by `outcome` only. Read the summary for the last complete 5 and 15 minutes
 
 The application does not enable log storage or alerts here. Without stored diagnostics, continue checking Worker Metrics and mark the sync breakdown unavailable. Never infer the source of a 429 from its status alone. Before any separate decision to enable Workers Logs, review all other console output and exception collection. Keep automatic invocation logs off (`observability.logs.invocationLogs: false` in the Cloudflare CLI configuration) to avoid capturing request and response details. Query filters alone cannot prevent collection.
 
+## Count agent requests
+
+With agent access on, each authenticated request to `/mcp` logs `{"event":"mcp_request"}` with its outcome. Group by `outcome`, `scope` and `seconds` in the same way. A `throttled` request is an expected 429, not a failure. See [MCP read limits](mcp-limits.md) for the budgets and what each request costs.
+
 ## Agreed thresholds
 
 Apply each error rule independently to runtime failures per HTTP invocation, 5xx per HTTP response and service failures per manual sync attempt. The signals can overlap, so never sum them.

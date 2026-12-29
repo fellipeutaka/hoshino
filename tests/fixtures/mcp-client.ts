@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import type { TestContext } from "node:test";
+import { setTimeout } from "node:timers/promises";
 
 import type { Miniflare, Response as WorkerResponse } from "miniflare";
 import { z } from "zod";
@@ -26,7 +27,7 @@ export type Tokens = z.infer<typeof tokenSchema>;
 /** Start the built Worker with agent access turned on. */
 export async function startAgentWorker(
   t: TestContext,
-  options?: Pick<AgentOptions, "writes">
+  options?: Omit<AgentOptions, "mcp">
 ) {
   return await startWorker(canonical, t, undefined, undefined, {
     mcp: true,
@@ -37,7 +38,7 @@ export async function startAgentWorker(
 /** Restart the Worker as a new release would, keeping its stored data. */
 export async function setAgentOptions(
   app: Miniflare,
-  options?: Pick<AgentOptions, "writes">
+  options?: Omit<AgentOptions, "mcp">
 ) {
   await app.setOptions(
     workerOptions(canonical, undefined, undefined, { mcp: true, ...options })
@@ -339,4 +340,25 @@ export async function passTime(app: Miniflare, seconds: number) {
       )
     )
   );
+}
+
+/** Wait for work the Worker finishes after responding. */
+export async function eventually(check: () => void | Promise<void>) {
+  const deadline = Date.now() + 5000;
+
+  for (;;) {
+    try {
+      // oxlint-disable-next-line no-await-in-loop -- Each attempt follows the last.
+      await check();
+
+      return;
+    } catch (error) {
+      if (Date.now() > deadline) {
+        throw error;
+      }
+    }
+
+    // oxlint-disable-next-line no-await-in-loop -- Pause between attempts.
+    await setTimeout(50);
+  }
 }

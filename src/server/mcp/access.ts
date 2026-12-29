@@ -37,6 +37,8 @@ export const connectionSchema = z.object({
   permissions: z.array(z.enum(permissions)),
 });
 
+export type AgentConnection = z.infer<typeof connectionSchema>;
+
 /**
  * Resolve a token to its live connection. Reads the grant on every request, so
  * revocation and account deletion apply to the next one.
@@ -103,6 +105,6 @@ export async function verifyAccessToken(token: string): Promise<AuthInfo> {
       userId: access.userId,
       clientName: access.clientName ?? "Unnamed client",
       permissions: usable,
-    } satisfies z.infer<typeof connectionSchema>,
+    } satisfies AgentConnection,
   };
 }
