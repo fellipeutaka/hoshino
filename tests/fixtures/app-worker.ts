@@ -7,7 +7,10 @@ import { Miniflare, Response as WorkerResponse } from "miniflare";
 import type { MiniflareOptions, Request as WorkerRequest } from "miniflare";
 import { z } from "zod";
 
-import { githubOAuthPayload } from "./github-oauth.ts";
+import { defaultReadLimits, defaultWriteLimits } from "#/config/mcp-limits.ts";
+import type { AgentLimits, WriteLimits } from "#/config/mcp-limits.ts";
+
+import { githubIdentity, githubOAuthPayload } from "./github-oauth.ts";
 import { githubStarredRepo } from "./github-stars.ts";
 
 const output = ".cloudflare/output/v1/workers/default";
@@ -30,37 +33,92 @@ const config = z
   })
   .parse(JSON.parse(readFileSync(`${output}/worker.config.json`, "utf-8")));
 
-function githubResponse(
+type Json = z.infer<ReturnType<typeof z.json>>;
+
+/**
+ * A starred repository as GitHub reports it. Facts can be missing. GitHub
+ * reports sponsorship elsewhere, so `sponsorable` stands in for that answer.
+ */
+export interface GithubStar {
+  starred_at: string;
+  repo: { node_id: string } & Record<string, Json | undefined>;
+}
+
+export async function githubResponse(
   request: WorkerRequest,
-  star: typeof githubStarredRepo
+  star: GithubStar | readonly GithubStar[]
 ) {
+  const stars = [star].flat();
   const { origin, pathname } = new URL(request.url);
 
   switch (origin + pathname) {
     case "https://api.github.com/user/starred": {
-      return WorkerResponse.json([star]);
+      return WorkerResponse.json(stars);
     }
 
     case "https://api.github.com/graphql": {
-      const nodes = [{ id: star.repo.node_id, hasSponsorshipsEnabled: false }];
+      const nodes = stars.map(({ repo }) => ({
+        id: repo.node_id,
+        hasSponsorshipsEnabled: repo.sponsorable === true,
+      }));
 
       return WorkerResponse.json({ data: { nodes } });
     }
 
     default: {
-      return WorkerResponse.json(githubOAuthPayload(request.url));
+      const identity = githubIdentity(
+        request.headers.get("authorization"),
+        await request.text()
+      );
+
+      return WorkerResponse.json(
+        githubOAuthPayload(
+          request.url,
+          identity,
+          `${identity.login}@example.com`
+        )
+      );
     }
   }
 }
 
+export type GithubHandler = (
+  request: WorkerRequest
+) => WorkerResponse | Promise<WorkerResponse>;
+
+export interface AgentOptions {
+  mcp?: boolean;
+  /** Let agents manage tags. */
+  writes?: boolean;
+  /** Read budgets, defaulting to those of a real build. */
+  readLimits?: AgentLimits;
+  writeLimits?: WriteLimits;
+  /** Receive what the Worker logs. */
+  onLog?: (message: string) => void;
+}
+
 export function workerOptions(
   origin: string,
-  star = githubStarredRepo
+  star: GithubStar | readonly GithubStar[] = githubStarredRepo,
+  github: GithubHandler = async (request) =>
+    await githubResponse(request, star),
+  {
+    mcp = false,
+    writes = false,
+    readLimits = defaultReadLimits,
+    writeLimits = defaultWriteLimits,
+    onLog,
+  }: AgentOptions = {}
 ): MiniflareOptions {
   const { mainModule } = config.manifest;
 
   return {
     cf: false,
+    ...(onLog && {
+      handleStructuredLogs: ({ message }) => {
+        onLog(message);
+      },
+    }),
     workers: [
       {
         config: {
@@ -96,6 +154,10 @@ export function workerOptions(
               type: "text",
               value: "synthetic-secret-used-only-for-domain-tests",
             },
+            HOSHINO_MCP: { type: "text", value: mcp ? "1" : "0" },
+            HOSHINO_MCP_WRITES: { type: "text", value: writes ? "1" : "0" },
+            HOSHINO_MCP_WRITE_LIMITS: { type: "json", value: writeLimits },
+            HOSHINO_MCP_READ_LIMITS: { type: "json", value: readLimits },
             GITHUB_CLIENT_ID: { type: "text", value: "test-client" },
             GITHUB_CLIENT_SECRET: { type: "text", value: "test-secret" },
           },
@@ -103,7 +165,7 @@ export function workerOptions(
         dev: {
           outboundService: {
             type: "fetcher",
-            handler: (request) => githubResponse(request, star),
+            handler: github,
           },
         },
       },
@@ -114,13 +176,26 @@ export function workerOptions(
 const migrations = await readD1Migrations("./drizzle");
 const migrationQueries = migrations.flatMap(({ queries }) => queries);
 
+const clients = new WeakMap<Miniflare, () => Promise<void>>();
+
+/**
+ * Stop a client before its Worker goes away. Hooks run in the order they were
+ * added, so one of its own would come too late for requests still under way.
+ */
+export function stopBeforeWorker(app: Miniflare, stop: () => Promise<void>) {
+  clients.set(app, stop);
+}
+
 export async function startWorker(
   origin: string,
   context: TestContext | typeof test = test,
-  star?: typeof githubStarredRepo
+  star?: GithubStar | readonly GithubStar[],
+  github?: GithubHandler,
+  options?: AgentOptions
 ) {
-  const app = new Miniflare(workerOptions(origin, star));
+  const app = new Miniflare(workerOptions(origin, star, github, options));
   context.after(async () => {
+    await clients.get(app)?.();
     await app.dispose();
   });
 

@@ -299,13 +299,15 @@ describe("stars list RPC", () => {
     });
   });
 
-  it("includes distinct facets and sync time from the active library only", async () => {
+  it("includes distinct facets from the active library and claims no sync for legacy rows", async () => {
     await expect(
       call(facets, undefined, authenticatedContext)
     ).resolves.toStrictEqual({
       owners: ["acme", "other-owner"],
       languages: ["Go", "Python", "TypeScript"],
-      lastSyncedAt: now,
+      lastSyncStatus: "never",
+      lastSyncedAt: null,
+      lastCompleteSyncAt: null,
     });
   });
 
@@ -320,7 +322,9 @@ describe("stars list RPC", () => {
     ).resolves.toStrictEqual({
       owners: [],
       languages: [],
+      lastSyncStatus: "never",
       lastSyncedAt: null,
+      lastCompleteSyncAt: null,
     });
   });
 

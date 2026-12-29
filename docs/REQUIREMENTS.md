@@ -15,7 +15,7 @@ Track progress in the linked GitHub issues. For a requirement marked `(none yet)
 
 - **Issue**: [#54](https://github.com/fellipeutaka/hoshino/issues/54)
 - **Confirmation**: The user must confirm deletion in the same session that opened the dialog, less than five minutes after signing in. An older session requires a new GitHub sign-in and a separate confirmation.
-- **Deletion**: Permanently remove the Hoshino profile, stored GitHub credentials, active and inactive starred repositories, private tags and assignments. Revoke every session, including concurrent sign-ins and delayed session writes. A later GitHub sign-in starts an empty library. GitHub accounts, repositories and stars stay unchanged. Users can revoke Hoshino’s OAuth access in GitHub settings.
+- **Deletion**: Permanently remove the Hoshino profile, stored GitHub credentials, active and inactive starred repositories, private tags and assignments, agent connections, pending work and change history. Revoke every session, including concurrent sign-ins and delayed session writes. A later GitHub sign-in starts an empty library. GitHub accounts, repositories and stars stay unchanged. Users can revoke Hoshino’s OAuth access in GitHub settings.
 - **Retry**: If deletion cannot be confirmed, offer a manual retry. If the session is invalid or the server requires a new sign-in, clear the local session and private cache and prompt the user to sign in again to check the account. If the Worker stops between revocation and deletion, a fresh sign-in is possible after one minute. Report success only after the server confirms deletion.
 
 #### FR-011: Public privacy policy
@@ -24,12 +24,16 @@ Track progress in the linked GitHub issues. For a requirement marked `(none yet)
 
 Anyone can read the privacy policy at `/privacy` without signing in. The home header must link to it next to GitHub sign-in and keep the link available in the signed-in library.
 
+#### Agent access and recovery
+
+The [MCP requirements](mcp-prd.md) cover scoped consent, manual sync visibility, tag changes and recovery. During a [rollback](mcp-release.md#rollback), signed-in owners can still revoke connections. They can inspect changed repositories and undo changes for 30 days from each change.
+
 ### Star Sync
 
 #### FR-002: Manual sync
 
 - **Issue**: [#3](https://github.com/fellipeutaka/hoshino/issues/3)
-- **Description**: User triggers sync via a button in the UI. Fetches all starred repos for the authenticated user from the GitHub API (paginated), commits the snapshot atomically to D1. No background/automatic resync.
+- **Description**: User triggers sync via a button in the UI. Fetches all starred repos for the authenticated user from the GitHub API (paginated), including their [explicit visibility](BUSINESS-RULES.md#br-005-visibility-requires-explicit-evidence), and commits the snapshot and its [outcome](BUSINESS-RULES.md#sync-outcome-104) atomically to D1. The library shows the last sync time, including for an empty library, and labels partial syncs. No background/automatic resync.
 
 ### Search & Filter
 
@@ -51,7 +55,7 @@ Anyone can read the privacy policy at `/privacy` without signing in. The home he
 #### FR-006: Repo attribute filters
 
 - **Implementation**: [PR #23](https://github.com/fellipeutaka/hoshino/pull/23)
-- **Description**: Filter by visibility/type: public, private, forks, sources, templates, archived repositories, mirrors, can-be-sponsored — mirroring GitHub's own popover filters, but combinable with owner/org and multi-language filters.
+- **Description**: Filter by visibility/type: public, private, internal ([#102](https://github.com/fellipeutaka/hoshino/issues/102)), forks, sources, templates, archived repositories, mirrors, can-be-sponsored — mirroring GitHub's own popover filters, but combinable with owner/org and multi-language filters.
 
 #### FR-007: User categorization (tags/lists)
 
@@ -73,7 +77,7 @@ Keep the filter selection in memory and discard it on exit. The demo never reque
 #### FR-008: Personal library download
 
 - **Issue**: [#72](https://github.com/fellipeutaka/hoshino/issues/72)
-- **Description**: Signed-in users can download their entire stored library as [JSON](../README.md#export-your-library) without a new sync. The download ignores filters and pagination and preserves public and private repository metadata, inactive records, all tags and their assignments. Warn users about private content, exclude credentials and account data, and prevent shared caching.
+- **Description**: Signed-in users can download their entire stored library as [JSON](../README.md#export-your-library) without a new sync. The download ignores filters and pagination and preserves repository metadata of any visibility, the stored visibility classification, inactive records, all tags and their assignments. Warn users about private content, exclude credentials and account data, and prevent shared caching.
 
 ### App Launch
 

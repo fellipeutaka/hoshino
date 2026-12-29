@@ -8,6 +8,8 @@ const env = {
   BETTER_AUTH_SECRET: "vitest-test-secret",
   GITHUB_CLIENT_ID: "vitest-client-id",
   GITHUB_CLIENT_SECRET: "vitest-client-secret",
+  HOSHINO_MCP: "0",
+  HOSHINO_MCP_WRITES: "0",
   NODE_ENV: "test",
 } satisfies Env;
 

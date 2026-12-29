@@ -1,0 +1,1 @@
+ALTER TABLE `star` ADD `visibility` text;

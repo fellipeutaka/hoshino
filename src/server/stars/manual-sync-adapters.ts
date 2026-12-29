@@ -21,6 +21,11 @@ import type {
   StarRepository,
   StarredRepo,
 } from "./manual-sync.ts";
+import {
+  classifyRepositoryVisibility,
+  reportedVisibilitySchema,
+} from "./repository-visibility.ts";
+import { recordSyncOutcome } from "./sync-outcome.ts";
 
 const githubStarredRepoSchema = z.object({
   starred_at: z.string(),
@@ -34,6 +39,7 @@ const githubStarredRepoSchema = z.object({
     html_url: z.string(),
     language: z.string().nullable(),
     private: z.boolean(),
+    visibility: reportedVisibilitySchema,
     fork: z.boolean(),
     is_template: z.boolean().nullish(),
     archived: z.boolean(),
@@ -313,6 +319,7 @@ function translateGithubStarredRepo(
     htmlUrl: repo.html_url,
     language: repo.language,
     isPrivate: repo.private,
+    visibility: classifyRepositoryVisibility(repo),
     isFork: repo.fork,
     isTemplate: repo.is_template ?? null,
     isArchived: repo.archived,
@@ -553,12 +560,13 @@ const databaseStarRecordStore: StarRecordStore = {
       statements.push(createMarkMissingStarsQuery(userId, syncId));
     }
 
-    // A single D1 batch commits the snapshot and reconciliation together.
-    const [first, ...rest] = statements;
+    const [first, ...rest] = [
+      ...statements,
+      recordSyncOutcome(userId, { complete, syncedAt }),
+    ];
 
-    if (first) {
-      await db.batch([first, ...rest]);
-    }
+    // A single D1 batch commits the snapshot, reconciliation and outcome together.
+    await db.batch([first, ...rest]);
   },
 };
 
@@ -593,6 +601,7 @@ function createUpsertStarsQuery(
         htmlUrl: sql`excluded.html_url`,
         language: sql`excluded.language`,
         isPrivate: sql`excluded.is_private`,
+        visibility: sql`excluded.visibility`,
         isFork: sql`excluded.is_fork`,
         isTemplate: sql`excluded.is_template`,
         isArchived: sql`excluded.is_archived`,

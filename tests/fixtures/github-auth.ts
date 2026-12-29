@@ -5,19 +5,19 @@ import { z } from "zod";
 import { env } from "#/config/env.ts";
 import { auth } from "#/server/auth.ts";
 
-import { firstGithub, githubOAuthPayload, cookies } from "./github-oauth.ts";
+import {
+  cookies,
+  firstGithub,
+  githubOAuthPayload,
+  secondGithub,
+} from "./github-oauth.ts";
+
+export { secondGithub } from "./github-oauth.ts";
 
 export const { accessToken, refreshToken } = firstGithub;
 
 export const rotatedAccess = "rotated-synthetic-access";
 export const rotatedRefresh = "rotated-synthetic-refresh";
-
-export const secondGithub = {
-  id: 456,
-  login: "alice-work",
-  accessToken: "second-synthetic-access",
-  refreshToken: "second-synthetic-refresh",
-};
 
 export function stubSignIn(github = firstGithub, address?: string) {
   vi.stubGlobal(

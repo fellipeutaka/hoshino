@@ -11,6 +11,11 @@ const server = {
   GITHUB_CLIENT_ID: z.string().min(1),
   GITHUB_CLIENT_SECRET: z.string().min(1),
 
+  // Agent access over MCP. Production builds bind it only for a release.
+  HOSHINO_MCP: z.enum(["0", "1"]).default("0"),
+  // Lets agents manage tags. Turning it off also pauses previously approved writes.
+  HOSHINO_MCP_WRITES: z.enum(["0", "1"]).default("0"),
+
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .optional()

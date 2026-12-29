@@ -3,12 +3,14 @@
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { Route } from "#/routes/privacy.tsx";
+import { PrivacyPolicy } from "#/features/privacy/components/privacy-policy.tsx";
 
 import { renderRoute } from "./render-route.tsx";
 
-function readPolicy() {
-  renderRoute("/privacy", Route);
+function readPolicy({ agentAccess = false } = {}) {
+  renderRoute("/privacy", {
+    options: { component: () => <PrivacyPolicy agentAccess={agentAccess} /> },
+  });
 }
 
 describe("public privacy policy", () => {
@@ -20,8 +22,8 @@ describe("public privacy policy", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Privacy policy" })
     ).toBeDefined();
-    expect(screen.getByText("December 28, 2026").getAttribute("datetime")).toBe(
-      "2026-12-28"
+    expect(screen.getByText("December 29, 2026").getAttribute("datetime")).toBe(
+      "2026-12-29"
     );
     expect(
       screen
@@ -50,6 +52,67 @@ describe("public privacy policy", () => {
         .getByRole("link", { name: "GitHub’s authorized OAuth apps" })
         .getAttribute("href")
     ).toBe("https://github.com/settings/applications");
+  });
+
+  it("discloses which data can reach an agent and survive revocation", () => {
+    readPolicy();
+
+    expect(
+      screen.getByText(/every tag name.*private repositories/iu)
+    ).toBeDefined();
+    expect(
+      screen.getByText(/never receives.*GitHub credentials/iu)
+    ).toBeDefined();
+    expect(screen.getByText(/AI provider.*cannot erase/iu)).toBeDefined();
+    expect(
+      screen.getByText(/signing out does not disconnect.*90 days/iu)
+    ).toBeDefined();
+  });
+
+  it("discloses what stays in agent history after revocation and deletion", () => {
+    readPolicy();
+
+    expect(screen.getByText(/30 days from the change.*revoke/iu)).toBeDefined();
+    expect(
+      screen.getByText(/private and inactive.*restore.*30 days/iu)
+    ).toBeDefined();
+    expect(
+      screen.getByText(/15-minute deadline.*never receives the list/iu)
+    ).toBeDefined();
+    expect(
+      screen.getByText(
+        /deletion ends.*every record of agent changes immediately/iu
+      )
+    ).toBeDefined();
+  });
+
+  it("discloses temporary storage for previews, selections and usage counters", () => {
+    readPolicy();
+
+    expect(screen.getByText(/preview saves.*five minutes/iu)).toBeDefined();
+    expect(screen.getByText(/repository IDs.*24 hours/iu)).toBeDefined();
+    expect(screen.getByText(/request counters.*24 hours/iu)).toBeDefined();
+  });
+
+  it("links to connection controls even while agent access is paused", () => {
+    readPolicy();
+
+    expect(
+      screen.getByRole("link", { name: "Connected apps" }).getAttribute("href")
+    ).toBe("/settings/connections");
+    expect(
+      screen.getByText(/agent access is paused.*still revoke/iu)
+    ).toBeDefined();
+
+    cleanup();
+    readPolicy({ agentAccess: true });
+
+    expect(
+      screen.getByRole("link", { name: "Connected apps" }).getAttribute("href")
+    ).toBe("/settings/connections");
+    expect(
+      screen.queryByText(/agent access is paused.*still revoke/iu)
+    ).toBeNull();
   });
 
   it("explains the sign-in delay and how to retry an unconfirmed deletion", () => {

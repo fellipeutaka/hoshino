@@ -10,19 +10,32 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as SettingsConnectionsRouteImport } from './routes/settings.connections'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiLibraryExportRouteImport } from './routes/api.library.export'
 import { Route as ApiRpcSplatRouteImport } from './routes/api.rpc.$'
+import { Route as SettingsConfirmationsConfirmationIdRouteImport } from './routes/settings.confirmations.$confirmationId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConnectRoute = ConnectRouteImport.update({
+  id: '/connect',
+  path: '/connect',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsConnectionsRoute = SettingsConnectionsRouteImport.update({
+  id: '/settings/connections',
+  path: '/settings/connections',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
@@ -40,50 +53,86 @@ const ApiRpcSplatRoute = ApiRpcSplatRouteImport.update({
   path: '/api/rpc/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsConfirmationsConfirmationIdRoute =
+  SettingsConfirmationsConfirmationIdRouteImport.update({
+    id: '/settings/confirmations/$confirmationId',
+    path: '/settings/confirmations/$confirmationId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/connect': typeof ConnectRoute
   '/privacy': typeof PrivacyRoute
+  '/settings/connections': typeof SettingsConnectionsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/library/export': typeof ApiLibraryExportRoute
   '/api/rpc/$': typeof ApiRpcSplatRoute
+  '/settings/confirmations/$confirmationId': typeof SettingsConfirmationsConfirmationIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/connect': typeof ConnectRoute
   '/privacy': typeof PrivacyRoute
+  '/settings/connections': typeof SettingsConnectionsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/library/export': typeof ApiLibraryExportRoute
   '/api/rpc/$': typeof ApiRpcSplatRoute
+  '/settings/confirmations/$confirmationId': typeof SettingsConfirmationsConfirmationIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/connect': typeof ConnectRoute
   '/privacy': typeof PrivacyRoute
+  '/settings/connections': typeof SettingsConnectionsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/library/export': typeof ApiLibraryExportRoute
   '/api/rpc/$': typeof ApiRpcSplatRoute
+  '/settings/confirmations/$confirmationId': typeof SettingsConfirmationsConfirmationIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/privacy' | '/api/auth/$' | '/api/library/export' | '/api/rpc/$'
-  fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/privacy' | '/api/auth/$' | '/api/library/export' | '/api/rpc/$'
-  id:
-    | '__root__'
     | '/'
+    | '/connect'
     | '/privacy'
+    | '/settings/connections'
     | '/api/auth/$'
     | '/api/library/export'
     | '/api/rpc/$'
+    | '/settings/confirmations/$confirmationId'
+  fileRoutesByTo: FileRoutesByTo
+  to:
+    | '/'
+    | '/connect'
+    | '/privacy'
+    | '/settings/connections'
+    | '/api/auth/$'
+    | '/api/library/export'
+    | '/api/rpc/$'
+    | '/settings/confirmations/$confirmationId'
+  id:
+    | '__root__'
+    | '/'
+    | '/connect'
+    | '/privacy'
+    | '/settings/connections'
+    | '/api/auth/$'
+    | '/api/library/export'
+    | '/api/rpc/$'
+    | '/settings/confirmations/$confirmationId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ConnectRoute: typeof ConnectRoute
   PrivacyRoute: typeof PrivacyRoute
+  SettingsConnectionsRoute: typeof SettingsConnectionsRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiLibraryExportRoute: typeof ApiLibraryExportRoute
   ApiRpcSplatRoute: typeof ApiRpcSplatRoute
+  SettingsConfirmationsConfirmationIdRoute: typeof SettingsConfirmationsConfirmationIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -95,11 +144,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/connect': {
+      id: '/connect'
+      path: '/connect'
+      fullPath: '/connect'
+      preLoaderRoute: typeof ConnectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/privacy': {
       id: '/privacy'
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/connections': {
+      id: '/settings/connections'
+      path: '/settings/connections'
+      fullPath: '/settings/connections'
+      preLoaderRoute: typeof SettingsConnectionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
@@ -123,15 +186,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRpcSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/confirmations/$confirmationId': {
+      id: '/settings/confirmations/$confirmationId'
+      path: '/settings/confirmations/$confirmationId'
+      fullPath: '/settings/confirmations/$confirmationId'
+      preLoaderRoute: typeof SettingsConfirmationsConfirmationIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ConnectRoute: ConnectRoute,
   PrivacyRoute: PrivacyRoute,
+  SettingsConnectionsRoute: SettingsConnectionsRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiLibraryExportRoute: ApiLibraryExportRoute,
   ApiRpcSplatRoute: ApiRpcSplatRoute,
+  SettingsConfirmationsConfirmationIdRoute:
+    SettingsConfirmationsConfirmationIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

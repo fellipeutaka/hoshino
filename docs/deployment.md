@@ -14,6 +14,8 @@ See the [monitoring runbook](monitoring.md) for failure checks, usage thresholds
 
 Optional [public homepage analytics](web-analytics.md) is off by default. The guide covers local verification, operator activation and how to disable collection.
 
+[Agent access](mcp-release.md) is off by default. Migrate through `0017_protect_recovery` before serving any mode. Check the release blockers and rollback procedure before enabling it.
+
 ## Verify a build
 
 ```sh
@@ -22,10 +24,11 @@ pnpm run type-check
 pnpm run lint
 pnpm run build
 pnpm run test:domain
+pnpm run test:sync
 pnpm exec cf deploy --dry-run
 ```
 
-Worker tests apply D1 migrations to isolated local test databases and stub GitHub. Type checking refreshes the ignored declarations in `.cloudflare/types`. A build and dry run can use the local placeholder ID. Never publish that placeholder.
+`test:sync` runs the last build in local Miniflare and checks sync outcomes for two synthetic users. Worker tests apply D1 migrations to isolated local test databases and stub GitHub. Type checking refreshes the ignored declarations in `.cloudflare/types`. A build and dry run can use the local placeholder ID. Never publish that placeholder.
 
 ### Search and link previews
 
@@ -33,7 +36,7 @@ Run `pnpm run test:domain` after building to check the following HTTP responses 
 
 - The HTML heads of `/` and `/privacy` must each provide a page-specific title, description, canonical URL and social preview without running JavaScript. Signed-in visitors and requests with filters must receive the same public metadata as anonymous visitors.
 - Self-hosted installations use their own public HTTPS origin from `BETTER_AUTH_URL` for the canonical and social URLs. The preview URL must serve a 1200 × 630 PNG directly to anonymous crawlers.
-- Crawlers can index the home page and fetch its assets. `/robots.txt` discourages crawling `/api/`, and API responses including authentication and library exports carry `X-Robots-Tag: noindex`. Crawlers blocked by robots.txt may never see this header. Session checks protect the library.
+- Crawlers can index the home page and fetch its assets. `/robots.txt` discourages crawling `/api/` and `/mcp`, and API responses including authentication and library exports carry `X-Robots-Tag: noindex`. Crawlers blocked by robots.txt may never see this header. Session checks protect the library.
 
 ## Deploy a new installation
 

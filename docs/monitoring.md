@@ -52,6 +52,12 @@ Group by `outcome` only. Read the summary for the last complete 5 and 15 minutes
 
 The application does not enable log storage or alerts here. Without stored diagnostics, continue checking Worker Metrics and mark the sync breakdown unavailable. Never infer the source of a 429 from its status alone. Before any separate decision to enable Workers Logs, review all other console output and exception collection. Keep automatic invocation logs off (`observability.logs.invocationLogs: false` in the Cloudflare CLI configuration) to avoid capturing request and response details. Query filters alone cannot prevent collection.
 
+## Count agent requests
+
+With agent access on, each authenticated request to `/mcp` logs `{"event":"mcp_request"}` with its outcome. Group by `outcome`, `scope` and `seconds` in the same way. A `throttled` request is an expected 429, not a failure. See [MCP limits](mcp-limits.md) for the budgets and what each request costs.
+
+Check the hourly scheduled event at minute 17 UTC even when agent access is off. Search for `[Agent authorization] Cleanup failed` and `[Agent history] Cleanup failed` separately. The Worker catches database errors to protect private data, so a completed event alone does not establish that both succeeded. Check D1 usage and the age and count of expired rows using aggregates only. If the backlog grows or threatens capacity, [pause writes](mcp-release.md#rollback), preserve owner recovery, restore capacity and confirm later runs drain it.
+
 ## Agreed thresholds
 
 Apply each error rule independently to runtime failures per HTTP invocation, 5xx per HTTP response and service failures per manual sync attempt. The signals can overlap, so never sum them.

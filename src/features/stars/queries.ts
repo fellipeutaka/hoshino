@@ -1,8 +1,14 @@
 import type { z } from "zod";
 
 import { orpc } from "#/lib/orpc.ts";
+import type { client } from "#/lib/orpc.ts";
 
 import type { starsListInputSchema } from "./schemas.ts";
+
+export type SyncOutcome = Pick<
+  Awaited<ReturnType<typeof client.stars.facets>>,
+  "lastSyncStatus" | "lastSyncedAt" | "lastCompleteSyncAt"
+>;
 
 export function starsSyncMutationOptions() {
   return orpc.stars.sync.mutationOptions();

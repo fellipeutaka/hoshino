@@ -73,6 +73,17 @@ function Home() {
           >
             Privacy policy
           </Link>
+          {verifiedUser && (
+            <Link
+              className={buttonVariants({
+                className: "min-h-11",
+                variant: "link",
+              })}
+              to="/settings/connections"
+            >
+              Connected apps
+            </Link>
+          )}
           {isPending && (
             <output className="text-muted-foreground py-3 text-sm">
               Checking your session…

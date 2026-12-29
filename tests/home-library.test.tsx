@@ -16,7 +16,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Toaster } from "#/components/ui/toast.tsx";
 import { authClient } from "#/lib/auth-client.ts";
@@ -28,14 +28,17 @@ type StarsClient = typeof import("#/lib/orpc.ts").client.stars;
 
 type StarPage = Awaited<ReturnType<StarsClient["list"]>>;
 
+type Facets = Awaited<ReturnType<StarsClient["facets"]>>;
+
 type SyncResult = Awaited<ReturnType<StarsClient["sync"]>>;
 
-const { createTag, list, session, sync, tags } = vi.hoisted(() => {
+const { createTag, facets, list, session, sync, tags } = vi.hoisted(() => {
   const getSession = vi.fn<typeof fetch>();
   vi.stubGlobal("fetch", getSession);
 
   return {
     createTag: vi.fn<() => Promise<{ id: string; name: string }>>(),
+    facets: vi.fn<() => Promise<Facets>>(),
     list: vi.fn<() => Promise<StarPage>>(),
     session: getSession,
     sync: vi.fn<() => Promise<SyncResult>>(),
@@ -53,7 +56,7 @@ vi.mock(import("#/lib/orpc.ts"), () => {
         }
 
         case "stars/facets": {
-          return { owners: [], languages: [] };
+          return await facets();
         }
 
         case "tags/create": {
@@ -84,6 +87,14 @@ function signedIn(name: string) {
     session: { id: `${name}-session` },
   });
 }
+
+const neverSynced = {
+  owners: [],
+  languages: [],
+  lastSyncStatus: "never",
+  lastSyncedAt: null,
+  lastCompleteSyncAt: null,
+} satisfies Facets;
 
 async function openLibrary() {
   session.mockResolvedValueOnce(signedIn("Ada"));
@@ -154,10 +165,15 @@ function expectNoSignedOutHome() {
 }
 
 describe("home library", () => {
+  beforeEach(() => {
+    facets.mockResolvedValue(neverSynced);
+  });
+
   afterEach(() => {
     cleanup();
     onlineManager.setOnline(true);
     createTag.mockReset();
+    facets.mockReset();
     list.mockReset();
     session.mockReset();
     sync.mockReset();
@@ -208,6 +224,7 @@ describe("home library", () => {
           htmlUrl: "https://github.com/ada/private",
           isStarred: true,
           isPrivate: true,
+          visibility: "private",
           isArchived: false,
           isFork: false,
           isTemplate: null,
@@ -224,8 +241,16 @@ describe("home library", () => {
       total: 1,
       pageSize: 25,
     });
-    session.mockResolvedValueOnce(signedIn("Ada"));
+
+    const check = createControlledPromise<Response>();
+    session.mockReturnValueOnce(check);
     fireEvent(document, new Event("visibilitychange"));
+
+    // Let React finish the session refresh before querying the new library.
+    await act(async () => {
+      check.resolve(signedIn("Ada"));
+      await check;
+    });
 
     const ownRepo = await screen.findByRole("link", { name: "ada/private" });
     const library = screen.getByRole("list", { name: "Starred repositories" });
@@ -234,6 +259,74 @@ describe("home library", () => {
     expect(screen.getByRole<HTMLInputElement>("searchbox").value).toBe("");
     expect(screen.queryByText("Try next")).toBeNull();
     expect(within(library).getAllByRole("link")).toStrictEqual([ownRepo]);
+    expect(sync).not.toHaveBeenCalled();
+  });
+
+  it("shows when a complete sync found no stars", async () => {
+    await openLibrary();
+    await screen.findByText("No sync recorded yet");
+
+    const { result } = await startSync();
+    const syncedAt = new Date("2026-08-20T12:00:00Z");
+    facets.mockResolvedValue({
+      ...neverSynced,
+      lastSyncStatus: "complete",
+      lastSyncedAt: syncedAt,
+      lastCompleteSyncAt: syncedAt,
+    });
+    result.resolve({ count: 0, partial: false });
+
+    const status = await screen.findByText(/^Last synced/u);
+
+    expect(status.textContent).toBe("Last synced Aug 20, 2026, 12:00 PM UTC");
+    expect(screen.queryByText("No sync recorded yet")).toBeNull();
+    expect(screen.queryByText(/complete sync/u)).toBeNull();
+    expect(screen.getByText("No starred repositories yet")).toBeTruthy();
+  });
+
+  it.each([
+    {
+      lastCompleteSyncAt: new Date("2026-08-19T09:30:00Z"),
+      complete: "Last complete sync Aug 19, 2026, 9:30 AM UTC",
+    },
+    { lastCompleteSyncAt: null, complete: "No complete sync recorded" },
+  ])(
+    "labels a partial sync and reports: $complete",
+    async ({ lastCompleteSyncAt, complete }) => {
+      facets.mockResolvedValue({
+        ...neverSynced,
+        lastSyncStatus: "partial",
+        lastSyncedAt: new Date("2026-08-20T12:00:00Z"),
+        lastCompleteSyncAt,
+      });
+      await openLibrary();
+
+      const status = await screen.findByText(/^Last synced/u);
+
+      expect(status.textContent).toBe(
+        "Last synced Aug 20, 2026, 12:00 PM UTC (partial)"
+      );
+      expect(screen.getByText(/complete sync/u).textContent).toBe(complete);
+    }
+  );
+
+  it("suggests a manual sync for unknown visibility only while a visibility filter is active", async () => {
+    await openLibrary();
+    const hint = /unknown visibility.*Sync starred repos/iu;
+    const internal = screen.getByRole("radiogroup", { name: "Internal" });
+
+    expect(screen.queryByText(hint)).toBeNull();
+
+    fireEvent.click(within(internal).getByRole("radio", { name: "Exclude" }));
+
+    await expect(screen.findByText(hint)).resolves.toBeDefined();
+
+    fireEvent.click(within(internal).getByRole("radio", { name: "Any" }));
+
+    await waitFor(() => {
+      expect(screen.queryByText(hint)).toBeNull();
+    });
+
     expect(sync).not.toHaveBeenCalled();
   });
 

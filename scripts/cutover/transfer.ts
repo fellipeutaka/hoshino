@@ -29,13 +29,22 @@ const tables: DrizzleTable[] = [
 
 const pageSize = 100;
 
-// The legacy Neon snapshot predates these D1 fields. A manual sync fills them.
+// The legacy Neon snapshot predates these D1 fields. A manual sync fills those
+// of a star, the database gives a tag its first revision, and no agent added
+// the tag assignments.
 const d1StarColumns = [
   "sync_id",
   "github_created_at",
   "search_name",
   "search_description",
+  "visibility",
 ];
+
+const d1Columns = new Map([
+  ["star", d1StarColumns],
+  ["user_tag", ["revision"]],
+  ["star_tag", ["change_id"]],
+]);
 
 const valueSchema = z.union([z.string(), z.int(), z.boolean(), z.null()]);
 export const rowSchema = z.record(z.string(), valueSchema);
@@ -108,7 +117,7 @@ function prepareTables(source: z.infer<typeof snapshotSchema>) {
     const name = getTableName(table);
 
     const fields = Object.values(getTableColumns(table)).filter(
-      (field) => name !== "star" || !d1StarColumns.includes(field.name)
+      (field) => !d1Columns.get(name)?.includes(field.name)
     );
 
     const rows: Row[] = source[name].map((row) => {

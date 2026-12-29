@@ -11,13 +11,15 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { Toaster } from "#/components/ui/toast.tsx";
 import { AuthButton } from "#/features/auth/components/auth-button.tsx";
 import { DeleteAccount } from "#/features/auth/components/delete-account.tsx";
 import { useSession } from "#/features/auth/hooks/use-session.ts";
 import { authClient } from "#/lib/auth-client.ts";
+
+import { cleanSessionStore } from "./fixtures/clean-session.ts";
 
 const { request, session } = vi.hoisted(() => {
   const deletion = vi.fn<typeof globalThis.fetch>();
@@ -88,6 +90,8 @@ describe("account deletion confirmation", () => {
     request.mockReset();
     session.mockReset();
   });
+
+  afterAll(cleanSessionStore);
 
   it("explains what is deleted and how to revoke GitHub access", async () => {
     const { dialog } = await openDialog();

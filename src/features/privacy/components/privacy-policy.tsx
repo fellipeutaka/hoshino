@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
 
-export function PrivacyPolicy() {
+import { AgentPolicy } from "./agent-policy.tsx";
+
+export function PrivacyPolicy({ agentAccess }: { agentAccess: boolean }) {
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-8 px-4 py-6 sm:px-6 lg:py-10">
       <header className="border-border space-y-3 border-b pb-6">
@@ -11,7 +13,7 @@ export function PrivacyPolicy() {
           Privacy policy
         </h1>
         <p>
-          Effective <time dateTime="2026-12-28">December 28, 2026</time>
+          Effective <time dateTime="2026-12-29">December 29, 2026</time>
         </p>
       </header>
 
@@ -60,9 +62,11 @@ export function PrivacyPolicy() {
           D1 stores public and private repository metadata for search and
           filtering, including IDs, owners, names, descriptions, links,
           languages, visibility, repository attributes, star counts, creation
-          dates and when you starred and synced each repository. Hoshino also
-          asks GitHub about sponsorship eligibility. Your browser requests owner
-          avatars directly from GitHub when you use the owner filter.
+          dates and when you starred and synced each repository. It also keeps
+          the time and result of your latest sync and the time of your last
+          complete sync until you delete your account. Hoshino also asks GitHub
+          about sponsorship eligibility. Your browser requests owner avatars
+          directly from GitHub when you use the owner filter.
         </p>
         <p>
           After you unstar a repository or lose access, its details can stay
@@ -80,6 +84,8 @@ export function PrivacyPolicy() {
           private. Deleting your account cannot erase those copies.
         </p>
       </section>
+
+      <AgentPolicy agentAccess={agentAccess} />
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold">
@@ -107,8 +113,10 @@ export function PrivacyPolicy() {
           library and confirm in the same session within five minutes of signing
           in. If prompted, sign in again and confirm. Successful deletion ends
           all sessions and removes your profile, stored credentials, active and
-          inactive repositories, tags and assignments from D1. Signing in again
-          starts an empty library.
+          inactive repositories, tags and assignments from D1. It also removes
+          agent connections, pending requests, previews, saved selections and
+          every record of agent changes immediately. Signing in again starts an
+          empty library.
         </p>
         <p>
           If Hoshino can’t confirm deletion, your data may remain. You may need
@@ -151,6 +159,11 @@ export function PrivacyPolicy() {
             The per-user sync cooldown lasts 60 seconds by default and can be
             configured for up to 24 hours.
           </li>
+          <li>
+            Agent request counters, kept under internal account and connection
+            IDs to enforce limits, last up to 24 hours. They say how much was
+            read, not what.
+          </li>
         </ul>
         <p>
           When deletion starts, AuthStorage blocks new sessions for the old
@@ -190,7 +203,9 @@ export function PrivacyPolicy() {
         <p>
           The maintainer checks standard Cloudflare Workers Free metrics for
           traffic, errors and resource use. Manual sync reports an outcome such
-          as success or failure. Persistent Workers Logs are disabled.
+          as success or failure. Agent requests report only whether a limit
+          refused them, and which one, or that a tool failed. Persistent Workers
+          Logs are disabled.
         </p>
         <p>
           Deleted data can remain in Cloudflare’s recovery history. D1 Time

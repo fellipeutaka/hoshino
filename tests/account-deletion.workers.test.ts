@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { db } from "#/db/index.ts";
 import { account, star, starTag, user, userTag } from "#/db/schema.ts";
+import { auth } from "#/server/auth.ts";
 import router from "#/server/router/index.ts";
 
 import { resetDatabase } from "./fixtures/d1.ts";
@@ -231,6 +232,45 @@ describe("Hoshino account deletion", () => {
 
     expect(retry.userId).toBe(alice.userId);
     await expect(retry.remove()).resolves.toMatchObject({ status: 200 });
+  });
+
+  it("removes unredeemed agent approvals of the deleted account only", async () => {
+    const alice = await signedIn();
+    const { internalAdapter } = await auth.$context;
+
+    // The agent authorization server stores its codes this way.
+    async function approve(identifier: string, userId: string) {
+      await internalAdapter.createVerificationValue({
+        identifier,
+        value: JSON.stringify({ type: "authorization_code", userId }),
+        expiresAt: new Date(Date.now() + 600_000),
+      });
+    }
+
+    await approve("alice-code", alice.userId);
+    await approve("bob-code", "bob");
+    await internalAdapter.createVerificationValue({
+      identifier: "opaque",
+      value: "not JSON",
+      expiresAt: new Date(Date.now() + 600_000),
+    });
+
+    await expect(alice.remove()).resolves.toMatchObject({ status: 200 });
+
+    await approve("delayed-code", alice.userId);
+
+    await expect(
+      internalAdapter.findVerificationValue("delayed-code")
+    ).resolves.toBeNull();
+    await expect(
+      internalAdapter.findVerificationValue("alice-code")
+    ).resolves.toBeNull();
+    await expect(
+      internalAdapter.findVerificationValue("bob-code")
+    ).resolves.not.toBeNull();
+    await expect(
+      internalAdapter.findVerificationValue("opaque")
+    ).resolves.not.toBeNull();
   });
 
   it("does not delete the profile if D1 receives the request after the deadline", async () => {

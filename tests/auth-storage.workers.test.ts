@@ -4,9 +4,14 @@ import { call } from "@orpc/server";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { betterAuth } from "better-auth/minimal";
 import { testUtils } from "better-auth/plugins";
-import { evictDurableObject, runDurableObjectAlarm } from "cloudflare:test";
+import {
+  evictDurableObject,
+  runDurableObjectAlarm,
+  runInDurableObject,
+} from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import { env } from "#/config/env.ts";
 import { db } from "#/db/index.ts";
@@ -16,6 +21,13 @@ import { secondaryStorage } from "#/server/secondary-storage.ts";
 
 import { resetDatabase } from "./fixtures/d1.ts";
 import { request } from "./fixtures/github-auth.ts";
+
+async function spend(name: string, amount: number) {
+  return await exports.AuthStorage.getByName(name).spend("usage", [
+    { name: "requests", limit: 3, seconds: 10 },
+    { name: "repositories", limit: 500, seconds: 60, amount },
+  ]);
+}
 
 describe("Better Auth secondary storage", () => {
   afterEach(() => {
@@ -93,6 +105,85 @@ describe("Better Auth secondary storage", () => {
     vi.setSystemTime(Date.now() + 1000);
 
     await expect(secondaryStorage.increment(key, 60)).resolves.toBe(1);
+  });
+
+  it("uses every budget or none, whatever each request costs", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+
+    await expect(spend("all", 400)).resolves.toBeNull();
+    // The refusal must not count as one of the three requests.
+    await expect(spend("all", 101)).resolves.toMatchObject({
+      name: "repositories",
+      retryAfterSeconds: 60,
+    });
+    await expect(spend("all", 50)).resolves.toBeNull();
+    await expect(spend("all", 50)).resolves.toBeNull();
+    await expect(spend("all", 0)).resolves.toMatchObject({
+      name: "requests",
+      retryAfterSeconds: 10,
+    });
+  });
+
+  it("restores each budget when its own window ends", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+
+    await Promise.all([
+      spend("windows", 200),
+      spend("windows", 200),
+      spend("windows", 100),
+    ]);
+
+    vi.setSystemTime(Date.now() + 10_000);
+
+    await expect(spend("windows", 0)).resolves.toBeNull();
+    await expect(spend("windows", 1)).resolves.toMatchObject({
+      name: "repositories",
+      retryAfterSeconds: 50,
+    });
+  });
+
+  it("writes one row per request and nothing when a budget is spent", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const storage = exports.AuthStorage.getByName("budget-cost");
+
+    const rowsWritten = async () =>
+      await runInDurableObject(storage, async (instance, state) => {
+        const execute = vi.spyOn(state.storage.sql, "exec");
+
+        await instance.spend("usage", [
+          { name: "user", limit: 3, seconds: 60 },
+          { name: "connection", limit: 3, seconds: 60 },
+        ]);
+
+        const cursors = z
+          .array(z.object({ value: z.object({ rowsWritten: z.number() }) }))
+          .parse(execute.mock.results);
+
+        execute.mockRestore();
+
+        return cursors.reduce((sum, { value }) => sum + value.rowsWritten, 0);
+      });
+
+    await rowsWritten();
+
+    await expect(rowsWritten()).resolves.toBe(1);
+    await expect(rowsWritten()).resolves.toBe(1);
+    await expect(rowsWritten()).resolves.toBe(0);
+  });
+
+  it("forgets budgets once they start over", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const storage = exports.AuthStorage.getByName("budget-cleanup");
+    await storage.spend("usage", [{ name: "user", limit: 3, seconds: 60 }]);
+
+    vi.setSystemTime(Date.now() + 60_000);
+
+    await expect(runDurableObjectAlarm(storage)).resolves.toBeTruthy();
+    await expect(
+      runInDurableObject(storage, (_, { storage: { sql } }) =>
+        sql.exec("SELECT key FROM entries").toArray()
+      )
+    ).resolves.toStrictEqual([]);
   });
 
   it("immediately removes a session for subsequent requests", async () => {
