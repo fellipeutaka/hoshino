@@ -1,6 +1,6 @@
 # Hoshino MCP tools
 
-This document describes the tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint, its [authorization](mcp-authorization.md), `get_star`, `list_filters`, `list_tags` and `search_stars` work behind a disabled flag. `create_tag` needs a second one for writes. The other tools are still in design.
+This document describes the tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint, its [authorization](mcp-authorization.md), `get_library_summary`, `get_star`, `list_filters`, `list_tags` and `search_stars` work behind a disabled flag. `create_tag` needs a second one for writes. The other tools are still in design.
 
 ## Reading the library
 
@@ -15,6 +15,32 @@ Each connection sees only the active starred repositories covered by its [permis
 | `list_tags` | The user's complete tag catalog, including unused tags. Requires `tags:read`. |
 
 Search matches names and descriptions. Combine an owner, primary languages, repository attributes and tags using the library's [filtering rules](adr/0001-repository-attribute-filtering.md). Multiple languages match any selected language. Selected tags and the untagged option form a single group in which any match qualifies. Without tag access, omit tag fields and statistics and reject tag-based filters, including untagged.
+
+### Summarize the library
+
+`get_library_summary` takes no arguments and covers every repository the connection can read, not one page of them.
+
+```json
+{
+  "total": 5,
+  "visibility": { "public": 3, "private": 2 },
+  "languages": [
+    { "language": "TypeScript", "count": 3 },
+    { "language": null, "count": 2 }
+  ],
+  "topOwners": [{ "ownerLogin": "honojs", "count": 5 }],
+  "topTags": [{ "id": "...", "name": "Backend", "count": 4 }],
+  "untagged": 1,
+  "lastSyncStatus": "partial",
+  "lastSyncedAt": "2026-12-29T18:00:00.000Z",
+  "lastCompleteSyncAt": "2026-12-20T09:30:00.000Z"
+}
+```
+
+- **Lists start with the most frequent entry.** Names break ties. `languages` is complete, and its `null` entry counts repositories without a primary language. `topOwners` and `topTags` have at most 10 entries.
+- **`private` is absent without `stars:read:private`**, because a zero would suggest that the library has none.
+- **`topTags` and `untagged` are absent without `tags:read`.** They count only repositories this connection can read. A tag with only hidden assignments is left out, like an unused one.
+- **All numbers and sync fields come from the same moment**, even while a sync is running. See [sync information](#sync-information) for what those fields mean.
 
 ### Look up one repository
 
@@ -112,6 +138,10 @@ Requests over the [read limits](mcp-limits.md) get HTTP 429 with a `Retry-After`
 | `lastSyncedAt` | When the last complete or partial sync finished. |
 | `lastSyncStatus` | `complete`, `partial` or `never`. |
 | `lastCompleteSyncAt` | When the last complete sync finished, even if a later one was partial. |
+
+Both times are `null` for `never`, and `lastCompleteSyncAt` is `null` until a sync completes. A failed or throttled attempt changes none of the fields.
+
+A `total` of 0 does not mean that the user never synced. After a sync, it means that the library has no repository this connection can read. The summary never says whether others exist. The reverse also happens: a library last synced before Hoshino recorded outcomes has repositories and still reports `never` until its next sync.
 
 ### Search pagination
 

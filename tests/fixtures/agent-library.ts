@@ -1,5 +1,7 @@
 import type { TestContext } from "node:test";
 
+import { Response as WorkerResponse } from "miniflare";
+
 import { signIn } from "./app-session.ts";
 import { githubResponse } from "./app-worker.ts";
 import type { AgentOptions, GithubStar } from "./app-worker.ts";
@@ -50,12 +52,17 @@ export async function startLibraryWorker(
   options?: Omit<AgentOptions, "mcp">
 ) {
   const stars = new Map<string, readonly GithubStar[]>();
+  const failing = new Set<string>();
   const requests: string[] = [];
 
   const app = await startAgentWorker(t, options, async (request) => {
     requests.push(request.url);
 
     const { login } = githubIdentity(request.headers.get("authorization"), "");
+
+    if (failing.has(login)) {
+      return new WorkerResponse(null, { status: 503 });
+    }
 
     return await githubResponse(request, stars.get(login) ?? []);
   });
@@ -74,6 +81,11 @@ export async function startLibraryWorker(
       /** Change what this account stars on GitHub, without syncing. */
       star: (...next: readonly GithubStar[]) => {
         stars.set(identity.login, next);
+        failing.delete(identity.login);
+      },
+      /** Make GitHub unavailable for this account until its stars change. */
+      fail: () => {
+        failing.add(identity.login);
       },
       /**
        * Connect an agent with these permissions and return its token. Pass a
