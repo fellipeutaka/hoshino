@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:domain": "node --test tests/custom-domain.ts",
+    "test:sync": "node --test tests/sync-outcome.ts",
     "test:analytics": "node --test tests/web-analytics.ts",
     "cf-typegen": "cf workers types",
     "type-check": "pnpm run cf-typegen && tsc --noEmit",

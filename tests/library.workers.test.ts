@@ -274,13 +274,14 @@ describe("D1 library", () => {
     useSyncClock();
     const client = await library();
     const { stars, tag } = await syncWithKeepTag(client);
-    const before = await stars.list({});
+    const snapshot = async () => [await stars.list({}), await stars.facets()];
+    const before = await snapshot();
     serve([]);
     githubFetch.mockClear();
 
     await expect(stars.sync()).rejects.toMatchObject({ code: "SYNC_COOLDOWN" });
     expect(githubFetch).not.toHaveBeenCalled();
-    await expect(stars.list({})).resolves.toStrictEqual(before);
+    await expect(snapshot()).resolves.toStrictEqual(before);
     await expect(
       stars.list({ search: "repo-0", tagIds: [tag.id] })
     ).resolves.toMatchObject({
@@ -552,6 +553,7 @@ describe("D1 library", () => {
     const client = await library();
     const { stars } = await syncWithKeepTag(client);
     const before = await stars.list({});
+    const facets = await stars.facets();
     await db.$client
       .prepare(`
         CREATE TRIGGER reject_star BEFORE INSERT ON star
@@ -567,6 +569,7 @@ describe("D1 library", () => {
 
     await expect(stars.sync()).rejects.toThrow("synthetic write failure");
     await expect(stars.list({})).resolves.toStrictEqual(before);
+    await expect(stars.facets()).resolves.toStrictEqual(facets);
     await expect(db.select().from(star)).resolves.toHaveLength(1);
   });
 
@@ -577,6 +580,7 @@ describe("D1 library", () => {
     const client = createRouterClient(router, { context: { headers } });
     const { stars } = await syncWithKeepTag(client);
     const before = await stars.list({});
+    const facets = await stars.facets();
     const pages = serve(repositories(501), "rate-limit");
 
     advancePastCooldown();
@@ -594,6 +598,7 @@ describe("D1 library", () => {
       },
     });
     await expect(stars.list({})).resolves.toStrictEqual(before);
+    await expect(stars.facets()).resolves.toStrictEqual(facets);
   });
 
   it("preserves missing stars and tags during partial enrichment and excludes unknowns from both active filters", async () => {

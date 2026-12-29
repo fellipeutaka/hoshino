@@ -27,6 +27,7 @@ import { EmptyStarList, StarFilters } from "./star-filters.tsx";
 import { StarPagination } from "./star-pagination.tsx";
 import { StarRepositoryCardContainer } from "./star-repository-card-container.tsx";
 import { StarSort } from "./star-sort.tsx";
+import { SyncStatus } from "./sync-status.tsx";
 
 function toStarsListInput(filters: StarListFilters) {
   return {
@@ -56,12 +57,6 @@ function hasActiveFilters(filters: StarListFilters) {
     filters.tagFilter.includeUntagged
   );
 }
-
-const syncTime = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC",
-  dateStyle: "medium",
-  timeStyle: "short",
-});
 
 function useStarPage(filters: StarListFilters, sort: StarSortValue) {
   const [page, setPage] = useState(1);
@@ -169,11 +164,7 @@ export function StarList() {
 
   const facets = useQuery(starsFacetsQueryOptions());
 
-  const {
-    lastSyncedAt,
-    owners = [],
-    languages: languageOptions = [],
-  } = facets.data ?? {};
+  const { owners = [], languages: languageOptions = [] } = facets.data ?? {};
 
   const [sort, setSort] = useState<StarSortValue>("starred");
 
@@ -210,14 +201,7 @@ export function StarList() {
             language, or repository attribute.
           </p>
         </div>
-        {lastSyncedAt && (
-          <p className="text-muted-foreground shrink-0 text-xs">
-            Last synced{" "}
-            <time dateTime={lastSyncedAt.toISOString()}>
-              {syncTime.format(lastSyncedAt)} UTC
-            </time>
-          </p>
-        )}
+        {facets.data && <SyncStatus {...facets.data} />}
       </div>
 
       <StarFilters

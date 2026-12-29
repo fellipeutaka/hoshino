@@ -22,6 +22,8 @@ Hoshino is a personal library for organizing GitHub repositories that a user has
 
 **Partial sync**: A manual sync that preserves a repository's known facts while leaving some attributes unknown because enrichment failed.
 
+**Sync outcome**: The result of the latest manual sync that updated the **sync snapshot**, either complete or partial, with its time and the time of the last complete sync. Failed and throttled attempts leave it unchanged. Until a sync is recorded, the outcome is never synced. _Avoid_: last visible repository update
+
 ## Repository attributes
 
 **Repository attribute**: A GitHub-provided fact about a starred repository used to narrow the library: visibility, fork status, template status, archival status, source or mirror classification, or sponsorship eligibility.

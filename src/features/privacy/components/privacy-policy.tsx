@@ -60,9 +60,11 @@ export function PrivacyPolicy() {
           D1 stores public and private repository metadata for search and
           filtering, including IDs, owners, names, descriptions, links,
           languages, visibility, repository attributes, star counts, creation
-          dates and when you starred and synced each repository. Hoshino also
-          asks GitHub about sponsorship eligibility. Your browser requests owner
-          avatars directly from GitHub when you use the owner filter.
+          dates and when you starred and synced each repository. It also keeps
+          the time and result of your latest sync and the time of your last
+          complete sync until you delete your account. Hoshino also asks GitHub
+          about sponsorship eligibility. Your browser requests owner avatars
+          directly from GitHub when you use the owner filter.
         </p>
         <p>
           After you unstar a repository or lose access, its details can stay

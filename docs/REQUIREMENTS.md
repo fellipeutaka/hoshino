@@ -29,7 +29,7 @@ Anyone can read the privacy policy at `/privacy` without signing in. The home he
 #### FR-002: Manual sync
 
 - **Issue**: [#3](https://github.com/fellipeutaka/hoshino/issues/3)
-- **Description**: User triggers sync via a button in the UI. Fetches all starred repos for the authenticated user from the GitHub API (paginated), commits the snapshot atomically to D1. No background/automatic resync.
+- **Description**: User triggers sync via a button in the UI. Fetches all starred repos for the authenticated user from the GitHub API (paginated), commits the snapshot and its [outcome](BUSINESS-RULES.md#sync-outcome-104) atomically to D1. The library shows the last sync time, including for an empty library, and labels partial syncs. No background/automatic resync.
 
 ### Search & Filter
 

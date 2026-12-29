@@ -21,6 +21,7 @@ import type {
   StarRepository,
   StarredRepo,
 } from "./manual-sync.ts";
+import { recordSyncOutcome } from "./sync-outcome.ts";
 
 const githubStarredRepoSchema = z.object({
   starred_at: z.string(),
@@ -553,12 +554,11 @@ const databaseStarRecordStore: StarRecordStore = {
       statements.push(createMarkMissingStarsQuery(userId, syncId));
     }
 
-    // A single D1 batch commits the snapshot and reconciliation together.
-    const [first, ...rest] = statements;
-
-    if (first) {
-      await db.batch([first, ...rest]);
-    }
+    // A single D1 batch commits the outcome, snapshot and reconciliation together.
+    await db.batch([
+      recordSyncOutcome(userId, { complete, syncedAt }),
+      ...statements,
+    ]);
   },
 };
 

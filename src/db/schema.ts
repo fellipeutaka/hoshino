@@ -148,6 +148,18 @@ export const star = sqliteTable(
   ]
 );
 
+// The outcome of the latest committed manual sync. No row means none recorded.
+export const syncOutcome = sqliteTable("sync_outcome", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  lastSyncStatus: text("last_sync_status", {
+    enum: ["complete", "partial"],
+  }).notNull(),
+  lastSyncedAt: timestamp("last_synced_at").notNull(),
+  lastCompleteSyncAt: timestamp("last_complete_sync_at"),
+});
+
 export const userTag = sqliteTable(
   "user_tag",
   {

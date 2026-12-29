@@ -21,6 +21,20 @@ During the cooldown, `stars.sync` returns HTTP 429 with `SYNC_COOLDOWN` and the 
 
 The sync button suggests the later of the two known deadlines, even if a second click hits the local cooldown. It keeps GitHub's deadline in memory for the current user only. This guidance never extends the local cooldown. Users can search, filter and edit tags while waiting. After the deadline they must click sync again.
 
+#### Sync outcome ([#104](https://github.com/fellipeutaka/hoshino/issues/104))
+
+Each complete or partial sync commits its outcome in the same D1 batch as the sync snapshot, even when GitHub returns no stars. `stars.facets` reports the owner's outcome alongside the filter options.
+
+| Field | Meaning |
+| --- | --- |
+| `lastSyncStatus` | `complete`, `partial` or `never`. |
+| `lastSyncedAt` | When the last complete or partial sync committed. `null` for `never`. |
+| `lastCompleteSyncAt` | When the last complete sync committed, even if a later one was partial. `null` until one completes. |
+
+A partial sync can leave older repositories active. A failed or throttled attempt changes neither the outcome nor the snapshot. Account deletion removes the outcome.
+
+Libraries synced before Hoshino recorded outcomes report `never` until the next manual sync. Their repository rows cannot show whether that sync was complete, so never infer an outcome from `syncedAt`.
+
 ## Auth & Session
 
 ### BR-002: Session invalidation must be immediate

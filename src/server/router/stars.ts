@@ -9,7 +9,6 @@ import {
   exists,
   inArray,
   isNull,
-  max,
   notExists,
   or,
   sql,
@@ -24,6 +23,10 @@ import { GithubRateLimitError } from "#/server/stars/github-rate-limit-error.ts"
 import { manualStarSync as productionManualStarSync } from "#/server/stars/manual-sync-adapters.ts";
 import { GithubReconnectRequiredError } from "#/server/stars/manual-sync.ts";
 import type { ManualStarSync } from "#/server/stars/manual-sync.ts";
+import {
+  selectSyncOutcome,
+  toSyncOutcome,
+} from "#/server/stars/sync-outcome.ts";
 import { toUserTagSummary } from "#/server/tags/user-tag.ts";
 import type { UserTagSummary } from "#/server/tags/user-tag.ts";
 
@@ -129,7 +132,7 @@ export function createManualSyncProcedure(
           });
         }
 
-        // The star owner FK guards the entire D1 batch if deletion won the race.
+        // The owner FKs guard the entire D1 batch if deletion won the race.
         if (
           error instanceof Error &&
           error.message.includes("SQLITE_CONSTRAINT_FOREIGNKEY")
@@ -358,10 +361,11 @@ export function createListProcedure(
 export const list = createListProcedure();
 
 // Filter options describe the entire active library, independently of the page.
+// Freshness comes from the committed sync, which can leave that library empty.
 export const facets = authorized.handler(async ({ context }) => {
   const where = activeLibrary(context.user.id);
 
-  const [owners, languages, [{ lastSyncedAt }]] = await db.batch([
+  const [owners, languages, outcome] = await db.batch([
     db
       .selectDistinct({ owner: star.ownerLogin })
       .from(star)
@@ -372,10 +376,7 @@ export const facets = authorized.handler(async ({ context }) => {
       .from(star)
       .where(where)
       .orderBy(asc(star.language)),
-    db
-      .select({ lastSyncedAt: max(star.syncedAt) })
-      .from(star)
-      .where(where),
+    selectSyncOutcome(context.user.id),
   ]);
 
   return {
@@ -383,7 +384,7 @@ export const facets = authorized.handler(async ({ context }) => {
     languages: languages.flatMap(({ language }) =>
       language ? [language] : []
     ),
-    lastSyncedAt,
+    ...toSyncOutcome(outcome),
   };
 });
 

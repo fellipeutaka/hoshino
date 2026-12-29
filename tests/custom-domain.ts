@@ -2,20 +2,20 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { createORPCClient } from "@orpc/client";
-import { RPCLink } from "@orpc/client/fetch";
 import { JSDOM } from "jsdom";
 import type { Miniflare, Response as WorkerResponse } from "miniflare";
 import { z } from "zod";
 
-import type { client } from "#/lib/orpc.ts";
-
+import {
+  assertNoStore,
+  githubCallback,
+  signIn,
+} from "./fixtures/app-session.ts";
 import {
   startWorker,
   syncCooldownSeconds,
   workerOptions,
 } from "./fixtures/app-worker.ts";
-import { cookies } from "./fixtures/github-oauth.ts";
 import { githubStarredRepo } from "./fixtures/github-stars.ts";
 
 const legacy = "https://hoshino.fellipeutaka.workers.dev";
@@ -133,13 +133,6 @@ void test("a returning browser can navigate with an old host-only cookie", async
 
   await assertLegacyResponse(response, 302);
 });
-
-function assertNoStore(response: WorkerResponse) {
-  assert.match(
-    response.headers.get("cache-control") ?? "",
-    /(?:^|,)\s*no-store\s*(?:,|$)/iu
-  );
-}
 
 async function assertSignedOut(app: Miniflare, cookie = "") {
   const session = await app.dispatchFetch(`${canonical}/api/auth/get-session`, {
@@ -533,43 +526,6 @@ void test("the server-rendered home head links the web manifest and matches its 
   assert.equal(theme?.groups?.color, manifest.theme_color);
 });
 
-async function githubCallback(
-  app: Miniflare,
-  origin: string,
-  result: { code: string } | { error: string }
-) {
-  const response = await app.dispatchFetch(
-    `${origin}/api/auth/sign-in/social`,
-    {
-      method: "POST",
-      redirect: "manual",
-      headers: { origin, "content-type": "application/json" },
-      body: JSON.stringify({ provider: "github", callbackURL: "/" }),
-    }
-  );
-
-  assert.equal(response.status, 200);
-  assertNoStore(response);
-  const { url } = z.object({ url: z.url() }).parse(await response.json());
-  const { searchParams } = new URL(url);
-  const callback = `${origin}/api/auth/callback/github`;
-  assert.equal(searchParams.get("redirect_uri"), callback);
-
-  const state = searchParams.get("state");
-  assert.ok(state);
-
-  const query = new URLSearchParams({ state, ...result });
-
-  const redirect = await app.dispatchFetch(`${callback}?${query}`, {
-    headers: { cookie: cookies(response) },
-    redirect: "manual",
-  });
-
-  assertNoStore(redirect);
-
-  return redirect;
-}
-
 for (const origin of [legacy, "http://localhost:3000", canonical]) {
   void test(`GitHub OAuth stays on the configured origin ${origin}`, async (t) => {
     const app = await startWorker(origin, t);
@@ -589,39 +545,6 @@ for (const origin of [legacy, "http://localhost:3000", canonical]) {
       `${origin}/api/auth/error?error=access_denied`
     );
   });
-}
-
-async function signIn(app: Miniflare, origin: string) {
-  const callback = await githubCallback(app, origin, {
-    code: "synthetic-code",
-  });
-
-  assert.equal(callback.status, 302);
-  assert.equal(callback.headers.get("location"), "/");
-  const cookie = cookies(callback);
-  assert.ok(cookie);
-
-  const link = new RPCLink({
-    url: `${origin}/api/rpc`,
-    headers: { origin, cookie },
-    fetch: async (request) => {
-      const response = await app.dispatchFetch(request.url, {
-        method: request.method,
-        headers: Object.fromEntries(request.headers),
-        body: await request.text(),
-        redirect: "manual",
-      });
-
-      assertNoStore(response);
-
-      return new Response(await response.text(), {
-        status: response.status,
-        headers: Object.fromEntries(response.headers),
-      });
-    },
-  });
-
-  return { cookie, rpc: createORPCClient<typeof client>(link) };
 }
 
 void test("a returning GitHub user keeps their tagged library on the new host", async (t) => {

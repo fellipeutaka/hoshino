@@ -53,9 +53,14 @@ function githubResponse(
   }
 }
 
+type GithubHandler = (
+  request: WorkerRequest
+) => WorkerResponse | Promise<WorkerResponse>;
+
 export function workerOptions(
   origin: string,
-  star = githubStarredRepo
+  star = githubStarredRepo,
+  github: GithubHandler = (request) => githubResponse(request, star)
 ): MiniflareOptions {
   const { mainModule } = config.manifest;
 
@@ -103,7 +108,7 @@ export function workerOptions(
         dev: {
           outboundService: {
             type: "fetcher",
-            handler: (request) => githubResponse(request, star),
+            handler: github,
           },
         },
       },
@@ -117,9 +122,10 @@ const migrationQueries = migrations.flatMap(({ queries }) => queries);
 export async function startWorker(
   origin: string,
   context: TestContext | typeof test = test,
-  star?: typeof githubStarredRepo
+  star?: typeof githubStarredRepo,
+  github?: GithubHandler
 ) {
-  const app = new Miniflare(workerOptions(origin, star));
+  const app = new Miniflare(workerOptions(origin, star, github));
   context.after(async () => {
     await app.dispose();
   });
