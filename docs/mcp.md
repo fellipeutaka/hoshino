@@ -131,7 +131,7 @@ Every tool reports errors as a result with `isError: true` and this JSON as text
 | `idempotency_key_reused` | The connection already used this key for a different change. |
 | `internal_error` | Hoshino failed. The message never includes details of the failure. |
 
-Requests over the [read limits](mcp-limits.md) get HTTP 429 with a `Retry-After` header instead of a tool result.
+Requests over the [read or write limits](mcp-limits.md) get HTTP 429 with `Retry-After` in seconds and `retryAt` in UTC. Pause and retry the same request with the same key. Refusal leaves changes, previews and progress untouched. Reads and writes have separate allowances. Waiting never extends the life of a preview or a continuation. A write that cannot fit even in a fresh window gets HTTP 413. Reduce its size before retrying.
 
 ### Sync information
 
@@ -302,7 +302,9 @@ The counts are repositories. One with some new and some existing tags counts as 
 
 ### Change many repositories
 
-One call changes up to 500 repositories. Send exactly one of these:
+One call can request **500 repositories, 1,000 tag assignments and 100 distinct tags**. A write request can be at most 128 KiB including the JSON-RPC envelope. With 500 repositories, two shared tags fit. For 20 shared tags use up to 50 repositories. Explicit lists count every requested pair before deduplication. For filters Hoshino checks the resolved batch and returns `invalid_input` when too many pairs or distinct tags would be involved. Narrow the selection or use fewer tags.
+
+Send exactly one selection from this table.
 
 | Selection | Tags |
 | --- | --- |

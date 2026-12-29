@@ -8,11 +8,15 @@ import { agentAccess } from "./access.ts";
 import type { AgentConnection } from "./access.ts";
 import { resolveFilters, writeFiltersSchema } from "./filters.ts";
 import { findRepositories, repositoryReferenceSchema } from "./repositories.ts";
-import { findOrPlanTags, tagReferenceSchema } from "./tags.ts";
+import { batchTagLimit, findOrPlanTags, tagReferenceSchema } from "./tags.ts";
+import { ToolError } from "./tools/tool-error.ts";
 import { idempotencyKeySchema } from "./writes.ts";
 
-/** Repositories one request can change. Provisional until #121 measures it. */
+/** Bounds measured in docs/mcp-limits.md. */
 export const batchLimit = 500;
+export const linkLimit = 1000;
+
+const batchSize = `At most ${linkLimit} tag assignments and ${batchTagLimit} distinct tags per batch.`;
 
 const batchLimitError = `Change at most ${batchLimit} repositories per call.`;
 
@@ -36,7 +40,7 @@ const selection = z.strictObject({
     .max(batchLimit, batchLimitError)
     .optional()
     .describe(
-      `Up to ${batchLimit} repositories, each with its own tags. Choose one of assignments, repositories, filters or continuation.`
+      `Up to ${batchLimit} repositories, each with its own tags. ${batchSize} Choose one of assignments, repositories, filters or continuation.`
     ),
   repositories: z
     .array(repositoryReferenceSchema)
@@ -52,7 +56,7 @@ const selection = z.strictObject({
   tags: tagsSchema
     .optional()
     .describe(
-      "1 to 20 tags by ID or name for all repositories or filters. Not used with assignments."
+      `1 to 20 tags by ID or name for all repositories or filters. ${batchSize} Not used with assignments.`
     ),
   continuation: z
     .string()
@@ -277,6 +281,17 @@ export async function planAssignments(
 
       tagIds.add(tag.id);
     }
+  }
+
+  // The filter charge reserves at most one full batch. Check the actual
+  // links after resolving equivalent spellings and duplicate references.
+  if (
+    [...targets.values()].reduce((sum, ids) => sum + ids.size, 0) > linkLimit
+  ) {
+    throw new ToolError(
+      "invalid_input",
+      `A batch can request at most ${linkLimit} tag assignments. Narrow the selection or send fewer tags.`
+    );
   }
 
   return {

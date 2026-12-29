@@ -5,6 +5,8 @@ import { localDatabaseId } from "./src/config/local-d1.ts";
 import {
   agentLimitsSchema,
   defaultReadLimits,
+  defaultWriteLimits,
+  writeLimitsSchema,
 } from "./src/config/mcp-limits.ts";
 import * as entrypoint from "./src/server.ts" with { type: "cf-worker" };
 import * as maintenance from "./src/server/maintenance.ts" with { type: "cf-worker" };
@@ -21,6 +23,12 @@ const readLimits = agentLimitsSchema.parse(
   process.env.HOSHINO_MCP_READ_LIMITS
     ? JSON.parse(process.env.HOSHINO_MCP_READ_LIMITS)
     : defaultReadLimits
+);
+
+const writeLimits = writeLimitsSchema.parse(
+  process.env.HOSHINO_MCP_WRITE_LIMITS
+    ? JSON.parse(process.env.HOSHINO_MCP_WRITE_LIMITS)
+    : defaultWriteLimits
 );
 
 // What production lets agents do. A name of its own keeps a development shell
@@ -73,6 +81,7 @@ export default defineConfig(({ mode }) => ({
         mode !== "production" &&
         process.env.HOSHINO_MCP_WRITES === "1" &&
         bindings.text("1"),
+      HOSHINO_MCP_WRITE_LIMITS: bindings.json(writeLimits),
       HOSHINO_MCP_READ_LIMITS: bindings.json(readLimits),
       BETTER_AUTH_URL: bindings.secret(),
       BETTER_AUTH_SECRET: bindings.secret(),

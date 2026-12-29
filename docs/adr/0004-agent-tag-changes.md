@@ -8,7 +8,9 @@ status: accepted
 
 ## Batch changes
 
-A batch selects repositories by explicit IDs or a filter selection. Hoshino fixes the targets before writing because adding a tag to the first page of untagged repositories changes which repositories appear on the next page. The initial limit is 500 repositories per batch, pending performance testing on Workers Free and D1.
+A batch selects repositories by explicit IDs or a filter selection. Hoshino fixes the targets before writing because adding a tag to the first page of untagged repositories changes which repositories appear on the next page. [Local measurements](../mcp-limits.md#write-costs) support retaining 500 repositories for testing with additional ceilings of 1,000 assignments, 100 distinct tags and 128 KiB per write. The number of assignments drives database writes and the number of distinct tags drives the size of Activity. Deployed CPU and shared capacity remain release checks.
+
+The Worker reserves [write budgets](../mcp-limits.md#write-limits) atomically for the user and the connection before dispatch. A refusal cannot create a receipt or advance a selection. Costs depend on the request and fixed bounds so a throttled client cannot infer the number of hidden repositories. Owner confirmation and undo remain independent of agent budgets.
 
 A filter selection for a write needs at least one filter and no blank ones. A search treats an empty selection as the whole library, but a write is more often a mistake there: an agent that drops or misreads a filter would change everything without an error. An agent that does mean everything can filter by visibility.
 

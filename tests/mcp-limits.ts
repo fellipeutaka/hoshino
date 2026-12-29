@@ -8,7 +8,17 @@ import { z } from "zod";
 
 import type { AgentLimits } from "#/config/mcp-limits.ts";
 
+import {
+  changeBatch,
+  changeBatchError,
+  continuationOf,
+  taggedLibrary,
+  previewBatch,
+  tagsOn,
+} from "./fixtures/agent-assignments.ts";
+import { requestRename } from "./fixtures/agent-confirmations.ts";
 import { starred, startLibraryWorker } from "./fixtures/agent-library.ts";
+import { createTag, manage, openActivity } from "./fixtures/agent-tags.ts";
 import { signIn } from "./fixtures/app-session.ts";
 import { syncCooldownSeconds } from "./fixtures/app-worker.ts";
 import { secondGithub } from "./fixtures/github-oauth.ts";
@@ -24,6 +34,7 @@ import {
   signInBrowser,
   startAgentWorker,
 } from "./fixtures/mcp-client.ts";
+import type { JsonObject } from "./fixtures/mcp-client.ts";
 
 const tool = { name: "get_library_summary", arguments: {} };
 
@@ -214,23 +225,26 @@ void test("a refused repository lookup never reaches the library", async (t) => 
   assert.equal(isError, true);
 });
 
-void test("reading the library uses a budget of rows that grows with its size", async (t) => {
+void test("hidden repositories cannot change when a reader gets a 429", async (t) => {
   const day = 86_400;
 
   const { app, alice, bob } = await startLibraryWorker(t, {
     readLimits: {
       connection: [
         { requests: 100, seconds: day },
-        { rows: 6500, seconds: day },
+        { rows: 30_500, seconds: day },
       ],
-      user: [{ rows: 9500, seconds: day }],
+      user: [{ rows: 45_500, seconds: day }],
     },
   });
 
   const small = await alice(starred(1, "acme/rocket"));
 
   const large = await bob(
-    ...Array.from({ length: 2001 }, (_, id) => starred(id + 1, `acme/r${id}`))
+    starred(1, "acme/rocket"),
+    ...Array.from({ length: 2000 }, (_, id) =>
+      starred(id + 2, `hidden/r${id}`, { private: true, visibility: "private" })
+    )
   );
 
   const status = async (token: string, name: string, args = {}) => {
@@ -254,7 +268,7 @@ void test("reading the library uses a budget of rows that grows with its size", 
     return responses;
   };
 
-  // Up to 1,000 repositories cost the same, so small libraries stay unknown.
+  // Six passes at the fixed 5,000-row reference size.
   const [first, second] = [await small.connect(), await small.connect()];
   assert.deepEqual(await summarize(first, 7), [
     ...Array.from({ length: 6 }, () => 200),
@@ -267,9 +281,12 @@ void test("reading the library uses a budget of rows that grows with its size", 
   // The connections of one user share a second budget.
   assert.deepEqual(await summarize(second, 4), [200, 200, 200, 429]);
 
-  // This library has three times as much to read.
+  // The same public library plus 2,000 inaccessible repositories.
   const reader = await large.connect();
-  assert.deepEqual(await summarize(reader, 3), [200, 200, 429]);
+  assert.deepEqual(
+    await summarize(reader, 7),
+    [200, 200, 200, 200, 200, 200, 429]
+  );
 
   // A text search may read it twice, so it no longer fits either.
   const search = { filters: { search: "rocket" } };
@@ -422,4 +439,379 @@ void test("the log counts requests without saying whose they are", async (t) => 
       }),
     ]);
   });
+});
+
+void test("concurrent writes share the owner's budget independently of reads and other owners", async (t) => {
+  const { app, alice, bob } = await startLibraryWorker(t, {
+    writes: true,
+    readLimits: {
+      connection: [{ requests: 1, seconds: 60 }],
+      user: [{ requests: 2, seconds: 60 }],
+    },
+    writeLimits: {
+      connection: [{ unit: "requests", limit: 2, seconds: 60 }],
+      user: [{ unit: "requests", limit: 3, seconds: 60 }],
+    },
+  });
+
+  const owner = await alice();
+  const other = await bob();
+  const page = await openActivity(app);
+  const first = await owner.connect(manage);
+  const second = await owner.connect(manage);
+  const elsewhere = await other.connect(manage);
+  await resultOf(await callMcp(app, first, { tool }));
+  await waitOf(await callMcp(app, first, { tool }));
+
+  const write = async (token: string, name: string) =>
+    await callMcp(app, token, {
+      tool: { name: "create_tag", arguments: { name, idempotencyKey: name } },
+    });
+
+  await createTag(app, first, "First");
+  await createTag(app, first, "Second");
+  await waitOf(await write(first, "Blocked"));
+  const third = await owner.connect(manage);
+  const racing = await Promise.all([write(second, "A"), write(third, "B")]);
+  assert.deepEqual(statusesOf(racing), [200, 429]);
+  const accepted = racing[0].status === 200 ? "A" : "B";
+  const tags = await owner.rpc.tags.list();
+
+  assert.deepEqual(tags.map(({ name }) => name).toSorted(), [
+    accepted,
+    "First",
+    "Second",
+  ]);
+  assert.equal(await page.countChanges(), 3);
+
+  await resultOf(await callMcp(app, second, { tool }));
+  await createTag(app, elsewhere, "Mine");
+  const otherTags = await other.rpc.tags.list();
+  assert.equal(otherTags.length, 1);
+});
+
+void test("a refused batch spends no other budget and the same key works after the wait", async (t) => {
+  const { app, alice } = await startLibraryWorker(t, {
+    writes: true,
+    writeLimits: {
+      connection: [{ unit: "links", limit: 5, seconds: 2 }],
+      user: [{ unit: "repositories", limit: 5, seconds: 60 }],
+    },
+  });
+
+  const owner = await alice(starred(1, "org/one"), starred(2, "org/two"));
+  const token = await owner.connect(manage);
+  const page = await openActivity(app);
+  await changeBatch(app, token, "assign_tags", {
+    assignments: [
+      { repository: 1, tags: ["A", "B"] },
+      { repository: 2, tags: ["B"] },
+    ],
+    createMissingTags: true,
+  });
+
+  const selection = { repositories: [1, 2], tags: ["A", "B"] };
+
+  const remove = async () =>
+    await callMcp(app, token, {
+      tool: {
+        name: "unassign_tags",
+        arguments: { ...selection, idempotencyKey: "remove" },
+      },
+    });
+
+  const wait = await waitOf(await remove());
+  assert.ok(wait <= 2);
+  assert.deepEqual(await tagsOn(owner.rpc, 1), ["A", "B"]);
+  assert.equal(await page.countChanges(), 1);
+  // One repository still fits in both budgets.
+  await changeBatch(app, token, "assign_tags", {
+    repositories: [2],
+    tags: ["A"],
+  });
+
+  await setTimeout(wait * 1000);
+
+  const result = await changeBatch(
+    app,
+    token,
+    "unassign_tags",
+    selection,
+    "remove"
+  );
+
+  assert.equal(result.changed, 2);
+  assert.deepEqual(await tagsOn(owner.rpc, 1), []);
+  assert.equal(await page.countChanges(), 3);
+
+  const refused = await callMcp(app, token, {
+    tool: {
+      name: "assign_tags",
+      arguments: { repositories: [1], tags: ["A"], idempotencyKey: "blocked" },
+    },
+  });
+
+  assert.ok((await waitOf(refused)) > 2);
+});
+
+void test("writes count UTF-8 bytes of the whole request and reject a body that can never fit", async (t) => {
+  const { app, alice } = await startLibraryWorker(t, {
+    writes: true,
+    writeLimits: {
+      connection: [{ unit: "bytes", limit: 380, seconds: 60 }],
+      user: [{ unit: "requests", limit: 5, seconds: 60 }],
+    },
+  });
+
+  const owner = await alice();
+  const token = await owner.connect(manage);
+
+  const send = async (name: string, idempotencyKey: string) =>
+    await callMcp(app, token, {
+      tool: { name: "create_tag", arguments: { name, idempotencyKey } },
+    });
+
+  const huge = await send("界".repeat(50), "界".repeat(100));
+  assert.equal(huge.status, 413);
+  assert.match(await huge.text(), /bytes/u);
+  const tag = "界".repeat(48);
+  await createTag(app, token, tag, "wide");
+  await waitOf(await send("ascii", "second"));
+  const tags = await owner.rpc.tags.list();
+
+  assert.deepEqual(
+    tags.map(({ name }) => name),
+    [tag]
+  );
+});
+
+void test("rename and deletion requests share a budget, while status checks and unrelated writes still work", async (t) => {
+  const { app, alice } = await startLibraryWorker(t, {
+    writes: true,
+    writeLimits: {
+      connection: [{ unit: "confirmations", limit: 1, seconds: 900 }],
+      user: [{ unit: "confirmations", limit: 2, seconds: 900 }],
+    },
+  });
+
+  const owner = await alice();
+  const token = await owner.connect(manage);
+  await owner.rpc.tags.create({ name: "Draft" });
+
+  const { confirmationId } = await requestRename(
+    app,
+    token,
+    "Draft",
+    "Published"
+  );
+
+  const remove = async (agent: string) =>
+    await callMcp(app, agent, {
+      tool: {
+        name: "delete_tag",
+        arguments: { tag: "Draft", idempotencyKey: "delete" },
+      },
+    });
+
+  await waitOf(await remove(token));
+
+  const pending = await callTool(app, token, "get_confirmation_status", {
+    confirmationId,
+  });
+
+  assert.equal(pending.body.status, "pending_confirmation");
+  await createTag(app, token, "New");
+  const other = await resultOf(await remove(await owner.connect(manage)));
+  assert.partialDeepStrictEqual(other, {
+    structuredContent: { status: "pending_confirmation" },
+  });
+  await waitOf(await remove(await owner.connect(manage)));
+});
+
+void test("the Worker accepts 500 repositories with two tags and refuses larger work before any edits", async (t) => {
+  const { app, alice } = await startLibraryWorker(t, { writes: true });
+  const repositories = Array.from({ length: 500 }, (_, index) => index + 1);
+
+  const owner = await alice(
+    ...repositories.map((id) => starred(id, `org/r${id}`))
+  );
+
+  const token = await owner.connect(manage);
+
+  const send = async (tags: string[]) =>
+    await callMcp(app, token, {
+      tool: {
+        name: "assign_tags",
+        arguments: {
+          repositories,
+          tags,
+          createMissingTags: true,
+          idempotencyKey: "apply",
+        },
+      },
+    });
+
+  const tooMany = await send(["A", "B", "C"]);
+  assert.equal(tooMany.status, 413);
+  assert.match(await tooMany.text(), /1000/u);
+  const tooBig = await send(["界".repeat(44_000)]);
+  assert.equal(tooBig.status, 413);
+  assert.match(await tooBig.text(), /131072/u);
+  assert.deepEqual(await owner.rpc.tags.list(), []);
+
+  const rejected = await changeBatchError(app, token, "assign_tags", {
+    filters: { visibility: "public" },
+    tags: ["A", "B", "C"],
+    createMissingTags: true,
+  });
+
+  assert.equal(rejected.code, "invalid_input");
+  assert.match(rejected.message, /1000/u);
+  assert.deepEqual(await owner.rpc.tags.list(), []);
+  const result = await resultOf(await send(["A", "B"]));
+  assert.partialDeepStrictEqual(result, {
+    structuredContent: { matched: 500, changed: 500 },
+  });
+});
+
+void test("previewing the same filter again costs another full batch without spending the apply budget", async (t) => {
+  const { app, alice } = await startLibraryWorker(t, {
+    writes: true,
+    writeLimits: {
+      connection: [{ unit: "previewLinks", limit: 1500, seconds: 300 }],
+      user: [{ unit: "links", limit: 1000, seconds: 60 }],
+    },
+  });
+
+  const owner = await alice(starred(1, "org/repo"));
+  const token = await owner.connect(manage);
+
+  const selection = {
+    filters: { untagged: true },
+    tags: ["A", "B"],
+    createMissingTags: true,
+  };
+
+  const { preview } = await previewBatch(app, token, "assign_tags", selection);
+  await waitOf(
+    await callMcp(app, token, {
+      tool: { name: "assign_tags", arguments: { ...selection, dryRun: true } },
+    })
+  );
+  assert.deepEqual(await owner.rpc.tags.list(), []);
+  await changeBatch(app, token, "assign_tags", { previewId: preview.id });
+  assert.deepEqual(await tagsOn(owner.rpc, 1), ["A", "B"]);
+});
+
+void test("repeating previews is limited and a refused continuation leaves progress and history alone", async (t) => {
+  const { app, alice } = await startLibraryWorker(t, {
+    writes: true,
+    writeLimits: {
+      connection: [{ unit: "previews", limit: 1, seconds: 60 }],
+      user: [{ unit: "links", limit: 1000, seconds: 3 }],
+    },
+  });
+
+  const owner = await alice(
+    ...Array.from({ length: 501 }, (_, i) => starred(i + 1, `org/r${i}`))
+  );
+
+  const page = await openActivity(app);
+  const token = await owner.connect(manage);
+
+  const send = async (args: JsonObject) =>
+    await callMcp(app, token, {
+      tool: { name: "assign_tags", arguments: args },
+    });
+
+  const selection = {
+    filters: { untagged: true },
+    tags: ["New"],
+    createMissingTags: true,
+  };
+
+  const { preview } = await previewBatch(app, token, "assign_tags", selection);
+  await waitOf(await send({ ...selection, dryRun: true }));
+  assert.deepEqual(await owner.rpc.tags.list(), []);
+
+  const first = await changeBatch(app, token, "assign_tags", {
+    previewId: preview.id,
+  });
+
+  const next = { continuation: continuationOf(first) };
+  const wait = await waitOf(await send({ ...next, idempotencyKey: "last" }));
+  assert.ok(wait <= 3);
+  assert.equal(await page.countChanges(), 1);
+  const before = await taggedLibrary(owner.rpc);
+  assert.equal(Object.values(before).filter((tags) => !tags.length).length, 1);
+  await setTimeout(wait * 1000);
+  const last = await changeBatch(app, token, "assign_tags", next, "last");
+  assert.equal(last.changed, 1);
+  assert.equal(last.progress?.completed, 501);
+  assert.equal(await page.countChanges(), 2);
+});
+
+void test("creation of missing tags shares the catalog budget with create_tag", async (t) => {
+  const { app, alice } = await startLibraryWorker(t, {
+    writes: true,
+    writeLimits: {
+      connection: [{ unit: "newTags", limit: 3, seconds: 60 }],
+      user: [{ unit: "requests", limit: 10, seconds: 60 }],
+    },
+  });
+
+  const owner = await alice(starred(1, "org/repo"));
+  const token = await owner.connect(manage);
+  await createTag(app, token, "First");
+  await changeBatch(app, token, "assign_tags", {
+    repositories: [1],
+    tags: ["Second", "Third"],
+    createMissingTags: true,
+  });
+  await waitOf(
+    await callMcp(app, token, {
+      tool: {
+        name: "create_tag",
+        arguments: { name: "Fourth", idempotencyKey: "fourth" },
+      },
+    })
+  );
+  await changeBatch(app, token, "assign_tags", {
+    repositories: [1],
+    tags: ["First"],
+  });
+  assert.deepEqual(await tagsOn(owner.rpc, 1), ["First", "Second", "Third"]);
+});
+
+void test("one batch can record 100 distinct existing tags in Activity, but no more", async (t) => {
+  const { app, alice } = await startLibraryWorker(t, { writes: true });
+  const owner = await alice(starred(1, "org/repo"));
+  const token = await owner.connect(manage);
+  const page = await openActivity(app);
+
+  const assignments = Array.from({ length: 5 }, (_, i) => ({
+    repository: 1,
+    tags: Array.from({ length: 20 }, (__, j) => `T${i}-${j}`),
+  }));
+
+  await changeBatch(app, token, "assign_tags", {
+    assignments,
+    createMissingTags: true,
+  });
+  await owner.rpc.tags.create({ name: "Extra" });
+
+  const tooMany = await changeBatchError(app, token, "unassign_tags", {
+    assignments: [...assignments, { repository: 1, tags: ["Extra"] }],
+  });
+
+  assert.equal(tooMany.code, "invalid_input");
+  assert.match(tooMany.message, /100 distinct tags/u);
+  assert.equal(await page.countChanges(), 1);
+
+  const removal = await changeBatch(app, token, "unassign_tags", {
+    assignments,
+  });
+
+  assert.equal(removal.changed, 1);
+  assert.deepEqual(await tagsOn(owner.rpc, 1), []);
 });

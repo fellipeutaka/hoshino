@@ -11,8 +11,8 @@ import { enabledPermissions } from "../scopes.ts";
 import type { Permission } from "../scopes.ts";
 import { permissionRequired, ToolError } from "./tool-error.ts";
 
-/** Arguments of a call before a tool checks them. */
-type Json = z.infer<ReturnType<typeof z.json>>;
+/** A JSON object received before the tool validates its own arguments. */
+export const toolArguments = z.record(z.string(), z.unknown());
 
 /** The most D1 rows a call may read, apart from unusual libraries. */
 export interface ReadCost {
@@ -29,7 +29,7 @@ interface ToolDefinition<
   name: string;
   title: string;
   description: string;
-  annotations: ToolAnnotations;
+  annotations: ToolAnnotations & { readOnlyHint: boolean };
   /** Hide the tool while this is disabled and refuse connections without it. */
   permission?: Permission;
   /** Use a strict object, so a misspelled argument is not silently ignored. */
@@ -89,7 +89,10 @@ export function defineTool<
   run,
   ...details
 }: ToolDefinition<Input, Output>) {
-  function costOf(args: Json, connection: AgentConnection) {
+  function costOf(
+    args: z.infer<typeof toolArguments>,
+    connection: AgentConnection
+  ) {
     const parsed = input.safeParse(args);
 
     // Invalid arguments are refused before anything is read.
@@ -144,5 +147,10 @@ export function defineTool<
     );
   }
 
-  return { name, costOf, register };
+  return {
+    name,
+    costOf,
+    register,
+    writes: !details.annotations.readOnlyHint,
+  };
 }

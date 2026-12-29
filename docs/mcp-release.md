@@ -10,7 +10,7 @@
 | `HOSHINO_MCP_RELEASE=read` | Authorization and the [five read tools](mcp.md#reading-the-library) |
 | Any other release value | Configuration fails |
 
-The development flags `HOSHINO_MCP=1` and `HOSHINO_MCP_WRITES=1` are ignored by production builds. We inspected the generated Worker configuration with the read release and the development write switch together. It bound only read access and the [read budgets](mcp-limits.md). A production build cannot enable writes.
+The development flags `HOSHINO_MCP=1` and `HOSHINO_MCP_WRITES=1` are ignored by production builds. We inspected the generated Worker configuration with the read release and the development write switch together. It enabled only read access. Both [budget configurations](mcp-limits.md) are bound to the Worker. A production build cannot enable writes. [Write load measurements](mcp-limits.md#write-costs) identify additional blockers for a future release.
 
 ## Reproduce locally
 

@@ -175,8 +175,7 @@ export const syncOutcome = sqliteTable("sync_outcome", {
   }).notNull(),
   lastSyncedAt: timestamp("last_synced_at").notNull(),
   lastCompleteSyncAt: timestamp("last_complete_sync_at"),
-  // Active repositories after that sync, whatever their visibility. Tells what
-  // reading the library costs. Null until a sync records it.
+  // Legacy nullable column from 0012. Refusals must never depend on it.
   repositoryCount: integer("repository_count"),
 });
 

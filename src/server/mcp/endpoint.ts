@@ -6,11 +6,7 @@ import {
   requireBearerAuth,
 } from "@modelcontextprotocol/server";
 
-import {
-  connectionSchema,
-  librarySchema,
-  verifyAccessToken,
-} from "./access.ts";
+import { connectionSchema, verifyAccessToken } from "./access.ts";
 import { recordUse } from "./connections.ts";
 import { limitResponse } from "./limits.ts";
 import { basePermission, enabledPermissions } from "./scopes.ts";
@@ -70,11 +66,7 @@ export async function mcpResponse(request: Request) {
 
   const connection = connectionSchema.parse(authInfo.extra);
 
-  const refused = await limitResponse(
-    request,
-    connection,
-    librarySchema.parse(authInfo.extra)
-  );
+  const refused = await limitResponse(request, connection);
 
   if (refused) {
     return refused;

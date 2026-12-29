@@ -40,7 +40,6 @@ async function createLibrary(dense = false) {
     userId,
     lastSyncStatus: "complete",
     lastSyncedAt: new Date(now),
-    repositoryCount: size,
   });
   await db.insert(userTag).values(
     tagNames.map((name) => ({

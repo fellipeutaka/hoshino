@@ -92,3 +92,7 @@ A count alone cannot identify a change. A manual sync or another edit can exchan
 ### BR-009: A continuation keeps the original selection
 
 [Issue #118](https://github.com/fellipeutaka/hoshino/issues/118) covers changes that span several batches. Only the original connection and tool can resume a selection, for 24 hours. Each batch must still have access to every target it changes. If any target is unavailable, reject the whole batch without identifying it or advancing progress. Never add, replace or skip repositories. Retrying with the same key returns the same result. Earlier batches stay committed and can be undone individually.
+
+### BR-010: Agent limits preserve privacy and batch progress
+
+[Issue #121](https://github.com/fellipeutaka/hoshino/issues/121) separates [read and write allowances](mcp-limits.md) for each connection and its owner. Reserve every applicable allowance together. An HTTP 429 gives a retry time and leaves usage, pending actions, previews, history and progress unchanged. Never vary the charge with hidden library size or the impact of an owner confirmation. The owner can still review and undo changes.

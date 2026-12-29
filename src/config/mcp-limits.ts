@@ -35,3 +35,63 @@ export const defaultReadLimits: AgentLimits = {
     { rows: 1_000_000, seconds: 86_400 },
   ],
 };
+
+const writeBudgets = z
+  .array(
+    z.strictObject({
+      unit: z.enum([
+        "requests",
+        "previews",
+        "previewLinks",
+        "confirmations",
+        "bytes",
+        "links",
+        "newTags",
+        "repositories",
+      ]),
+      limit: z.int().positive(),
+      seconds,
+    })
+  )
+  .nonempty()
+  .refine(
+    (entries) =>
+      new Set(
+        entries.map(({ unit, seconds: duration }) => `${unit}:${duration}`)
+      ).size === entries.length,
+    "Use each unit and window only once per scope."
+  );
+
+export const writeLimitsSchema = z.strictObject({
+  connection: writeBudgets,
+  user: writeBudgets,
+});
+
+export type WriteLimits = z.infer<typeof writeLimitsSchema>;
+
+export const defaultWriteLimits: WriteLimits = {
+  connection: [
+    { unit: "requests", limit: 60, seconds: 60 },
+    { unit: "requests", limit: 120, seconds: 86_400 },
+    { unit: "repositories", limit: 10_000, seconds: 86_400 },
+    { unit: "confirmations", limit: 10, seconds: 900 },
+    { unit: "confirmations", limit: 12, seconds: 86_400 },
+    { unit: "bytes", limit: 524_288, seconds: 60 },
+    { unit: "previews", limit: 10, seconds: 300 },
+    { unit: "previewLinks", limit: 8000, seconds: 86_400 },
+    { unit: "newTags", limit: 800, seconds: 86_400 },
+    { unit: "links", limit: 8000, seconds: 86_400 },
+  ],
+  user: [
+    { unit: "requests", limit: 90, seconds: 60 },
+    { unit: "requests", limit: 180, seconds: 86_400 },
+    { unit: "repositories", limit: 15_000, seconds: 86_400 },
+    { unit: "confirmations", limit: 15, seconds: 900 },
+    { unit: "confirmations", limit: 20, seconds: 86_400 },
+    { unit: "bytes", limit: 786_432, seconds: 60 },
+    { unit: "previews", limit: 15, seconds: 300 },
+    { unit: "previewLinks", limit: 10_000, seconds: 86_400 },
+    { unit: "newTags", limit: 1000, seconds: 86_400 },
+    { unit: "links", limit: 10_000, seconds: 86_400 },
+  ],
+};

@@ -53,10 +53,10 @@ export async function findTags(
 }
 
 /**
- * Tags one request can create. Keeps a misread request from flooding the
- * catalog, and the list inside one D1 parameter.
+ * Distinct tags in one batch. Activity loads their names for every change on
+ * the page. The same limit bounds how many new tags a request can create.
  */
-const newTagLimit = 100;
+export const batchTagLimit = 100;
 
 /**
  * Find each referenced tag or, with `createMissing`, plan a new one for its
@@ -108,10 +108,18 @@ export async function findOrPlanTags(
     tags.set(reference, tag);
   }
 
-  if (newTags.size > newTagLimit) {
+  if (newTags.size > batchTagLimit) {
     throw new ToolError(
       "invalid_input",
-      `Create at most ${newTagLimit} tags per call. This request needs ${newTags.size} new ones.`
+      `Create at most ${batchTagLimit} tags per call. This request needs ${newTags.size} new ones.`
+    );
+  }
+
+  // Revisions are keyed by ID, so alternate spellings count once.
+  if (revisions.size + newTags.size > batchTagLimit) {
+    throw new ToolError(
+      "invalid_input",
+      `Use at most ${batchTagLimit} distinct tags per batch, including existing tags.`
     );
   }
 

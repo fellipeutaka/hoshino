@@ -7,8 +7,8 @@ import { Miniflare, Response as WorkerResponse } from "miniflare";
 import type { MiniflareOptions, Request as WorkerRequest } from "miniflare";
 import { z } from "zod";
 
-import { defaultReadLimits } from "#/config/mcp-limits.ts";
-import type { AgentLimits } from "#/config/mcp-limits.ts";
+import { defaultReadLimits, defaultWriteLimits } from "#/config/mcp-limits.ts";
+import type { AgentLimits, WriteLimits } from "#/config/mcp-limits.ts";
 
 import { githubIdentity, githubOAuthPayload } from "./github-oauth.ts";
 import { githubStarredRepo } from "./github-stars.ts";
@@ -92,6 +92,7 @@ export interface AgentOptions {
   writes?: boolean;
   /** Read budgets, defaulting to those of a real build. */
   readLimits?: AgentLimits;
+  writeLimits?: WriteLimits;
   /** Receive what the Worker logs. */
   onLog?: (message: string) => void;
 }
@@ -105,6 +106,7 @@ export function workerOptions(
     mcp = false,
     writes = false,
     readLimits = defaultReadLimits,
+    writeLimits = defaultWriteLimits,
     onLog,
   }: AgentOptions = {}
 ): MiniflareOptions {
@@ -154,6 +156,7 @@ export function workerOptions(
             },
             HOSHINO_MCP: { type: "text", value: mcp ? "1" : "0" },
             HOSHINO_MCP_WRITES: { type: "text", value: writes ? "1" : "0" },
+            HOSHINO_MCP_WRITE_LIMITS: { type: "json", value: writeLimits },
             HOSHINO_MCP_READ_LIMITS: { type: "json", value: readLimits },
             GITHUB_CLIENT_ID: { type: "text", value: "test-client" },
             GITHUB_CLIENT_SECRET: { type: "text", value: "test-secret" },

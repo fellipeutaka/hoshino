@@ -223,7 +223,7 @@ void test("a change that fails halfway leaves nothing behind", async (t) => {
 
   // The complete log: no names, keys, tokens or database errors.
   const accepted =
-    "{ event: 'mcp_request', budget: 'read', outcome: 'accepted' }";
+    "{ event: 'mcp_request', budget: 'write', outcome: 'accepted' }";
 
   await eventually(() => {
     assert.deepEqual(logs, [
