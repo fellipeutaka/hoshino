@@ -173,6 +173,16 @@ export function workerOptions(
 const migrations = await readD1Migrations("./drizzle");
 const migrationQueries = migrations.flatMap(({ queries }) => queries);
 
+const clients = new WeakMap<Miniflare, () => Promise<void>>();
+
+/**
+ * Stop a client before its Worker goes away. Hooks run in the order they were
+ * added, so one of its own would come too late for requests still under way.
+ */
+export function stopBeforeWorker(app: Miniflare, stop: () => Promise<void>) {
+  clients.set(app, stop);
+}
+
 export async function startWorker(
   origin: string,
   context: TestContext | typeof test = test,
@@ -182,6 +192,7 @@ export async function startWorker(
 ) {
   const app = new Miniflare(workerOptions(origin, star, github, options));
   context.after(async () => {
+    await clients.get(app)?.();
     await app.dispose();
   });
 
