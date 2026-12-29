@@ -75,13 +75,15 @@ Measured locally on December 29, 2026 with synthetic data. The storage and D1 fi
 
 The first request of a new longest window writes three rows and sets an alarm, which Cloudflare bills as one more.
 
-`pnpm run measure:mcp` sent 1,000 requests of each kind, 10 at a time, in two runs. All were answered as expected. The CPU time covers all of workerd, including its local D1 and AuthStorage, so it is not a Cloudflare measurement.
+`pnpm run measure:mcp` sends 1,000 requests of each kind, 10 at a time. All six runs answered every request as expected. The machine has 8 cores and was shared with other work. Its load average was about 6 in the two quiet runs and 11 to 19 around the four busy ones, which also slowed the requests with an invalid token.
 
-| Request       | CPU            | Median     | 99th percentile |
-| ------------- | -------------- | ---------- | --------------- |
-| Accepted      | 1.20 – 1.26 ms | 10 – 11 ms | 25 – 35 ms      |
-| Throttled     | 1.10 – 1.18 ms | 10 – 11 ms | 16 – 17 ms      |
-| Invalid token | 1.01 – 1.10 ms | 10 – 11 ms | 14 – 17 ms      |
+| Request | CPU, quiet | CPU, busy | Median, quiet | Median, busy |
+| --- | --- | --- | --- | --- |
+| Accepted | 1.20 – 1.26 ms | 1.70 – 3.00 ms | 10 – 11 ms | 14 – 38 ms |
+| Throttled | 1.10 – 1.18 ms | 1.70 – 2.92 ms | 10 – 11 ms | 16 – 39 ms |
+| Invalid token | 1.01 – 1.10 ms | 1.34 – 2.12 ms | 10 – 11 ms | 13 – 21 ms |
+
+The CPU time covers all of workerd, including its local D1 and AuthStorage. It is not a Cloudflare measurement and cannot confirm the 10 ms limit of Workers Free.
 
 ### Library reads
 
