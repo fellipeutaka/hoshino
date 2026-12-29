@@ -46,11 +46,14 @@ function authorizeRequest(request: Request) {
 
 /** Answer agent requests, or return null for the web app to handle. */
 export async function agentAccessResponse(request: Request) {
-  if (env.HOSHINO_MCP !== "1") {
-    return null;
-  }
-
   const { pathname } = new URL(request.url);
+
+  if (env.HOSHINO_MCP !== "1") {
+    // The page router would answer 406, which reads like a protocol error.
+    return pathname === mcpResource.pathname
+      ? new Response(null, { status: 404 })
+      : null;
+  }
 
   if (pathname === mcpResource.pathname) {
     return await mcpResponse(request);
