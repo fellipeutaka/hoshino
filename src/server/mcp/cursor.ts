@@ -15,6 +15,8 @@ interface Search {
   sort: StarSort;
   /** The sync whose snapshot was read, or null when none is recorded. */
   syncedAt: Date | null;
+  /** GitHub IDs of all matches when tags select them, because tags can change. */
+  matches: number[] | null;
 }
 
 interface Cursor {
@@ -33,7 +35,7 @@ const payloadSchema = z.tuple([
 function invalidCursor() {
   return new ToolError(
     "invalid_cursor",
-    "This cursor does not continue this search. It works only for the connection, permissions, filters and sort that returned it, until the user syncs again. Search again without a cursor."
+    "This cursor does not continue this search. It works only for the connection, permissions, filters and sort that returned it, until the user syncs again or tag changes alter the matches of a tag filter. Search again without a cursor."
   );
 }
 
@@ -43,7 +45,7 @@ function invalidCursor() {
  */
 async function digestOf(
   { total, value, githubRepoId }: SearchPosition,
-  { connection, access, selection, sort, syncedAt }: Search
+  { connection, access, selection, sort, syncedAt, matches }: Search
 ) {
   const criteria = Object.entries(selection)
     .filter(([, selected]) => selected !== undefined)
@@ -62,6 +64,7 @@ async function digestOf(
         criteria,
         sort,
         syncedAt?.getTime() ?? null,
+        matches?.toSorted((a, b) => a - b) ?? null,
         total,
         value,
         githubRepoId,

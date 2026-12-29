@@ -1,6 +1,6 @@
 # Hoshino MCP tools
 
-This document describes the tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint, its [authorization](mcp-authorization.md), `get_star`, `list_filters` and `search_stars` work behind a disabled flag. `create_tag` needs a second one for writes. The other tools are still in design.
+This document describes the tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint, its [authorization](mcp-authorization.md), `get_star`, `list_filters`, `list_tags` and `search_stars` work behind a disabled flag. `create_tag`, `assign_tags` and `unassign_tags` need a second one for writes. The other tools are still in design.
 
 ## Reading the library
 
@@ -49,14 +49,37 @@ Every argument of `search_stars` is optional.
 | `search` | Text in the name or description, ignoring case. |
 | `ownerLogin` | The exact owner or organization. |
 | `languages` | Any of these primary languages. |
+| `tags` | Any of these tags, by ID or name. |
+| `untagged` | Repositories without tags. Accepts only `true`. |
 | `visibility` | `public` or `private`. |
 | `isFork`, `isSource`, `isTemplate`, `isArchived`, `isMirror`, `isSponsorable` | `true` requires the attribute and `false` excludes it. Unknown values match neither. |
 
 `sort` is `starred` (most recent first, the default), `stars-desc`, `stars-asc`, `created-desc` or `created-asc`. Repositories without a known creation date come last in both directions. The GitHub repository ID breaks ties in the direction of the sort.
 
-`list_filters` takes no arguments. It returns the `ownerLogin`, `languages` and `visibility` values found in the repositories this connection can read, and the names of the `attributes` that take `true` or `false`. Selecting an owner, name or language that is hidden gives the same empty page as one that does not exist.
+`list_filters` takes no arguments. It returns the `ownerLogin`, `languages` and `visibility` values found in the repositories this connection can read, and the names of the `attributes` that take `true` or `false`. With `tags:read` it also returns `tags`, the complete tag catalog. Selecting an owner, name or language that is hidden gives the same empty page as one that does not exist.
 
-Filtering by tag is not available yet. `search_stars` refuses tag filters with `invalid_input` and never ignores them. Asking for `private` without `stars:read:private` is refused with `permission_required`, because an empty page would suggest that the library has none.
+Asking for `private` without `stars:read:private` is refused with `permission_required`, because an empty page would suggest that the library has none.
+
+### Tags
+
+`list_tags` takes no arguments and returns `{ "tags": [{ "id": "...", "name": "..." }] }`. The catalog includes unused tags and tags assigned only to repositories this connection cannot read. Neither tool says how often a tag is used or that some of its assignments are hidden. Filtering by a tag with only hidden assignments gives the same empty page as an unused one.
+
+```json
+{
+  "filters": {
+    "tags": ["Frontend", "UI"],
+    "untagged": true,
+    "languages": ["TypeScript"]
+  }
+}
+```
+
+`tags` and `untagged` form one group. This example matches TypeScript repositories that have either tag or no tags at all.
+
+- **Names ignore case and surrounding spaces**, like the catalog itself. If a tag's name is the ID of another tag, the ID wins.
+- **A tag that does not resolve fails the whole search** with `tag_not_found`. `unknownTags` repeats the references that match nothing in the user's catalog. Another user's tags count as missing.
+- **An empty `tags` list and `untagged: false` are refused** with `invalid_input`, because an agent could mean something else by them than no filter.
+- **Without `tags:read`**, `list_tags`, `tags` and `untagged` are refused with `permission_required` before anything is looked up. The answer is the same whether a tag exists or not.
 
 ### Errors
 
@@ -73,6 +96,7 @@ Every tool reports errors as a result with `isError: true` and this JSON as text
 | `not_found` | Nothing this connection can read matches. Hidden, inactive and missing repositories give the same answer. |
 | `ambiguous_repository` | Several readable repositories have the name. `candidates` lists them in `compact` mode. |
 | `permission_required` | The request needs a permission the user has not granted to this connection. |
+| `tag_not_found` | Tags in the request match nothing in the user's catalog. `unknownTags` lists them. Requires `tags:read`. |
 | `tag_exists` | The user already has a tag with this name. `tag` has its ID and spelling. |
 | `idempotency_key_reused` | The connection already used this key for a different change. |
 | `internal_error` | Hoshino failed. The message never includes details of the failure. |
@@ -99,9 +123,24 @@ A cursor continues one search over one [sync snapshot](../CONTEXT.md). Following
 
 - the connection, its filters or its sort,
 - whether it can read private repositories,
-- the sync snapshot, because a sync can move repositories to a page the agent has already read.
+- the sync snapshot, because a sync can move repositories to a page the agent has already read,
+- with `tags` or `untagged`, the set of repositories that match all filters.
 
-Renewing a token, changing tags or changing tag permissions keeps a cursor valid. Tags in each page reflect the time of that page. Cursors have no time limit of their own.
+Renewing a token keeps a cursor valid. Without a tag filter, so does changing tags or tag permissions. Tags in each page reflect the time of that page. Cursors have no time limit of their own.
+
+#### Tags that change between pages
+
+A search by tag never skips a repository or reports an outdated `total` because of a tag edit. If an edit in the web app or by any agent makes a repository start or stop matching, the next page fails with `invalid_cursor`. Edits that leave the matches as they were keep the cursor valid:
+
+- renaming a tag that the agent selected by ID,
+- adding another tag to a repository that already matches,
+- any change to a repository that another filter excludes or that this connection cannot read. The cursor therefore never reveals such a change.
+
+A selected tag that was deleted, or renamed when the agent selected it by name, gives `tag_not_found`.
+
+**Tagging untagged repositories ends the search that found them.** Search again without a cursor after each change: the tagged repositories no longer match, so the first page has the next ones. Alternatively, read every page before the first change. For more than a page or two, prefer [`assign_tags` with a filter selection](#large-selections-and-retries) once it is available. It fixes the repositories before it writes, so its own changes cannot affect them.
+
+#### What a cursor grants
 
 A cursor grants nothing. Every page applies the current permissions, so a copied or edited cursor cannot reach a repository the connection cannot read. Treat it as opaque, because its format can change.
 
@@ -128,7 +167,7 @@ Writes require `tags:write`. Accept tag IDs or names and repository IDs or full 
 | `unassign_tags` | Remove selected assignments while preserving the tags in the catalog. |
 | `get_confirmation_status` | Check the outcome of a pending rename or deletion requested by this connection. |
 
-Assignment changes can target an explicit repository selection or a filter selection. A single [atomic batch](adr/0004-agent-tag-changes.md) can also specify different tags per repository. Missing tags are created only when `assign_tags` receives `createMissingTags: true`. The default is `false`. Assigning `frontend` reuses an existing `Frontend` tag with its spelling intact. An explicit `create_tag` call for the same name returns a conflict with the existing tag ID.
+Assignment changes can target an explicit repository selection or a filter selection. A single [atomic batch](adr/0004-agent-tag-changes.md) can also specify different tags per repository. So far, both tools take [one repository per call](#add-and-remove-tags). Missing tags are created only when `assign_tags` receives `createMissingTags: true`. The default is `false`. Assigning `frontend` reuses an existing `Frontend` tag with its spelling intact. An explicit `create_tag` call for the same name returns a conflict with the existing tag ID.
 
 ### Create a tag
 
@@ -146,6 +185,29 @@ The result has the new `tag` and an `operationId`, which identifies the change i
 Repeating the request with the same key returns the first result for 30 days, even if the user has since renamed, deleted or undone the tag. The key belongs to one connection and one exact request, including the spelling of the name. A failed request changes nothing and leaves its key free.
 
 The user can [review and undo](adr/0004-agent-tag-changes.md#recovery) the change at `/settings/connections` for 30 days. Agents cannot.
+
+### Add and remove tags
+
+`assign_tags` adds tags to a repository and `unassign_tags` removes them. Both take the same arguments and leave every other tag of the repository as it is.
+
+```json
+{
+  "assignments": [{ "repository": "honojs/hono", "tags": ["Backend", "edge"] }],
+  "idempotencyKey": "0b8f6f0e-6a55-4a0c-8f7e-0f3f3c1b2a9d"
+}
+```
+
+`assignments` has exactly one entry for now, with 1 to 20 `tags`. Batches, filter selections, `createMissingTags` and `dryRun` are not available yet and are refused with `invalid_input`. The repository is a GitHub ID or full name, as in `get_star`. Tags are IDs or [names](#tags).
+
+```json
+{ "matched": 1, "changed": 1, "unchanged": 0, "operationId": "..." }
+```
+
+The counts are repositories. One with some new and some existing tags counts as changed, and only the new ones become part of the change. If nothing changed, `operationId` is `null` and Activity has no entry.
+
+- **All or nothing:** if one tag or the repository does not resolve, nothing changes. The repository is checked first, so the answer for one the connection cannot read is always the same `not_found`.
+- **Checked again on commit:** if the repository was hidden, the tag deleted or a permission withdrawn in the meantime, the request fails and changes nothing.
+- **Retries** follow the same rules as [`create_tag`](#create-a-tag). A retry returns the first result even if the names no longer resolve, and it does not repeat a change the user has edited or undone since.
 
 ### Large selections and retries
 

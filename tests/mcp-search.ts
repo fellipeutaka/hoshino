@@ -175,20 +175,6 @@ void test("unsupported filters are errors and never widen a search", async (t) =
   const { connect } = await alice(...catalog);
   const token = await connect("stars:read tags:read");
 
-  const tagFilters: JsonObject[] = [
-    { tagIds: ["tag"] },
-    { tags: ["Space"] },
-    { includeUntagged: true },
-    { untagged: true, isFork: false },
-  ];
-
-  for (const filters of tagFilters) {
-    // oxlint-disable-next-line no-await-in-loop
-    const { code, message } = await searchError(app, token, { filters });
-    assert.equal(code, "invalid_input");
-    assert.match(message, /filtering by tag is not available yet/iu);
-  }
-
   const invalid: JsonObject[] = [
     { filters: { language: "Go" } },
     { filters: { isInternal: false } },

@@ -9,12 +9,13 @@ import {
 } from "#/server/tags/user-tag.ts";
 
 import { recordChange } from "../history.ts";
+import { tagSchema } from "../tags.ts";
 import { idempotencyKeySchema, writeOnce } from "../writes.ts";
 import { defineTool } from "./define-tool.ts";
 import { ToolError } from "./tool-error.ts";
 
 const output = z.object({
-  tag: z.object({ id: z.string(), name: z.string() }),
+  tag: tagSchema,
   operationId: z
     .string()
     .describe("Identifies this change in the user's Hoshino activity"),

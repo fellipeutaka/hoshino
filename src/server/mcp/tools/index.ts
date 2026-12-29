@@ -3,6 +3,7 @@ import { createTag } from "./create-tag.ts";
 import { getConnection } from "./get-connection.ts";
 import { getStar } from "./get-star.ts";
 import { listFilters } from "./list-filters.ts";
+import { listTags } from "./list-tags.ts";
 import { searchStarsTool } from "./search-stars.ts";
 import { unassignTags } from "./unassign-tags.ts";
 
@@ -11,6 +12,7 @@ export const tools = [
   getConnection,
   getStar,
   listFilters,
+  listTags,
   searchStarsTool,
   createTag,
   assignTags,
