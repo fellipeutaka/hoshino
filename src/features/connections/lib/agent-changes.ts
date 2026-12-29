@@ -15,6 +15,11 @@ export const assignments = (count: number) =>
 
 const shownNames = 5;
 
+/** A short heading already names every affected repository and tag. */
+export function hasMoreDetails({ repositories: { count }, tags }: AgentChange) {
+  return count > 1 || (count === 1 && tags.length > shownNames);
+}
+
 /** Name a few tags and count the rest, because a batch can have hundreds. */
 export function nameTags(names: string[]) {
   const shown = names.slice(0, shownNames).map((name) => `“${name}”`);

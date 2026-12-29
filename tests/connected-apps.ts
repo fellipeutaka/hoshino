@@ -7,6 +7,9 @@ import { ORPCError, safe } from "@orpc/client";
 import { Response as WorkerResponse } from "miniflare";
 import type { Miniflare, Request as WorkerRequest } from "miniflare";
 
+import { changeBatch } from "./fixtures/agent-assignments.ts";
+import { starred } from "./fixtures/agent-library.ts";
+import { manage, startTagWorker } from "./fixtures/agent-tags.ts";
 import { signIn } from "./fixtures/app-session.ts";
 import { startWorker, workerOptions } from "./fixtures/app-worker.ts";
 import { assertFits, local, openBrowser } from "./fixtures/browser.ts";
@@ -433,4 +436,40 @@ void test("a phone and keyboard can do everything without contacting GitHub", as
 
   assert.deepEqual(problems, []);
   assert.deepEqual(contacted, []);
+});
+
+void test("a keyboard can inspect every repository in a batch on a phone", async (t) => {
+  const ids = Array.from({ length: 51 }, (_, i) => i + 1);
+  const stars = ids.map((id) => starred(id, `acme/${"long".repeat(15)}-${id}`));
+  const { app, connect: authorize } = await startTagWorker(t, ...stars);
+  await changeBatch(app, await authorize(manage), "assign_tags", {
+    repositories: ids,
+    tags: ["Reading"],
+    createMissingTags: true,
+  });
+  await app.setOptions(
+    workerOptions(local, stars, undefined, { mcp: true, writes: true })
+  );
+  const { cookie } = await signIn(app, local);
+  const page = await openBrowser(t, app, cookie);
+  await page.goto(`${local}/settings/connections`);
+  await page.getByRole("button", { name: "Show repositories" }).press("Enter");
+  const list = page.getByRole("list", { name: "Changed repositories" });
+  const more = page.getByRole("button", { name: "Show more repositories" });
+  await more.waitFor();
+  assert.equal(await list.getByRole("listitem").count(), 50);
+  await more.press("Enter");
+  await list
+    .getByRole("listitem")
+    .nth(50)
+    .and(page.locator(":focus"))
+    .waitFor();
+  assert.equal(await list.getByRole("listitem").count(), 51);
+  assert.match(
+    (await page.locator(":focus").textContent()) ?? "",
+    /acme\/long.+Reading/u
+  );
+  await assertFits(page);
+  await page.getByRole("button", { name: "Hide repositories" }).press("Enter");
+  assert.equal(await list.count(), 0);
 });
