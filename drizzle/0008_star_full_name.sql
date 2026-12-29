@@ -1,0 +1,1 @@
+CREATE INDEX `star_user_fullName_idx` ON `star` (`user_id`,"full_name" collate nocase);

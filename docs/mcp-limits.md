@@ -92,7 +92,7 @@ D1 rows on a library of 5,000 repositories, half of them tagged. Search pages ha
 | Query | D1 rows read | Calls until the [5 million daily rows](https://developers.cloudflare.com/d1/platform/pricing/) of Workers Free are gone |
 | --- | --- | --- |
 | `get_star` by GitHub ID | 1 | Not a concern |
-| `get_star` by name | 5,000 | 1,000 |
+| `get_star` by name | 2 | Not a concern |
 | `search_stars`, first page | 5,250 | 950 |
 | `search_stars`, later page by starred date or star count | 255 | 19,600 |
 | `search_stars`, page 27 by creation date | 2,850 | 1,750 |
@@ -103,12 +103,21 @@ D1 rows on a library of 5,000 repositories, half of them tagged. Search pages ha
 
 **D1 rows run out first.** A user at the daily limit uses 1% of the 100,000 daily Worker and Durable Object requests. With 5,000 repositories they could still read all of D1's daily rows. Most of these queries scan the library, so cost should shrink in proportion to its size.
 
-Before release, #113 should make reads cheaper or tighten the budgets:
+Three changes in #109 brought these numbers down:
 
-1. Make text search and first pages cheaper. A text search reads the library three times: for names without folded search text, for the count and for the page.
-2. Index full names without case, so a lookup by name does not scan the library.
-3. Add a budget of rows or repositories. `AuthStorage.spend` accepts an `amount` per budget for this.
-4. Otherwise lower the daily limits.
+| Change | Before | After |
+| --- | --- | --- |
+| Carry `total` in the cursor instead of counting on every page | 5,255 rows for a later page | 255 |
+| Read filter options in one scan | 20,000 rows | 5,000 |
+| Index full names without case | 5,000 rows for a lookup by name | 2 |
+
+The index has a price. A sync rewrites every index entry of a repository, so it now writes five rows for each repository instead of four. That is 25,000 rows for 5,000 repositories, a quarter of the 100,000 rows Workers Free can write in a day.
+
+Before release, #113 should make the remaining scans cheaper or tighten the budgets:
+
+1. Make text search cheaper. It reads the library three times: for names without folded search text, for the count and for the page. A migration that folds the remaining names would remove the first.
+2. Add a budget of rows or repositories. `AuthStorage.spend` accepts an `amount` per budget for this.
+3. Otherwise lower the daily limits.
 
 ## Limits of this protection
 

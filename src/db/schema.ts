@@ -135,6 +135,11 @@ export const star = sqliteTable(
       table.userId,
       table.githubRepoId
     ),
+    // GitHub names ignore case. Compare with the same collation to use this.
+    index("star_user_fullName_idx").on(
+      table.userId,
+      sql`${table.fullName} collate nocase`
+    ),
     index("star_user_starredAt_idx").on(
       table.userId,
       table.isStarred,
