@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 
-import { applyTags, tagsOn } from "./fixtures/agent-assignments.ts";
+import {
+  applyTags,
+  changeBatch,
+  tagsOn,
+} from "./fixtures/agent-assignments.ts";
 import {
   confirmationsOf,
   requestDeletion,
@@ -236,6 +240,32 @@ void test("a removal from before the deletion stays apart from it", async (t) =>
   assert.deepEqual(await rpc.tags.list(), []);
   assert.deepEqual(await page.undo(second), undone(2));
   assert.deepEqual(await rpc.tags.list(), [tag]);
+});
+
+void test("a batch that created a deleted tag can be undone after it is restored", async (t) => {
+  const { app, rpc, page, token, remove } = await start(t);
+
+  const { operationId, createdTags } = await changeBatch(
+    app,
+    token,
+    "assign_tags",
+    { repositories: [1, 3], tags: ["Fresh"], createMissingTags: true }
+  );
+
+  assert.ok(operationId);
+  const [tag] = createdTags;
+  const deleted = await remove(tag.id);
+  assert.deepEqual(await page.undo(operationId), conflict("edited", 2));
+
+  assert.deepEqual(await page.undo(deleted), undone(2));
+  assert.deepEqual(await page.undo(operationId), undone(2));
+  assert.deepEqual(await tagsOn(rpc, 1), []);
+
+  // The owner restored the tag itself, so undoing the batch keeps it.
+  assert.deepEqual(await rpc.tags.list(), [tag]);
+  const changes = await page.changes();
+  const batch = changes.find(({ id }) => id === operationId);
+  assert.deepEqual(batch?.keptTags, ["Fresh"]);
 });
 
 void test("creating and renaming a tag stay in conflict after it was deleted and restored", async (t) => {

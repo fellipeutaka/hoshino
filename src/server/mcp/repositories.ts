@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { findStars } from "#/server/stars/library.ts";
+import { findStarIds, findStars } from "#/server/stars/library.ts";
 import type {
   RepositoryReference,
   StarListItem,
@@ -102,10 +102,26 @@ export function describeRepository(
 }
 
 /** The same answer whether the repository is missing or out of reach. */
-export function repositoryNotFound() {
+export function repositoryNotFound(unknownRepositories?: (number | string)[]) {
   return new ToolError(
     "not_found",
-    "No starred repository available to this connection matches. It may not be starred, may need a manual sync in Hoshino or may be outside the permissions the user granted."
+    "No starred repository available to this connection matches. It may not be starred, may need a manual sync in Hoshino or may be outside the permissions the user granted.",
+    { unknownRepositories }
+  );
+}
+
+function ambiguousRepository(
+  matches: StarListItem[],
+  connection: AgentConnection
+) {
+  return new ToolError(
+    "ambiguous_repository",
+    "Several starred repositories have this name in the last sync. Call again with a githubRepoId from candidates.",
+    {
+      candidates: matches.map((candidate) =>
+        describeRepository(candidate, "compact", connection)
+      ),
+    }
   );
 }
 
@@ -122,16 +138,41 @@ export async function findRepository(
   }
 
   if (matches.length > 1) {
-    throw new ToolError(
-      "ambiguous_repository",
-      "Several starred repositories have this name in the last sync. Call again with a githubRepoId from candidates.",
-      {
-        candidates: matches.map((candidate) =>
-          describeRepository(candidate, "compact", connection)
-        ),
-      }
-    );
+    throw ambiguousRepository(matches, connection);
   }
 
   return match;
+}
+
+/**
+ * Find the internal ID behind each reference, in the same order, or refuse all
+ * of them. Reads the library once, however many there are.
+ */
+export async function findRepositories(
+  references: RepositoryReference[],
+  connection: AgentConnection
+) {
+  const found = await findStarIds(agentAccess(connection), references);
+  const unknown = references.filter((_, index) => !found[index].length);
+
+  if (unknown.length) {
+    throw repositoryNotFound([
+      ...new Set(
+        unknown.map((reference) =>
+          "fullName" in reference ? reference.fullName : reference.githubRepoId
+        )
+      ),
+    ]);
+  }
+
+  const ambiguous = found.findIndex((matches) => matches.length > 1);
+
+  if (ambiguous !== -1) {
+    throw ambiguousRepository(
+      await findStars(agentAccess(connection), references[ambiguous]),
+      connection
+    );
+  }
+
+  return found.map(([starId]) => starId);
 }

@@ -1,15 +1,12 @@
-import {
-  assignmentsInputSchema,
-  assignmentsOutputSchema,
-  changeAssignments,
-} from "../assignments.ts";
+import { assignInputSchema } from "../assignment-plan.ts";
+import { assignmentsOutputSchema, changeAssignments } from "../assignments.ts";
 import { defineTool } from "./define-tool.ts";
 
 export const assignTags = defineTool({
   name: "assign_tags",
   title: "Assign tags",
   description:
-    "Add existing tags to one starred repository and keep its other tags. Adding a tag it already has changes nothing. Create missing tags with create_tag first. The user can undo this in Hoshino for 30 days.",
+    "Add tags to up to 500 starred repositories and keep their other tags. Select them with assignments (own tags for each), repositories or filters (same tags for all). All or nothing: one repository or tag that does not resolve changes nothing. Adding a tag a repository already has changes nothing. Tags must exist unless createMissingTags is true. The user can undo this in Hoshino for 30 days.",
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
@@ -17,7 +14,7 @@ export const assignTags = defineTool({
     openWorldHint: false,
   },
   permission: "tags:write",
-  input: assignmentsInputSchema,
+  input: assignInputSchema,
   output: assignmentsOutputSchema,
   run: async (input, connection) =>
     await changeAssignments("assign_tags", input, connection),

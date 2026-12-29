@@ -65,6 +65,33 @@ export function insertUserTag(userId: string, tag: UserTagSummary) {
   });
 }
 
+/** Create any number of tags with one statement and one parameter. */
+export function insertUserTags(userId: string, tags: UserTagSummary[]) {
+  const rows = tags.map(({ id, name }) => ({
+    id,
+    name,
+    normalizedName: normalizeUserTagName(name),
+  }));
+
+  const now = sql<Date>`${sql.param(new Date(), userTag.createdAt)}`;
+
+  return db.insert(userTag).select(
+    db
+      .select({
+        id: sql<string>`value ->> 'id'`.as("id"),
+        userId: sql<string>`${userId}`.as("user_id"),
+        name: sql<string>`value ->> 'name'`.as("name"),
+        normalizedName: sql<string>`value ->> 'normalizedName'`.as(
+          "normalized_name"
+        ),
+        revision: sql<number>`1`.as("revision"),
+        createdAt: now.as("created_at"),
+        updatedAt: now.as("updated_at"),
+      })
+      .from(sql`json_each(${JSON.stringify(rows)})`)
+  );
+}
+
 /** Rename a tag as one more edit. Can run in a D1 batch, like the above. */
 export function updateUserTagName(
   userId: string,

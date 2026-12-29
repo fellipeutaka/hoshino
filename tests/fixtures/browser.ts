@@ -5,6 +5,7 @@ import type { Miniflare } from "miniflare";
 import { chromium } from "playwright-core";
 import type { Page } from "playwright-core";
 
+import { stopBeforeWorker } from "./app-worker.ts";
 import { firstGithub, githubCode } from "./github-oauth.ts";
 
 // Nothing listens here. The browser only ever talks to the Worker below.
@@ -36,6 +37,11 @@ export async function openBrowser(
     isMobile: true,
     serviceWorkers: "block",
     viewport: { width: 360, height: 740 },
+  });
+
+  // A page can still be loading something when its test ends.
+  stopBeforeWorker(app, async () => {
+    await context.unrouteAll({ behavior: "wait" });
   });
 
   if (cookie) {

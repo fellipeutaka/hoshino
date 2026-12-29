@@ -13,12 +13,25 @@ const repositories = (count: number) =>
 export const assignments = (count: number) =>
   counted(count, "tag assignment", "tag assignments");
 
+const shownNames = 5;
+
+/** Name a few tags and count the rest, because a batch can have hundreds. */
+export function nameTags(names: string[]) {
+  const shown = names.slice(0, shownNames).map((name) => `“${name}”`);
+  const more = names.length - shown.length;
+
+  return [
+    shown.join(", "),
+    ...(more ? [counted(more, "more tag", "more tags")] : []),
+  ].join(" and ");
+}
+
 export function describeChange({
   operation,
   repositories: { count, example },
   tags,
 }: AgentChange) {
-  const names = tags.map(({ name }) => `“${name}”`).join(", ");
+  const names = nameTags(tags.map(({ name }) => name));
   const where = count === 1 && example ? example : repositories(count);
 
   switch (operation) {

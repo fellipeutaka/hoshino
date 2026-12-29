@@ -110,6 +110,8 @@ const reading: Change = {
   skipped: 0,
   repositories: { count: 0, example: null },
   tags: [{ id: "tag-1", name: "Reading" }],
+  createdTags: ["Reading"],
+  keptTags: [],
 };
 
 const renamed: Change = {
@@ -134,6 +136,7 @@ const tagged: Change = {
     { id: "tag-1", name: "Reading" },
     { id: "tag-2", name: "Later" },
   ],
+  createdTags: [],
 };
 
 const later: Change = {
@@ -919,6 +922,64 @@ describe("agent activity", () => {
       Skipped: "1 tag assignment, edited later",
     });
     expect(within(again).queryByRole("button")).toBeNull();
+  });
+
+  it("names new tags and those that undo kept", async () => {
+    const change = { ...tagged, createdTags: ["Reading", "Later"] };
+
+    serve({
+      user: ada,
+      connections: {},
+      changes: {
+        ada: [
+          change,
+          {
+            ...change,
+            id: "change-3",
+            repositories: { count: 1, example: "acme/lander" },
+            undoneAt: new Date(),
+            keptTags: ["Later"],
+          },
+        ],
+      },
+    });
+    open();
+
+    const fresh = await connection("Added “Reading”, “Later” to acme/rocket");
+    const undone = await connection("Added “Reading”, “Later” to acme/lander");
+
+    expect(detailsOf(fresh)).toHaveProperty("New tags", "“Reading”, “Later”");
+    expect(detailsOf(fresh)).not.toHaveProperty("Kept");
+    expect(detailsOf(undone)).toHaveProperty(
+      "Kept",
+      "“Later”, edited or still in use"
+    );
+  });
+
+  it("counts the tags of a large batch instead of naming them all", async () => {
+    serve({
+      user: ada,
+      connections: {},
+      changes: {
+        ada: [
+          {
+            ...tagged,
+            repositories: { count: 500, example: "acme/rocket" },
+            tags: Array.from({ length: 8 }, (_, index) => ({
+              id: `tag-${index}`,
+              name: `T${index}`,
+            })),
+          },
+        ],
+      },
+    });
+    open();
+
+    await expect(
+      connection(
+        "Added “T0”, “T1”, “T2”, “T3”, “T4” and 3 more tags to 500 repositories"
+      )
+    ).resolves.toBeTruthy();
   });
 
   it("explains when every assignment was edited later", async () => {
