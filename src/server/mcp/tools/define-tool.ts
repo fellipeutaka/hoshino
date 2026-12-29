@@ -6,6 +6,8 @@ import type {
 } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
+import type { WriteLimits } from "#/config/mcp-limits.ts";
+
 import type { AgentConnection } from "../access.ts";
 import { enabledPermissions } from "../scopes.ts";
 import type { Permission } from "../scopes.ts";
@@ -22,30 +24,41 @@ export interface ReadCost {
   rows: number;
 }
 
-interface ToolDefinition<
-  Input extends z.ZodObject,
-  Output extends z.ZodObject,
-> {
+type WriteUnit = Exclude<
+  WriteLimits["connection"][number]["unit"],
+  "requests" | "bytes"
+>;
+
+type WriteCost = Partial<Record<WriteUnit, number>>;
+
+type ToolDefinition<Input extends z.ZodObject, Output extends z.ZodObject> = {
   name: string;
   title: string;
   description: string;
-  annotations: ToolAnnotations & { readOnlyHint: boolean };
-  /** Hide the tool while this is disabled and refuse connections without it. */
-  permission?: Permission;
   /** Use a strict object, so a misspelled argument is not silently ignored. */
   input: Input;
   output: Output;
-  /**
-   * What a call reads, charged before it runs. Leave it out for tools that look
-   * up a few rows. tests/mcp-read-costs.workers.test.ts compares it with D1.
-   */
-  cost?: (input: z.output<Input>, connection: AgentConnection) => ReadCost;
   /** Throw a ToolError to tell the agent what to do differently. */
   run: (
     input: z.output<Input>,
     connection: AgentConnection
   ) => z.output<Output> | Promise<z.output<Output>>;
-}
+} & (
+  | {
+      annotations: ToolAnnotations & { readOnlyHint: true };
+      permission?: Permission;
+      /** Omit for indexed lookups. Checked against D1 in mcp-read-costs.workers.test.ts. */
+      cost?: (input: z.output<Input>, connection: AgentConnection) => ReadCost;
+      writeCost?: never;
+    }
+  | {
+      annotations: ToolAnnotations & { readOnlyHint: false };
+      permission: "tags:write";
+      cost?: never;
+      /** Invalid arguments still incur fixed charges, but reserve no batch work. */
+      writeCost: (input: z.output<Input> | undefined) => WriteCost;
+    }
+);
 
 // The SDK describes invalid arguments in plain text. Advertise the schema but
 // leave checking to the tool, so every error has the same shape.
@@ -86,6 +99,7 @@ export function defineTool<
   input,
   output,
   cost = () => lookupCost,
+  writeCost,
   run,
   ...details
 }: ToolDefinition<Input, Output>) {
@@ -98,6 +112,11 @@ export function defineTool<
     // Invalid arguments are refused before anything is read.
     return parsed.success ? cost(parsed.data, connection) : noCost;
   }
+
+  const writeCostOf =
+    writeCost &&
+    ((args: z.infer<typeof toolArguments>) =>
+      writeCost(input.safeParse(args).data));
 
   function register(server: McpServer, connection: AgentConnection) {
     if (permission && !enabledPermissions.includes(permission)) {
@@ -151,6 +170,6 @@ export function defineTool<
     name,
     costOf,
     register,
-    writes: !details.annotations.readOnlyHint,
+    writeCostOf,
   };
 }

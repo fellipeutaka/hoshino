@@ -6,20 +6,16 @@ import { z } from "zod";
 import { env } from "#/config/env.ts";
 import { db } from "#/db/index.ts";
 import { oauthClient, oauthConsent } from "#/db/schema.ts";
-import { scopeListSchema } from "#/server/mcp/access.ts";
+import { clientDisplayName, scopeListSchema } from "#/server/mcp/access.ts";
 import { listChangedRepositories } from "#/server/mcp/changed-repositories.ts";
 import { connectionEnded, scheduleCleanup } from "#/server/mcp/connections.ts";
-import {
-  historyCursorSchema,
-  listChanges,
-  undoChange,
-} from "#/server/mcp/history.ts";
+import { historyCursorSchema, listChanges } from "#/server/mcp/history.ts";
 import {
   enabledPermissions,
   permissions,
   usablePermissions,
 } from "#/server/mcp/scopes.ts";
-import { undoRename } from "#/server/mcp/undo-rename.ts";
+import { undoChange } from "#/server/mcp/undo-change.ts";
 import { authorized } from "#/server/middleware/auth.ts";
 
 /** Describe a signed connection request for the user who will answer it. */
@@ -49,7 +45,7 @@ export const describeRequest = authorized
     const requested = new Set(params.get("scope")?.split(" "));
 
     return {
-      clientName: client.name ?? "Unnamed client",
+      clientName: clientDisplayName(client.name),
       // Private-use schemes such as `app:/callback` have no host.
       destination: new URL(redirectUri.data).host || redirectUri.data,
       permissions: enabledPermissions.filter((permission) =>
@@ -107,7 +103,7 @@ export const list = authorized
 
       return {
         ...connection,
-        clientName: clientName ?? "Unnamed client",
+        clientName: clientDisplayName(clientName),
         permissions: active,
         paused: permissions.filter(
           (name) => scopes.has(name) && !current.has(name)
@@ -164,10 +160,7 @@ export const undo = authorized
   .handler(async ({ context, input }) => {
     assertCurrentPage(input, context.session);
 
-    // Each kind of change has its own way back and finds only its own changes.
-    const result =
-      (await undoRename(context.user.id, input.changeId)) ??
-      (await undoChange(context.user.id, input.changeId));
+    const result = await undoChange(context.user.id, input.changeId);
 
     if (!result) {
       throw new ORPCError("NOT_FOUND");

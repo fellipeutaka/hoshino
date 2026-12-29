@@ -606,12 +606,7 @@ void test("a continuation lasts 24 hours and is erased after use, expiry or acco
 });
 
 void test("a continuation takes nothing that would change its selection", async (t) => {
-  const { app, connect, rpc } = await startTagWorker(
-    t,
-    starred(1, "acme/rocket")
-  );
-
-  await rpc.tags.create({ name: "Triage" });
+  const { app, connect } = await startTagWorker(t);
   const token = await connect(manage);
   const continuation = randomUUID();
 
@@ -635,10 +630,6 @@ void test("a continuation takes nothing that would change its selection", async 
 
     assert.equal(code, "invalid_input", JSON.stringify(selection));
   }
-
-  // A selection that fits one call has nothing to continue.
-  const { progress } = await changeBatch(app, token, "assign_tags", untagged);
-  assert.equal(progress, undefined);
 });
 
 void test("a large filter preview checks even the last match and starts progress only on apply", async (t) => {

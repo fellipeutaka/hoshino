@@ -490,6 +490,59 @@ void test("concurrent writes share the owner's budget independently of reads and
   assert.equal(otherTags.length, 1);
 });
 
+void test("invalid writes spend requests and fixed charges but reserve no assignments", async (t) => {
+  const { app, alice } = await startLibraryWorker(t, {
+    writes: true,
+    writeLimits: {
+      connection: [
+        { unit: "newTags", limit: 1, seconds: 60 },
+        { unit: "links", limit: 1, seconds: 60 },
+      ],
+      user: [{ unit: "requests", limit: 3, seconds: 60 }],
+    },
+  });
+
+  const owner = await alice(starred(1, "org/one"));
+  await owner.rpc.tags.create({ name: "Reading" });
+  const reader = await owner.connect("stars:read");
+  const writer = await owner.connect(manage);
+  const selection = { repositories: [1], tags: ["Reading"] };
+
+  // A refused read-only connection must leave all three writes available.
+  assert.partialDeepStrictEqual(await callTool(app, reader, "create_tag"), {
+    body: { error: { code: "permission_required" } },
+  });
+  assert.partialDeepStrictEqual(await callTool(app, writer, "create_tag"), {
+    body: { error: { code: "invalid_input" } },
+  });
+  await waitOf(
+    await callMcp(app, writer, {
+      tool: {
+        name: "create_tag",
+        arguments: { name: "More", idempotencyKey: "new" },
+      },
+    })
+  );
+
+  const invalid = await changeBatchError(app, writer, "assign_tags", {
+    ...selection,
+    unknown: true,
+  });
+
+  assert.equal(invalid.code, "invalid_input");
+  await changeBatch(app, writer, "assign_tags", selection);
+
+  // There is still confirmation capacity, but no requests left.
+  await waitOf(
+    await callMcp(app, writer, {
+      tool: {
+        name: "delete_tag",
+        arguments: { tag: "Reading", idempotencyKey: "delete" },
+      },
+    })
+  );
+});
+
 void test("a refused batch spends no other budget and the same key works after the wait", async (t) => {
   const { app, alice } = await startLibraryWorker(t, {
     writes: true,

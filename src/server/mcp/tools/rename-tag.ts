@@ -31,6 +31,7 @@ export const renameTag = defineTool({
     idempotencyKey: idempotencyKeySchema,
   }),
   output: confirmationOutputSchema,
+  writeCost: () => ({ confirmations: 1 }),
   run: async (input, connection) => {
     const { userId } = connection;
 

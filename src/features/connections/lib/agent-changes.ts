@@ -1,8 +1,8 @@
 import { isNotFound } from "#/features/connections/queries.ts";
-import type { AgentChange } from "#/features/connections/queries.ts";
-import type { client } from "#/lib/orpc.ts";
-
-type UndoResult = Awaited<ReturnType<typeof client.connections.undo>>;
+import type {
+  AgentChange,
+  UndoResult,
+} from "#/features/connections/queries.ts";
 
 const counted = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;

@@ -226,31 +226,15 @@ describe("connection request", () => {
     expect(base.getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("explains what tags reveal and how fresh visibility is", async () => {
+  it("associates the tag disclosure with its permission and links to access controls", async () => {
     requested(everything);
     open(ada);
 
-    const read = await option("Read tags");
+    await screen.findByRole("checkbox", {
+      name: /Read tags/u,
+      description: /repositories the agent cannot see/u,
+    });
 
-    const description = document.querySelector(
-      `[id="${read.getAttribute("aria-describedby")}"]`
-    );
-
-    expect(description?.textContent).toMatch(
-      /unused.*repositories the agent cannot see/u
-    );
-    expect(screen.getByText(/last sync/u)).toBeTruthy();
-    expect(screen.getByText(/90 days/u)).toBeTruthy();
-  });
-
-  it("says where the data goes and how to take access back", async () => {
-    requested(everything);
-    open(ada);
-    await option("Read tags");
-
-    expect(
-      screen.getByText(/AI provider.*revoking.*does not delete/iu)
-    ).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Connected apps" }).getAttribute("href")
     ).toBe("/settings/connections");

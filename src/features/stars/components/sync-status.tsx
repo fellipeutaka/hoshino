@@ -1,10 +1,5 @@
 import { UtcTime } from "#/components/utc-time.tsx";
-import type { client } from "#/lib/orpc.ts";
-
-type SyncOutcome = Pick<
-  Awaited<ReturnType<typeof client.stars.facets>>,
-  "lastSyncStatus" | "lastSyncedAt" | "lastCompleteSyncAt"
->;
+import type { SyncOutcome } from "#/features/stars/queries.ts";
 
 export function SyncStatus({
   lastSyncStatus,

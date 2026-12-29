@@ -24,7 +24,8 @@ import { resetDatabase } from "./fixtures/d1.ts";
 
 type Arguments = Record<string, z.infer<ReturnType<typeof z.json>>>;
 
-const size = 1000;
+// Match the reference library used for each pass in the read budget.
+const size = 5000;
 const userId = "owner";
 const now = Date.now();
 const token = "synthetic";
@@ -87,8 +88,13 @@ async function createLibrary(dense = false) {
     );
   });
 
-  const [first, ...rest] = [...stars, ...links];
-  await db.batch([first, ...rest]);
+  const statements = [...stars, ...links];
+
+  for (let i = 0; i < statements.length; i += 1000) {
+    const [first, ...rest] = statements.slice(i, i + 1000);
+    // oxlint-disable-next-line no-await-in-loop -- Insert repositories before their tags.
+    await db.batch([first, ...rest]);
+  }
 }
 
 async function connect() {
@@ -155,7 +161,8 @@ async function measure(name: string, args: Arguments) {
     return statement;
   });
 
-  const before = (await charged()) ?? 0;
+  // Measure pages independently, even when a traversal exceeds a daily budget.
+  await exports.AuthStorage.getByName(`agent-usage:${userId}`).delete("usage");
 
   const response = await mcpResponse(
     new Request(mcpResource, {
@@ -192,14 +199,14 @@ async function measure(name: string, args: Arguments) {
   );
 
   return {
-    charge: ((await charged()) ?? 0) - before,
+    charge: (await charged()) ?? 0,
     read: bills.reduce((sum, rows) => sum + rows, 0),
     cursor: result.structuredContent.nextCursor,
   };
 }
 
 const page = { limit: 100 };
-const rare = { ...page, filters: { search: "repo-999" } };
+const rare = { ...page, filters: { search: "repo-4999" } };
 
 describe("rows charged for reading a library", () => {
   beforeAll(async () => {

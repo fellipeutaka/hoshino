@@ -38,6 +38,7 @@ export const createTag = defineTool({
     idempotencyKey: idempotencyKeySchema,
   }),
   output,
+  writeCost: () => ({ newTags: 1 }),
   run: async (input, connection) => {
     const { userId } = connection;
     const tag = { id: crypto.randomUUID(), name: input.name };

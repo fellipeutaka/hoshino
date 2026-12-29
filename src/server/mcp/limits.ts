@@ -5,14 +5,7 @@ import { z } from "zod";
 import { counterWindow, normalizeReadBudget } from "#/config/mcp-limits.ts";
 
 import type { AgentConnection } from "./access.ts";
-import type { AssignmentsInput } from "./assignment-plan.ts";
-import {
-  assignInputSchema,
-  batchLimit,
-  linkLimit,
-  unassignInputSchema,
-} from "./assignment-plan.ts";
-import { batchTagLimit } from "./tags.ts";
+import { linkLimit } from "./assignment-plan.ts";
 import { toolArguments } from "./tools/define-tool.ts";
 import { tools } from "./tools/index.ts";
 
@@ -83,73 +76,6 @@ function rowsRead(
 // call cannot succeed after a wait, so return 413 instead of a retry deadline.
 const maxWriteBytes = 128 * 1024;
 
-// No catalog lookup before admission. An applied preview could create
-// the maximum, whereas a continuation only uses already resolved tags.
-function possibleNewTags(input: AssignmentsInput) {
-  if (input.previewId !== undefined) {
-    return batchTagLimit;
-  }
-
-  if (!input.createMissingTags) {
-    return 0;
-  }
-
-  const references =
-    input.tags ?? input.assignments?.flatMap(({ tags }) => tags);
-
-  return Math.min(new Set(references).size, batchTagLimit);
-}
-
-function writeCost({ name, arguments: args }: Call, bytes: number) {
-  const cost = {
-    requests: 1,
-    bytes,
-    previews: 0,
-    newTags: Number(name === "create_tag"),
-    previewLinks: 0,
-    confirmations: Number(name === "rename_tag" || name === "delete_tag"),
-    repositories: 0,
-    links: 0,
-  };
-
-  if (name !== "assign_tags" && name !== "unassign_tags") {
-    return cost;
-  }
-
-  const schema =
-    name === "assign_tags" ? assignInputSchema : unassignInputSchema;
-
-  const input = schema.safeParse(args).data;
-
-  if (!input) {
-    return cost;
-  }
-
-  // Never vary the charge with the contents of a filter result.
-  cost.repositories =
-    input.assignments?.length ?? input.repositories?.length ?? batchLimit;
-
-  // A continuation or a preview ID hides the tag count. Reserve the largest
-  // possible batch even on a retry, without consulting saved state first.
-  const requested =
-    input.assignments?.reduce((sum, entry) => sum + entry.tags.length, 0) ??
-    (input.tags ? cost.repositories * input.tags.length : linkLimit);
-
-  // A filter may match fewer repositories or reuse equivalent names. The
-  // resolved plan checks the actual bound before a preview or edit.
-  const links = input.filters ? Math.min(requested, linkLimit) : requested;
-
-  if (input.dryRun) {
-    cost.previews = 1;
-    cost.previewLinks = links;
-  } else {
-    cost.links = links;
-    cost.newTags = name === "assign_tags" ? possibleNewTags(input) : 0;
-  }
-
-  return cost;
-}
-
 /**
  * Refuse a request in a form both people and clients can act on. Clients show
  * the model this message, so it says how long to wait.
@@ -176,16 +102,20 @@ async function spend(
   const { userId, connectionId } = connection;
   const tool = tools.find(({ name }) => name === call?.name);
 
-  const write =
-    call && tool?.writes && connection.permissions.includes("tags:write");
+  const writeCost =
+    connection.permissions.includes("tags:write") && tool?.writeCostOf;
 
-  if (write && bytes > maxWriteBytes) {
+  if (writeCost && bytes > maxWriteBytes) {
     return { tooLarge: "bytes", limit: maxWriteBytes };
   }
 
-  const writes = write ? writeCost(call, bytes) : undefined;
+  // Even invalid writes spend one request and the full body size.
+  const writes =
+    call && writeCost
+      ? { ...writeCost(call.arguments), requests: 1, bytes }
+      : undefined;
 
-  if (writes && writes.links + writes.previewLinks > linkLimit) {
+  if (writes && (writes.links ?? 0) + (writes.previewLinks ?? 0) > linkLimit) {
     return { tooLarge: "links", limit: linkLimit };
   }
 
@@ -198,7 +128,7 @@ async function spend(
           unit,
           limit,
           seconds,
-          amount: writes[unit],
+          amount: writes[unit] ?? 0,
         }))
       : env.HOSHINO_MCP_READ_LIMITS[scope].map((entry) => {
           const budget = normalizeReadBudget(entry);

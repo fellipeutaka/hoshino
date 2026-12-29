@@ -1,3 +1,4 @@
+import { assignmentCost } from "../assignment-cost.ts";
 import { unassignInputSchema } from "../assignment-plan.ts";
 import { assignmentsOutputSchema, changeAssignments } from "../assignments.ts";
 import { defineTool } from "./define-tool.ts";
@@ -16,6 +17,7 @@ export const unassignTags = defineTool({
   permission: "tags:write",
   input: unassignInputSchema,
   output: assignmentsOutputSchema,
+  writeCost: (input) => assignmentCost(input, "unassign"),
   run: async (input, connection) =>
     await changeAssignments("unassign_tags", input, connection),
 });

@@ -21,7 +21,7 @@ import {
   oauthRefreshToken,
 } from "#/db/schema.ts";
 
-import { removeExpiredHistory } from "./history.ts";
+import { removeExpiredHistory } from "./cleanup-history.ts";
 
 const minute = 60 * 1000;
 const hour = 60 * minute;

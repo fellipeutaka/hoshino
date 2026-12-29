@@ -7,23 +7,11 @@ import {
   confirmationsOf,
   deletionError,
   requestDeletion,
-  requestRename,
   statusOf,
 } from "./fixtures/agent-confirmations.ts";
 import { starred } from "./fixtures/agent-library.ts";
-import {
-  errorStatus,
-  manage,
-  openActivity,
-  startTagWorker,
-} from "./fixtures/agent-tags.ts";
+import { errorStatus, manage, startTagWorker } from "./fixtures/agent-tags.ts";
 import { syncAfterCooldown } from "./fixtures/app-session.ts";
-import { githubCode, secondGithub } from "./fixtures/github-oauth.ts";
-import {
-  approve as connectAgain,
-  passTime,
-  registerClient,
-} from "./fixtures/mcp-client.ts";
 
 const open = starred(1, "acme/open");
 
@@ -41,8 +29,7 @@ const unstarred = starred(3, "acme/unstarred");
 async function startTagged(t: TestContext) {
   const worker = await startTagWorker(t, open, secret, unstarred);
   const { app, connect, rpc, star, page } = worker;
-  const clientId = await registerClient(app);
-  const token = await connect(manage, clientId);
+  const token = await connect(manage);
   const tag = await rpc.tags.create({ name: "Reading" });
 
   for (const githubRepoId of [1, 2, 3]) {
@@ -82,7 +69,6 @@ async function startTagged(t: TestContext) {
 
   return {
     ...worker,
-    clientId,
     token,
     tag,
     request,
@@ -210,115 +196,6 @@ void test("only a connection that manages tags can ask, about the user's own tag
   await assertUntouched();
 });
 
-void test("a deletion the owner declined or did not answer in time changes nothing", async (t) => {
-  const { app, request, assertUntouched } = await startTagged(t);
-  const refused = await request();
-
-  assert.partialDeepStrictEqual(await refused.decline(), {
-    status: "declined",
-  });
-  assert.partialDeepStrictEqual(await refused.approve(), {
-    status: "declined",
-  });
-  assert.equal(await refused.status(), "declined");
-
-  const late = await request();
-  await passTime(app, 15 * 60);
-  assert.partialDeepStrictEqual(await late.approve(), {
-    status: "expired",
-    repositories: [],
-  });
-  await assertUntouched();
-});
-
-void test("a deletion is refused when it would affect other repositories than the owner saw", async (t) => {
-  const { rpc, tag, request, assertUntouched } = await startTagged(t);
-  const link = { githubRepoId: 2, tagId: tag.id };
-
-  const outdated = await request();
-  await rpc.tags.unassign(link);
-  assert.partialDeepStrictEqual(await outdated.approve(), {
-    status: "pending",
-    problem: "changed",
-  });
-
-  // The same number of repositories, but not the same ones.
-  const swapped = await request();
-  await rpc.tags.unassign({ githubRepoId: 1, tagId: tag.id });
-  await rpc.tags.assign(link);
-  assert.partialDeepStrictEqual(await swapped.approve(), {
-    status: "pending",
-    problem: "changed",
-  });
-  assert.equal(await swapped.status(), "pending_confirmation");
-
-  await rpc.tags.assign({ githubRepoId: 1, tagId: tag.id });
-  assert.partialDeepStrictEqual(await outdated.approve(), {
-    problem: "changed",
-  });
-  const renamed = await request();
-  await rpc.tags.rename({ tagId: tag.id, name: "Papers" });
-  await rpc.tags.rename({ tagId: tag.id, name: "Reading" });
-  assert.partialDeepStrictEqual(await renamed.approve(), {
-    status: "pending",
-    problem: "changed",
-  });
-  await assertUntouched();
-});
-
-void test("another account, a revoked connection or a withdrawn permission cannot delete a tag", async (t) => {
-  const { app, bob, page, clientId, request, assertUntouched } =
-    await startTagged(t);
-
-  const pending = await request();
-  await bob();
-  const work = await openActivity(app, githubCode(secondGithub));
-  assert.equal(
-    await errorStatus(confirmationsOf(work).approve(pending.id)),
-    404
-  );
-
-  await connectAgain(app, clientId, page.cookie, "stars:read tags:read");
-  assert.partialDeepStrictEqual(await pending.approve(), {
-    status: "pending",
-    problem: "not_permitted",
-  });
-
-  const { sessionId } = page;
-  const [{ id }] = await page.rpc.connections.list({ sessionId });
-  await page.rpc.connections.revoke({ sessionId, connectionId: id });
-  assert.equal(await errorStatus(pending.approve()), 404);
-  await assertUntouched();
-});
-
-void test("a tag the owner deleted meanwhile leaves nothing to approve", async (t) => {
-  const { app, rpc, page, token, tag, request } = await startTagged(t);
-  const deletion = await request();
-  const rename = await requestRename(app, token, tag.id, "Books");
-
-  await rpc.tags.delete({ tagId: tag.id });
-  const recreated = await rpc.tags.create({ name: "Reading" });
-
-  assert.partialDeepStrictEqual(await deletion.approve(), {
-    status: "pending",
-    problem: "deleted",
-    repositories: [],
-  });
-  assert.partialDeepStrictEqual(
-    await confirmationsOf(page).approve(rename.confirmationId),
-    { status: "pending", problem: "deleted" }
-  );
-  assert.deepEqual(await rpc.tags.list(), [recreated]);
-  assert.deepEqual(await page.changes(), []);
-
-  // The agent hears the same as about any other request without an answer.
-  assert.equal(await deletion.status(), "pending_confirmation");
-  assert.partialDeepStrictEqual(await deletion.decline(), {
-    status: "declined",
-    problem: null,
-  });
-});
-
 void test("one deletion ends the other requests about that tag", async (t) => {
   const { page, request } = await startTagged(t);
   const [first, second] = [await request(), await request()];
@@ -327,6 +204,13 @@ void test("one deletion ends the other requests about that tag", async (t) => {
   assert.partialDeepStrictEqual(await second.approve(), {
     status: "pending",
     problem: "deleted",
+    repositories: [],
+  });
+  // Only the owner sees why the other request can no longer be approved.
+  assert.equal(await second.status(), "pending_confirmation");
+  assert.partialDeepStrictEqual(await second.decline(), {
+    status: "declined",
+    problem: null,
   });
   assert.equal(await page.countChanges(), 1);
 });

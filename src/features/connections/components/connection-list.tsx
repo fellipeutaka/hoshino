@@ -17,11 +17,9 @@ import {
   isSessionError,
   revokeConnectionMutationOptions,
 } from "#/features/connections/queries.ts";
-import type { client } from "#/lib/orpc.ts";
+import type { Connection } from "#/features/connections/queries.ts";
 
 import { RevokeDialog } from "./revoke-dialog.tsx";
-
-type Connection = Awaited<ReturnType<typeof client.connections.list>>[number];
 
 export function ConnectionList({ sessionId }: { sessionId: string }) {
   const queryClient = useQueryClient();

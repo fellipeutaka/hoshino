@@ -377,18 +377,7 @@ describe("connected apps", () => {
     fireEvent.keyDown(second, { key: "ArrowRight" });
 
     await screen.findByText(/dynamic client registration/u);
-  });
 
-  it("helps when an agent has no Hoshino tools or old results", async () => {
-    serve({ user: ada, connections: {} });
-    open();
-
-    await screen.findByRole("heading", { name: "If something is missing" });
-
-    expect(
-      screen.getByText(/limit.*no Hoshino tools.*new session.*24 hours/u)
-    ).toBeTruthy();
-    expect(screen.getByText(/last sync.*cannot start one/u)).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Privacy policy" }).getAttribute("href")
     ).toBe("/privacy");

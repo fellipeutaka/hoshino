@@ -3,7 +3,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -15,6 +15,7 @@ import {
 import { Item, ItemActions, ItemContent } from "#/components/ui/item.tsx";
 import { UtcTime } from "#/components/utc-time.tsx";
 import { recheckSession } from "#/features/auth/lib/session.ts";
+import { useListPagination } from "#/features/connections/hooks/use-list-pagination.ts";
 import {
   assignments,
   describeChange,
@@ -38,31 +39,13 @@ import { ChangedRepositories } from "./changed-repositories.tsx";
 
 export function ActivityList({ sessionId }: { sessionId: string }) {
   const activity = useInfiniteQuery(activityQueryOptions(sessionId));
-  const list = useRef<HTMLUListElement>(null);
-  const firstOlder = useRef<number>(null);
   const changes = activity.data?.pages.flatMap((page) => page.changes);
   const count = changes?.length ?? 0;
 
-  // The button that loaded older changes can be gone, so continue at the first.
-  useEffect(() => {
-    if (firstOlder.current !== null && count > firstOlder.current) {
-      list.current?.children[firstOlder.current]?.querySelector("h3")?.focus();
-      firstOlder.current = null;
-    }
-  }, [count]);
+  const { list, loadMore, retry } = useListPagination(activity, count, "h3");
 
   if (activity.isPending) {
     return <output className="text-muted-foreground">Loading activity…</output>;
-  }
-
-  function tryAgain() {
-    if (activity.error && isSessionError(activity.error)) {
-      recheckSession();
-    } else if (activity.isFetchNextPageError) {
-      void activity.fetchNextPage();
-    } else {
-      void activity.refetch();
-    }
   }
 
   return (
@@ -91,7 +74,7 @@ export function ActivityList({ sessionId }: { sessionId: string }) {
       {activity.isError && (
         <div className="flex flex-wrap items-center gap-2" role="alert">
           Could not load your activity.
-          <Button onClick={tryAgain} type="button" variant="outline">
+          <Button onClick={retry} type="button" variant="outline">
             Try again
           </Button>
         </div>
@@ -99,10 +82,7 @@ export function ActivityList({ sessionId }: { sessionId: string }) {
       {activity.hasNextPage && !activity.isError && (
         <Button
           disabled={activity.isFetchingNextPage}
-          onClick={() => {
-            firstOlder.current = count;
-            void activity.fetchNextPage();
-          }}
+          onClick={loadMore}
           type="button"
           variant="outline"
         >

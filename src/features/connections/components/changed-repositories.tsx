@@ -1,12 +1,9 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
-import { recheckSession } from "#/features/auth/lib/session.ts";
-import {
-  changedRepositoriesQueryOptions,
-  isSessionError,
-} from "#/features/connections/queries.ts";
+import { useListPagination } from "#/features/connections/hooks/use-list-pagination.ts";
+import { changedRepositoriesQueryOptions } from "#/features/connections/queries.ts";
 
 interface Props {
   changeId: string;
@@ -42,35 +39,14 @@ function RepositoryList({ changeId, sessionId }: Props) {
     changedRepositoriesQueryOptions(sessionId, changeId)
   );
 
-  const list = useRef<HTMLUListElement>(null);
-  const start = useRef<number | null>(null);
-
   const repositories =
     query.data?.pages.flatMap((page) => page.repositories) ?? [];
 
-  useEffect(() => {
-    if (start.current !== null && repositories.length > start.current) {
-      list.current
-        ?.querySelector<HTMLElement>(`li:nth-child(${start.current + 1})`)
-        ?.focus();
-      start.current = null;
-    }
-  }, [repositories.length]);
-
-  function loadMore() {
-    start.current = repositories.length;
-    void query.fetchNextPage();
-  }
-
-  function retry() {
-    if (query.error && isSessionError(query.error)) {
-      recheckSession();
-    } else if (query.isFetchNextPageError) {
-      loadMore();
-    } else {
-      void query.refetch();
-    }
-  }
+  const { list, loadMore, retry } = useListPagination(
+    query,
+    repositories.length,
+    "li"
+  );
 
   if (query.isPending) {
     return <output className="block">Loading repositories…</output>;

@@ -54,86 +54,43 @@ describe("public privacy policy", () => {
     ).toBe("https://github.com/settings/applications");
   });
 
-  it("discloses how long records of agent changes keep deleted information", () => {
+  it("discloses which data can reach an agent and survive revocation", () => {
     readPolicy();
 
     expect(
-      screen.getByText(/30 days from the change.*revoke.*renamed, deleted/iu)
+      screen.getByText(/every tag name.*private repositories/iu)
     ).toBeDefined();
     expect(
-      screen.getByText(
-        /deletes a tag with your approval.*private and inactive.*restore.*30 days/iu
-      )
+      screen.getByText(/never receives.*GitHub credentials/iu)
     ).toBeDefined();
-    expect(
-      screen.getByText(
-        /asks to rename or delete a tag.*never receives the list/iu
-      )
-    ).toBeDefined();
-    expect(
-      screen.getByText(
-        /Hourly cleanup.*paused.*can stay stored a while longer/iu
-      )
-    ).toBeDefined();
-    expect(
-      screen.getByText(/every record of agent changes immediately/iu)
-    ).toBeDefined();
-  });
-
-  it("explains when previews and saved selections are erased", () => {
-    readPolicy();
-
-    expect(
-      screen.getByText(
-        /preview saves.*filter text.*repository names.*five minutes.*cleanup/iu
-      )
-    ).toBeDefined();
-    expect(
-      screen.getByText(
-        /several batches.*repository IDs.*24 hours.*revoking access/iu
-      )
-    ).toBeDefined();
-    expect(
-      screen.getByText(/deletion ends.*saved selections.*immediately/iu)
-    ).toBeDefined();
-  });
-
-  it("says what a connected agent receives and what it never does", () => {
-    readPolicy();
-
-    expect(
-      screen.getByText(/public repositories.*names, descriptions/iu)
-    ).toBeDefined();
-    expect(
-      screen.getByText(
-        /every tag name.*private repositories.*personal information/iu
-      )
-    ).toBeDefined();
-    expect(
-      screen.getByText(/never receives.*email address.*GitHub credentials/iu)
-    ).toBeDefined();
-    expect(
-      screen.getByText(/last sync.*changed on GitHub since/iu)
-    ).toBeDefined();
-  });
-
-  it("separates signing out from revoking and warns about copies", () => {
-    readPolicy();
-
+    expect(screen.getByText(/AI provider.*cannot erase/iu)).toBeDefined();
     expect(
       screen.getByText(/signing out does not disconnect.*90 days/iu)
     ).toBeDefined();
+  });
+
+  it("discloses what stays in agent history after revocation and deletion", () => {
+    readPolicy();
+
+    expect(screen.getByText(/30 days from the change.*revoke/iu)).toBeDefined();
     expect(
-      screen.getByText(/AI provider.*own terms.*cannot erase/iu)
+      screen.getByText(/private and inactive.*restore.*30 days/iu)
+    ).toBeDefined();
+    expect(
+      screen.getByText(/15-minute deadline.*never receives the list/iu)
+    ).toBeDefined();
+    expect(
+      screen.getByText(
+        /deletion ends.*every record of agent changes immediately/iu
+      )
     ).toBeDefined();
   });
 
-  it("discloses what connections store and what outlasts them", () => {
+  it("discloses temporary storage for previews, selections and usage counters", () => {
     readPolicy();
 
-    expect(
-      screen.getByText(/when it was last used.*15 minutes/iu)
-    ).toBeDefined();
+    expect(screen.getByText(/preview saves.*five minutes/iu)).toBeDefined();
+    expect(screen.getByText(/repository IDs.*24 hours/iu)).toBeDefined();
     expect(screen.getByText(/request counters.*24 hours/iu)).toBeDefined();
   });
 

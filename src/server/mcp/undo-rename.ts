@@ -2,13 +2,10 @@ import { and, eq, exists, isNotNull, isNull } from "drizzle-orm";
 
 import { db } from "#/db/index.ts";
 import { agentChange, agentChangeTag, userTag } from "#/db/schema.ts";
-import {
-  isTagNameConflict,
-  updateUserTagName,
-} from "#/server/tags/user-tag.ts";
+import { updateUserTagName } from "#/server/tags/user-tag.ts";
 
-import type { UndoResult } from "./history.ts";
 import { retained } from "./retention.ts";
+import type { UndoResult } from "./undo-change.ts";
 
 /**
  * Give a tag its previous name back if nobody edited it since and no other tag
@@ -49,54 +46,46 @@ export async function undoRename(
   const tag = and(eq(userTag.id, tagId), eq(userTag.userId, userId));
   const isUnedited = eq(userTag.revision, revision);
 
-  try {
-    const [[state], [current]] = await db.batch([
-      db
-        .select({ undoneAt: agentChange.undoneAt })
-        .from(agentChange)
-        .where(change),
-      db.select({ revision: userTag.revision }).from(userTag).where(tag),
-      db
-        .update(agentChange)
-        .set({ undoneAt: new Date() })
-        .where(
-          and(
-            change,
-            isNull(agentChange.undoneAt),
-            exists(
-              db
-                .select({ id: userTag.id })
-                .from(userTag)
-                .where(and(tag, isUnedited))
-            )
-          )
-        ),
-      // This edit raises the revision, so undoing twice does nothing.
-      updateUserTagName(
-        userId,
-        { id: tagId, name: previousName },
+  const [[state], [current]] = await db.batch([
+    db
+      .select({ undoneAt: agentChange.undoneAt })
+      .from(agentChange)
+      .where(change),
+    db.select({ revision: userTag.revision }).from(userTag).where(tag),
+    db
+      .update(agentChange)
+      .set({ undoneAt: new Date() })
+      .where(
         and(
-          isUnedited,
+          change,
+          isNull(agentChange.undoneAt),
           exists(
             db
-              .select({ id: agentChange.id })
-              .from(agentChange)
-              .where(and(change, isNotNull(agentChange.undoneAt)))
+              .select({ id: userTag.id })
+              .from(userTag)
+              .where(and(tag, isUnedited))
           )
         )
       ),
-    ]);
+    // This edit raises the revision, so undoing twice does nothing.
+    updateUserTagName(
+      userId,
+      { id: tagId, name: previousName },
+      and(
+        isUnedited,
+        exists(
+          db
+            .select({ id: agentChange.id })
+            .from(agentChange)
+            .where(and(change, isNotNull(agentChange.undoneAt)))
+        )
+      )
+    ),
+  ]);
 
-    if (state?.undoneAt || current?.revision === revision) {
-      return { status: "undone", reversed: 0, skipped: 0 };
-    }
-
-    return { status: "conflict", reason: current ? "changed" : "deleted" };
-  } catch (error) {
-    if (error instanceof Error && isTagNameConflict(error)) {
-      return { status: "conflict", reason: "name_taken" };
-    }
-
-    throw error;
+  if (state?.undoneAt || current?.revision === revision) {
+    return { status: "undone", reversed: 0, skipped: 0 };
   }
+
+  return { status: "conflict", reason: current ? "changed" : "deleted" };
 }

@@ -21,7 +21,7 @@ import {
 } from "#/server/tags/user-tag.ts";
 import type { UserTagSummary } from "#/server/tags/user-tag.ts";
 
-import { hasPermission } from "./access.ts";
+import { clientDisplayName, hasPermission } from "./access.ts";
 import type { AgentConnection } from "./access.ts";
 import { connectionEnded } from "./connections.ts";
 import { recordChange } from "./history.ts";
@@ -258,7 +258,7 @@ export async function findConfirmation(userId: string, confirmationId: string) {
     ? {
         id: request.id,
         operation: request.operation,
-        clientName: request.clientName ?? "Unnamed client",
+        clientName: clientDisplayName(request.clientName),
         connectedAt: request.connectedAt,
         requestedAt: request.requestedAt,
         expiresAt: expiryOf(request.requestedAt),
@@ -412,7 +412,7 @@ export async function approveConfirmation(
         ...recordChange(
           {
             connectionId,
-            clientName: request.clientName ?? "Unnamed client",
+            clientName: clientDisplayName(request.clientName),
             userId,
           },
           { id: changeId, operation, tags },

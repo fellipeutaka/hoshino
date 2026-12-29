@@ -8,6 +8,12 @@ type Activity = Awaited<ReturnType<typeof client.connections.activity>>;
 
 type ActivityCursor = NonNullable<Activity["nextCursor"]>;
 
+export type Connection = Awaited<
+  ReturnType<typeof client.connections.list>
+>[number];
+
+export type UndoResult = Awaited<ReturnType<typeof client.connections.undo>>;
+
 export type AgentChange = Activity["changes"][number];
 
 export type TagConfirmation = Awaited<

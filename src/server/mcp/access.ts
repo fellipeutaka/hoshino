@@ -27,6 +27,10 @@ import { permissions, usablePermissions } from "./scopes.ts";
 import type { Permission } from "./scopes.ts";
 import { accessTokenPrefix, hashToken, mcpResource } from "./tokens.ts";
 
+export function clientDisplayName(name: string | null) {
+  return name ?? "Unnamed client";
+}
+
 /** Read a list of scopes or resources as Better Auth stores it. */
 export const scopeListSchema = z.string().transform((value, ctx) => {
   try {
@@ -220,7 +224,7 @@ export async function verifyAccessToken(token: string): Promise<AuthInfo> {
     extra: {
       connectionId: access.connectionId,
       userId: access.userId,
-      clientName: access.clientName ?? "Unnamed client",
+      clientName: clientDisplayName(access.clientName),
       permissions: usable,
       lastUsedAt: access.lastUsedAt,
     } satisfies AgentConnection,
