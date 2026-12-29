@@ -445,16 +445,35 @@ export async function removeExpiredHistory() {
     .select({ id: agentChange.id })
     .from(agentChange)
     .where(expired(agentChange.createdAt))
-    .orderBy(agentChange.createdAt)
+    .orderBy(agentChange.createdAt, agentChange.id)
     .limit(10);
 
   const links = db
     .select({ id: sql<number>`rowid` })
     .from(agentChangeAssignment)
     .where(inArray(agentChangeAssignment.changeId, oldest))
+    .orderBy(
+      agentChangeAssignment.changeId,
+      agentChangeAssignment.starId,
+      agentChangeAssignment.tagId
+    )
     .limit(1000);
 
   await db.batch([
+    // Clear only links still owned by these exact changes. The ordered
+    // selection is the same for both statements in this transaction.
+    db
+      .update(starTag)
+      .set({ changeId: null })
+      .from(agentChangeAssignment)
+      .where(
+        and(
+          inArray(sql`${agentChangeAssignment}.rowid`, links),
+          eq(starTag.starId, agentChangeAssignment.starId),
+          eq(starTag.tagId, agentChangeAssignment.tagId),
+          eq(starTag.changeId, agentChangeAssignment.changeId)
+        )
+      ),
     db.delete(agentChangeAssignment).where(inArray(sql`rowid`, links)),
     db
       .delete(agentChange)

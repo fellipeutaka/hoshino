@@ -171,6 +171,24 @@ void test("changes undone from newest to oldest all reverse", async (t) => {
   assert.deepEqual(await tagsOn(rpc, 1), ["Reading"]);
 });
 
+void test("undo restores the link without its expired change ID", async (t) => {
+  const { app, page, assign, unassign, rpc } = await start(t);
+  const added = await assign(["Reading"]);
+  const removed = await unassign(["Reading"]);
+  const db = await app.getD1Database("DB");
+  await db
+    .prepare("UPDATE agent_change SET created_at = 0 WHERE id = ?")
+    .bind(added)
+    .run();
+
+  assert.deepEqual(await page.undo(removed), undone(1));
+  assert.deepEqual(await tagsOn(rpc, 1), ["Reading"]);
+  assert.equal(
+    await db.prepare("SELECT change_id FROM star_tag").first("change_id"),
+    null
+  );
+});
+
 void test("a deleted tag cannot come back through an assignment", async (t) => {
   const { rpc, page, web, assign, unassign, reading, later } = await start(t);
   await web.assign(later);

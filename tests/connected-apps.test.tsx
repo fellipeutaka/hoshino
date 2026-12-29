@@ -88,7 +88,7 @@ const codex: Connection = {
   id: "codex-1",
   clientName: "Codex",
   permissions: ["stars:read", "tags:read"],
-  connectedAt: new Date("2026-12-20T09:30:00Z"),
+  connectedAt: new Date("2026-12-20T09:30:05.123Z"),
   paused: [],
   lastUsedAt: new Date("2026-12-28T17:05:00Z"),
 };
@@ -105,7 +105,7 @@ const claude: Connection = {
 const reading: Change = {
   id: "change-1",
   clientName: "Codex",
-  connectedAt: new Date("2026-12-20T09:30:00Z"),
+  connectedAt: new Date("2026-12-20T09:30:05.123Z"),
   operation: "create_tag",
   changedAt: new Date("2026-12-28T17:05:00Z"),
   undoneAt: null,
@@ -434,12 +434,12 @@ describe("connected apps", () => {
 
     expect(detailsOf(await connection("Codex"))).toStrictEqual({
       "Can access": "Public repositories, Read tags",
-      Connected: "Dec 20, 2026, 9:30 AM UTC",
+      Connected: "Dec 20, 2026, 9:30:05.123 AM UTC",
       "Last used": "Dec 28, 2026, 5:05 PM UTC",
     });
     expect(detailsOf(await connection("Claude Code"))).toStrictEqual({
       "Can access": "Public repositories",
-      Connected: "Dec 10, 2026, 12:00 PM UTC",
+      Connected: "Dec 10, 2026, 12:00:00.000 PM UTC",
       "Last used": "Not used yet",
     });
   });
@@ -480,7 +480,7 @@ describe("connected apps", () => {
 
     const { dialog } = await askToRevoke("Codex");
 
-    expect(dialog.textContent).toMatch(/Dec 20, 2026, 9:30 AM UTC/u);
+    expect(dialog.textContent).toContain("Dec 20, 2026, 9:30:05.123 AM UTC");
     expect(dialog.textContent).toMatch(/you stay signed in/u);
     expect(dialog.textContent).toMatch(/may keep copies/u);
     expect(sent(revokePath)).toStrictEqual([]);
@@ -700,7 +700,7 @@ describe("agent activity", () => {
 
     expect(detailsOf(recent)).toStrictEqual({
       Agent: "Codex",
-      Connected: "Dec 20, 2026, 9:30 AM UTC",
+      Connected: "Dec 20, 2026, 9:30:05.123 AM UTC",
       Changed: "Dec 28, 2026, 5:05 PM UTC",
     });
 

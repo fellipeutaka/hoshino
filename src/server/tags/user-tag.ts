@@ -174,6 +174,10 @@ export const databaseUserTagStore: UserTagStore = {
   },
 };
 
+export function isTagId(reference: string) {
+  return z.regexes.guid.test(reference);
+}
+
 /**
  * Look up tags in the user's catalog by ID or by name, whatever its
  * capitalization. References that match nothing are missing from the result.
@@ -203,9 +207,12 @@ export async function resolveUserTags(
 
   return new Map(
     references.flatMap((reference) => {
-      // An ID always means that tag, even if another one uses it as its name.
+      // A deleted ID must never select a tag that uses it as its name.
       const tag =
-        byId.get(reference) ?? byName.get(normalizeUserTagName(reference));
+        byId.get(reference) ??
+        (isTagId(reference)
+          ? undefined
+          : byName.get(normalizeUserTagName(reference)));
 
       return tag
         ? [

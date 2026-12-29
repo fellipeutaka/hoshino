@@ -123,8 +123,6 @@ void test("the owner sees each connection with its approved permissions", async 
 
   const before = Date.now();
   await connect(app, page.cookie, "Laptop");
-  // Connection dates are stored in seconds.
-  await passTime(app, 5);
   const desk = await registerClient(app, "Desk");
   await approve(app, desk, page.cookie, "stars:read tags:read");
 
@@ -147,8 +145,11 @@ void test("the owner sees each connection with its approved permissions", async 
     ]
   );
 
+  // Activity identifies a connection by its client name and exact start time.
+  assert.ok(connections[0].connectedAt > connections[1].connectedAt);
+
   for (const { connectedAt } of connections) {
-    assert.ok(connectedAt.getTime() >= before - 10_000);
+    assert.ok(connectedAt.getTime() >= before);
     assert.ok(connectedAt.getTime() <= Date.now());
   }
 });

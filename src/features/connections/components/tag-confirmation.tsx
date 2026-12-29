@@ -210,7 +210,7 @@ function RequestDetails({
         <dl className="[&_dt]:text-muted-foreground grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
           <dt>Agent connected</dt>
           <dd>
-            <UtcTime value={request.connectedAt} />
+            <UtcTime precise value={request.connectedAt} />
           </dd>
           <dt>Asked</dt>
           <dd>

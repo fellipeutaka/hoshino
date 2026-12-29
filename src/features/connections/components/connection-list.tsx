@@ -182,7 +182,7 @@ function ConnectionItem({
           )}
           <dt>Connected</dt>
           <dd>
-            <UtcTime value={connectedAt} />
+            <UtcTime precise value={connectedAt} />
           </dd>
           <dt>Last used</dt>
           <dd>

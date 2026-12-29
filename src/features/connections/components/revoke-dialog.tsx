@@ -46,9 +46,9 @@ export function RevokeDialog({
           </AlertDialog.Title>
           <AlertDialog.Description className="text-foreground text-sm">
             This ends the connection from{" "}
-            <UtcTime value={connection.connectedAt} />. Its next request fails
-            and it cannot renew access. Other connections keep working, and you
-            stay signed in to Hoshino.
+            <UtcTime precise value={connection.connectedAt} />. Its next request
+            fails and it cannot renew access. Other connections keep working,
+            and you stay signed in to Hoshino.
           </AlertDialog.Description>
           <p className="text-sm">
             The client may keep copies of what it already read. Hoshino cannot

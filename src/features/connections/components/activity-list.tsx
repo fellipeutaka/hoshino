@@ -184,7 +184,7 @@ function ActivityItem({
           <dd className="wrap-anywhere">{change.clientName}</dd>
           <dt>Connected</dt>
           <dd>
-            <UtcTime value={change.connectedAt} />
+            <UtcTime precise value={change.connectedAt} />
           </dd>
           <dt>Changed</dt>
           <dd>

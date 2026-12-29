@@ -3,7 +3,15 @@ import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { db } from "#/db/index.ts";
-import { agentChangeAssignment, star, starTag, userTag } from "#/db/schema.ts";
+import {
+  agentChange,
+  agentChangeAssignment,
+  star,
+  starTag,
+  userTag,
+} from "#/db/schema.ts";
+
+import { retained } from "./retention.ts";
 
 const { starId, tagId, effect, linkedBy, supersededBy, undone } =
   agentChangeAssignment;
@@ -96,8 +104,13 @@ export function undoAssignments(
           createdAt: sql<Date>`${sql.param(new Date(), starTag.createdAt)}`.as(
             "created_at"
           ),
-          // An earlier change that added the link can be undone again.
-          changeId: linkedBy,
+          // Only an addition still in Activity can be undone again.
+          changeId: sql<string | null>`${db
+            .select({ id: agentChange.id })
+            .from(agentChange)
+            .where(
+              and(eq(agentChange.id, linkedBy), retained(agentChange.createdAt))
+            )}`.as("change_id"),
         })
         .from(agentChangeAssignment)
         .where(marked("removed"))

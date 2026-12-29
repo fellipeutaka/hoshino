@@ -102,7 +102,7 @@ Asking for `private` without `stars:read:private` is refused with `permission_re
 
 `tags` and `untagged` form one group. This example matches TypeScript repositories that have either tag or no tags at all.
 
-- **Names ignore case and surrounding spaces**, like the catalog itself. If a tag's name is the ID of another tag, the ID wins.
+- **Names ignore case and surrounding spaces**, like the catalog itself. A UUID always refers to an ID, even after deletion. If a tag has a UUID for a name, use its own ID from `list_tags`.
 - **A tag that does not resolve fails the whole search** with `tag_not_found`. `unknownTags` repeats the references that match nothing in the user's catalog. Another user's tags count as missing.
 - **An empty `tags` list and `untagged: false` are refused** with `invalid_input`, because an agent could mean something else by them than no filter.
 - **Without `tags:read`**, `list_tags`, `tags` and `untagged` are refused with `permission_required` before anything is looked up. The answer is the same whether a tag exists or not.

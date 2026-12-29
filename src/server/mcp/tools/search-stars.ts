@@ -45,7 +45,7 @@ export const searchStarsTool = defineTool({
   name: "search_stars",
   title: "Search starred repositories",
   description:
-    "Search, filter and sort the user's starred repositories. Reads the user's last manual sync and never contacts GitHub.",
+    "Search, filter and sort the user's starred repositories. Reads the user's last manual sync and never contacts GitHub. For a whole-library review with tag access, unfiltered compact pages include tags and cost less than repeated tag-filtered searches.",
   annotations: { readOnlyHint: true },
   input: z.strictObject({
     filters: agentFiltersSchema.default({}),

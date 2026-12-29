@@ -575,6 +575,12 @@ void test("scheduled cleanup drains expired work even with no traffic after roll
   });
 
   assert.equal(kept.total, 1000);
+  assert.equal(
+    await db
+      .prepare("SELECT count(change_id) AS ids FROM star_tag")
+      .first("ids"),
+    0
+  );
 });
 
 void test("previewed batches resume exactly once across read-only and full shutdown", async (t) => {

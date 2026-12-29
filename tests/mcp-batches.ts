@@ -257,6 +257,7 @@ void test("tags are not created from IDs, long names or without a repository", a
 
   const token = await connect(manage);
   const deleted = await rpc.tags.create({ name: "Deleted" });
+  const imitation = await rpc.tags.create({ name: deleted.id });
   await rpc.tags.delete({ tagId: deleted.id });
 
   const byId = await changeBatchError(
@@ -268,6 +269,7 @@ void test("tags are not created from IDs, long names or without a repository", a
 
   assert.equal(byId.code, "tag_not_found");
   assert.deepEqual(byId.unknownTags, [deleted.id]);
+  await rpc.tags.delete({ tagId: imitation.id });
 
   const long = "x".repeat(51);
 

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  isTagId,
   normalizeUserTagName,
   resolveUserTags,
   tagNameSchema,
@@ -18,7 +19,7 @@ export const tagReferenceSchema = z
   .string()
   .trim()
   .min(1)
-  .describe("Tag ID or name, ignoring case");
+  .describe("Tag ID or case-insensitive name. UUIDs always refer to IDs.");
 
 function tagNotFound(unknownTags: string[]) {
   return new ToolError(
@@ -78,9 +79,7 @@ export async function findOrPlanTags(
   const missing = requested.filter((reference) => !tags.has(reference));
 
   // An ID that matches nothing is a mistake or a deleted tag, not a new name.
-  const unknownTags = createMissing
-    ? missing.filter((reference) => z.guid().safeParse(reference).success)
-    : missing;
+  const unknownTags = createMissing ? missing.filter(isTagId) : missing;
 
   if (unknownTags.length) {
     throw tagNotFound(unknownTags);

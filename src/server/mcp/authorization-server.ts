@@ -113,11 +113,20 @@ const approvals: BetterAuthPlugin = {
             async create<T extends object, R = T>(
               input: Parameters<typeof adapter.create<T, R>>[0]
             ) {
-              const result = await adapter.create<T, R>(input);
-
-              if (input.model === "oauthConsent") {
-                grantId = grant.parse(result).id;
+              if (input.model !== "oauthConsent") {
+                return await adapter.create<T, R>(input);
               }
+
+              // The provider rounds to seconds. Keep the approval time so
+              // owners can distinguish connections with the same client name.
+              const createdAt = new Date(startedAt);
+
+              const result = await adapter.create<T, R>({
+                ...input,
+                data: { ...input.data, createdAt, updatedAt: createdAt },
+              });
+
+              grantId = grant.parse(result).id;
 
               return result;
             },
