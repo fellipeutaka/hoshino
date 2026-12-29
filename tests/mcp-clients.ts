@@ -18,12 +18,15 @@ import path from "node:path";
 import { buffer } from "node:stream/consumers";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
+import { setTimeout } from "node:timers/promises";
 
 import { readD1Migrations } from "@cloudflare/vitest-plugin";
 import { Miniflare } from "miniflare";
 import { chromium } from "playwright-core";
 import type { BrowserContext } from "playwright-core";
 import { z } from "zod";
+
+import type { AgentLimits } from "#/config/mcp-limits.ts";
 
 import { startModel } from "./fixtures/agent-model.ts";
 import { workerOptions } from "./fixtures/app-worker.ts";
@@ -75,9 +78,10 @@ async function startApp(t: TestContext) {
   const address = z.object({ port: z.number() }).parse(proxy.address());
   const origin = `http://localhost:${address.port}`;
 
-  const app = new Miniflare(
-    workerOptions(origin, undefined, undefined, { mcp: true })
-  );
+  const optionsWith = (readLimits?: AgentLimits) =>
+    workerOptions(origin, undefined, undefined, { mcp: true, readLimits });
+
+  const app = new Miniflare(optionsWith());
 
   proxy.on("request", (incoming, outgoing) => {
     void (async () => {
@@ -139,7 +143,14 @@ async function startApp(t: TestContext) {
     migrations.flatMap(({ queries }) => queries).map((sql) => db.prepare(sql))
   );
 
-  return { origin, exchanges, db };
+  return {
+    origin,
+    exchanges,
+    db,
+    limitReads: async (readLimits: AgentLimits) => {
+      await app.setOptions(optionsWith(readLimits));
+    },
+  };
 }
 
 async function startBrowser(t: TestContext) {
@@ -292,6 +303,14 @@ function calledTool(steps: Exchange[]) {
   );
 }
 
+/** Requests that counted or were refused. Without a token nobody pays. */
+const limitedStatuses = (steps: Exchange[]) =>
+  steps.flatMap(({ line }) =>
+    line.includes(" /mcp ") && !line.startsWith("401")
+      ? [Number(line.slice(0, 3))]
+      : []
+  );
+
 function renewed(steps: Exchange[], status: number) {
   return steps.some(
     ({ line, body }) =>
@@ -306,11 +325,8 @@ for (const { command, terminal, prepare, call } of clients) {
     `${command} connects, renews and loses access on revocation`,
     { skip: version.status === 0 ? false : `${command} is not installed` },
     async (t) => {
-      const [{ origin, exchanges, db }, context, model] = await Promise.all([
-        startApp(t),
-        startBrowser(t),
-        startModel(),
-      ]);
+      const [{ origin, exchanges, db, limitReads }, context, model] =
+        await Promise.all([startApp(t), startBrowser(t), startModel()]);
 
       t.after(model.stop);
       const home = createHome(t);
@@ -483,6 +499,53 @@ for (const { command, terminal, prepare, call } of clients) {
       );
 
       assert.ok(calledTool(last.steps), last.output);
+
+      // Leave room for one whole run and all but the tool call of the next.
+      const perRun = limitedStatuses(last.steps).length;
+      const budget = { requests: perRun * 2 - 1, seconds: 20 };
+      await limitReads({ connection: [budget], user: [budget] });
+
+      const within = await traced(
+        "tool call within the limit",
+        async () => await run(call)
+      );
+
+      assert.ok(calledTool(within.steps), within.output);
+
+      const throttled = await traced(
+        "tool call over the limit",
+        async () => await run(call)
+      );
+
+      const told = model.requests.at(-1) ?? "";
+      assert.match(told, /Hoshino read limit reached\. Wait \d+ seconds/u);
+      t.diagnostic(
+        `  the model reads: ${/[^"]*Hoshino read limit[^"]*"/u.exec(told)?.[0]}`
+      );
+      assert.equal(limitedStatuses(throttled.steps).at(-1), 429);
+
+      const early = await traced(
+        "another run before the limit resets",
+        async () => await run(call)
+      );
+
+      assert.ok(limitedStatuses(early.steps).every((status) => status === 429));
+      t.diagnostic(`  output: ${early.output.trim().slice(-300)}`);
+
+      const { data } = z
+        .object({
+          error: z.object({ data: z.object({ retryAt: z.string() }) }),
+        })
+        .parse(JSON.parse(early.steps.at(-1)?.response ?? "")).error;
+
+      await setTimeout(Date.parse(data.retryAt) - Date.now());
+
+      const recovered = await traced(
+        "tool call after waiting",
+        async () => await run(call)
+      );
+
+      assert.ok(calledTool(recovered.steps), recovered.output);
       assert.ok(
         !existsSync(path.join(home, "Library", "Keychains")),
         "The client must not create a keychain"

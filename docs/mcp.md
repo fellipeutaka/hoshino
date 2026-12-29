@@ -46,6 +46,8 @@ Every tool reports errors as a result with `isError: true` and this JSON as text
 | `idempotency_key_reused` | The connection already used this key for a different change. |
 | `internal_error` | Hoshino failed. The message never includes details of the failure. |
 
+Requests over the [read limits](mcp-limits.md) get HTTP 429 with a `Retry-After` header instead of a tool result.
+
 ### Sync information
 
 `get_library_summary` reports the outcome of manual syncs separately from repository counts. A completed sync can return an empty library. A partial sync can leave older repositories active.

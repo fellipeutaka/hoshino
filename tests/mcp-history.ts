@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-import { setTimeout as delay } from "node:timers/promises";
 
 import { starred } from "./fixtures/agent-library.ts";
 import {
@@ -18,6 +17,7 @@ import {
   approve,
   callMcp,
   days,
+  eventually,
   passTime,
   post,
   registerClient,
@@ -316,27 +316,19 @@ void test("expired records are erased without a scheduled job", async (t) => {
   await page.changes();
 
   const db = await app.getD1Database("DB");
-  const deadline = Date.now() + 5000;
-
   // Erased data cannot be seen from outside, so look at what is stored.
-  for (;;) {
-    // oxlint-disable-next-line no-await-in-loop -- Each attempt follows the last.
+  await eventually(async () => {
     const counts = await db.batch(
       ["agent_change", "agent_change_tag", "agent_write_receipt"].map((table) =>
         db.prepare(`SELECT count(*) AS count FROM ${table}`)
       )
     );
 
-    const stored = counts.map(({ results }) => results[0]);
-
-    if (stored.every((row) => JSON.stringify(row) === '{"count":1}')) {
-      break;
-    }
-
-    assert.ok(Date.now() < deadline, JSON.stringify(stored));
-    // oxlint-disable-next-line no-await-in-loop -- Pause between attempts.
-    await delay(50);
-  }
+    assert.deepEqual(
+      counts.map(({ results }) => results),
+      Array.from({ length: 3 }, () => [{ count: 1 }])
+    );
+  });
 
   const changes = await page.changes();
   assert.deepEqual(

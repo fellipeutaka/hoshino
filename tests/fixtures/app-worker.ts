@@ -7,6 +7,9 @@ import { Miniflare, Response as WorkerResponse } from "miniflare";
 import type { MiniflareOptions, Request as WorkerRequest } from "miniflare";
 import { z } from "zod";
 
+import { defaultReadLimits } from "#/config/mcp-limits.ts";
+import type { AgentLimits } from "#/config/mcp-limits.ts";
+
 import { githubIdentity, githubOAuthPayload } from "./github-oauth.ts";
 import { githubStarredRepo } from "./github-stars.ts";
 
@@ -84,6 +87,10 @@ export interface AgentOptions {
   mcp?: boolean;
   /** Let agents manage tags. */
   writes?: boolean;
+  /** Read budgets, defaulting to those of a real build. */
+  readLimits?: AgentLimits;
+  /** Receive what the Worker logs. */
+  onLog?: (message: string) => void;
 }
 
 export function workerOptions(
@@ -91,12 +98,22 @@ export function workerOptions(
   star: GithubStar | readonly GithubStar[] = githubStarredRepo,
   github: GithubHandler = async (request) =>
     await githubResponse(request, star),
-  { mcp = false, writes = false }: AgentOptions = {}
+  {
+    mcp = false,
+    writes = false,
+    readLimits = defaultReadLimits,
+    onLog,
+  }: AgentOptions = {}
 ): MiniflareOptions {
   const { mainModule } = config.manifest;
 
   return {
     cf: false,
+    ...(onLog && {
+      handleStructuredLogs: ({ message }) => {
+        onLog(message);
+      },
+    }),
     workers: [
       {
         config: {
@@ -134,6 +151,7 @@ export function workerOptions(
             },
             HOSHINO_MCP: { type: "text", value: mcp ? "1" : "0" },
             HOSHINO_MCP_WRITES: { type: "text", value: writes ? "1" : "0" },
+            HOSHINO_MCP_READ_LIMITS: { type: "json", value: readLimits },
             GITHUB_CLIENT_ID: { type: "text", value: "test-client" },
             GITHUB_CLIENT_SECRET: { type: "text", value: "test-secret" },
           },

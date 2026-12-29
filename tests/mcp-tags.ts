@@ -9,12 +9,14 @@ import {
   createTagError,
   errorSchema,
   manage,
+  openActivity,
   requestTag,
   startTagWorker,
 } from "./fixtures/agent-tags.ts";
 import {
   callMcp,
   callTool,
+  eventually,
   resultOf,
   setAgentOptions,
 } from "./fixtures/mcp-client.ts";
@@ -186,10 +188,21 @@ void test("agents that create the same name together get one tag", async (t) => 
 });
 
 void test("a change that fails halfway leaves nothing behind", async (t) => {
-  const { app, connect, rpc, page } = await startTagWorker(t);
+  const logs: string[] = [];
+
+  const { app, alice } = await startLibraryWorker(t, {
+    writes: true,
+    onLog: (message) => {
+      logs.push(message);
+    },
+  });
+
+  const { connect, rpc } = await alice();
+  const page = await openActivity(app);
   const token = await connect(manage);
   const key = randomUUID();
   const db = await app.getD1Database("DB");
+  logs.length = 0;
   await db.exec("ALTER TABLE agent_change_tag RENAME COLUMN effect TO moved");
 
   assert.deepEqual(await createTagError(app, token, "Synthetic secret", key), {
@@ -204,6 +217,23 @@ void test("a change that fails halfway leaves nothing behind", async (t) => {
   // The key was not used up either.
   const { tag } = await createTag(app, token, "Synthetic secret", key);
   assert.deepEqual(await rpc.tags.list(), [tag]);
+
+  await createTagError(app, token, "Synthetic secret");
+  await createTagError(app, token, "Another secret", key);
+
+  // The complete log: no names, keys, tokens or database errors.
+  const accepted =
+    "{ event: 'mcp_request', budget: 'read', outcome: 'accepted' }";
+
+  await eventually(() => {
+    assert.deepEqual(logs, [
+      accepted,
+      "{ event: 'mcp_tool_failure', tool: 'create_tag', error: 'Error' }",
+      accepted,
+      accepted,
+      accepted,
+    ]);
+  });
 });
 
 void test("agents cannot create tags while writes are off", async (t) => {

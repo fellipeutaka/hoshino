@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { setTimeout } from "node:timers/promises";
 
 import type { Miniflare, Response as WorkerResponse } from "miniflare";
 import { z } from "zod";
@@ -16,6 +15,7 @@ import {
   canonical,
   connect,
   days,
+  eventually,
   exchange,
   passTime,
   post,
@@ -115,27 +115,6 @@ async function advertisedPermissions(app: Miniflare) {
   return z
     .object({ scopes_supported: z.array(z.string()) })
     .parse(await response.json()).scopes_supported;
-}
-
-/** Wait for work the Worker finishes after responding. */
-async function eventually(check: () => Promise<void>) {
-  const deadline = Date.now() + 5000;
-
-  for (;;) {
-    try {
-      // oxlint-disable-next-line no-await-in-loop -- Each attempt follows the last.
-      await check();
-
-      return;
-    } catch (error) {
-      if (Date.now() > deadline) {
-        throw error;
-      }
-    }
-
-    // oxlint-disable-next-line no-await-in-loop -- Pause between attempts.
-    await setTimeout(50);
-  }
 }
 
 async function assertUnknownClient(

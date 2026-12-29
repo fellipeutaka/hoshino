@@ -47,7 +47,7 @@ export function starred(
  */
 export async function startLibraryWorker(
   t: TestContext,
-  options?: Pick<AgentOptions, "writes">
+  options?: Omit<AgentOptions, "mcp">
 ) {
   const stars = new Map<string, readonly GithubStar[]>();
   const requests: string[] = [];

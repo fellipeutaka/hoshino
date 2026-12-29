@@ -133,7 +133,7 @@ Keep agent change history for 30 days from the change, including after connectio
 | Delete a tag | Restore the tag and eligible assignments without overwriting a newer tag or merging by name. |
 
 - Account deletion immediately removes connections, authorization data, pending actions, saved selections, sync information and history. A later sign-in starts fresh. Explain in the privacy policy what agents receive, the retention of deleted tag information for recovery, how sign-out differs from revocation and the limits of deleting copies already held by a client.
-- Enforce separate read and write limits per user and per connection with additional protection for batches. Return HTTP 429 with retry guidance. Determine final thresholds from Worker CPU, D1 reads, writes and storage measurements under realistic load.
+- Enforce separate read and write limits per user and per connection with additional protection for batches. Return HTTP 429 with retry guidance. Determine final thresholds from Worker CPU, D1 reads, writes and storage measurements under realistic load. The [read limits](mcp-limits.md) record the provisional values and evidence.
 
 ## Testing Decisions
 

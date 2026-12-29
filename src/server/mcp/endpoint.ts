@@ -8,6 +8,7 @@ import {
 
 import { connectionSchema, verifyAccessToken } from "./access.ts";
 import { recordUse } from "./connections.ts";
+import { limitResponse } from "./limits.ts";
 import { basePermission } from "./scopes.ts";
 import { mcpResource } from "./tokens.ts";
 import { tools } from "./tools/index.ts";
@@ -46,7 +47,14 @@ export async function mcpResponse(request: Request) {
     return authInfo;
   }
 
-  recordUse(connectionSchema.parse(authInfo.extra));
+  const connection = connectionSchema.parse(authInfo.extra);
+  const refused = await limitResponse(request, connection);
+
+  if (refused) {
+    return refused;
+  }
+
+  recordUse(connection);
 
   return await handler.fetch(request, { authInfo });
 }
