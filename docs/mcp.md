@@ -264,7 +264,7 @@ Repeating the request with the same key returns the same link, even after the us
 }
 ```
 
-Each entry of `assignments` has 1 to 20 `tags`. The repository is a GitHub ID or full name, as in `get_star`. Tags are IDs or [names](#tags). `dryRun` is not available yet and is refused with `invalid_input`.
+Each entry of `assignments` has 1 to 20 `tags`. The repository is a GitHub ID or full name, as in `get_star`. Tags are IDs or [names](#tags). Both tools accept an optional [preview](#preview-a-classification).
 
 ```json
 {
@@ -279,7 +279,7 @@ Each entry of `assignments` has 1 to 20 `tags`. The repository is a GitHub ID or
 The counts are repositories. One with some new and some existing tags counts as changed, and only the new ones become part of the change. If nothing changed, `operationId` is `null` and Activity has no entry. For a batch, the owner can open **Show repositories** in Activity to see which tags changed on each repository. Repository names follow the latest sync. Tag names are the ones recorded at the time of the change.
 
 - **All or nothing:** if one tag or repository does not resolve, nothing changes and no tag is created. Repositories are checked first, so the answer for one the connection cannot read is always the same `not_found`, whichever tags exist.
-- **Checked again on commit:** if a repository was hidden, a tag deleted or a permission withdrawn in the meantime, nothing is written. Hoshino then resolves the request again, so it either applies completely to the library as it is now or fails with the reason.
+- **Checked again on commit:** if a repository was hidden, a tag deleted or a permission withdrawn in the meantime, nothing is written. For direct writes Hoshino then resolves the request again, so it either applies completely to the library as it is now or fails with the reason.
 - **Retries** follow the same rules as [`create_tag`](#create-a-tag). A retry returns the first result even if the names no longer resolve, and it does not repeat a change the user has edited or undone since.
 
 ### Change many repositories
@@ -333,7 +333,9 @@ Supply an `idempotencyKey` on writes and reuse it when retrying the same request
 
 ### Preview a classification
 
-This example calls `assign_tags` with `dryRun` to preview the changes without creating tags or assignments.
+For either `assign_tags` or `unassign_tags`, add `"dryRun": true` to any batch. The same permissions and limits apply. A dry run needs no idempotency key and creates no tags, assignments or Activity entries. You can still write directly without a preview.
+
+For example, preview these assignments with `assign_tags`.
 
 ```json
 {
@@ -346,3 +348,33 @@ This example calls `assign_tags` with `dryRun` to preview the changes without cr
   "dryRun": true
 }
 ```
+
+Suppose the first repository already has both tags, the other two need changes and only `Edge` would be new. The response gives the counts in repositories and lists proposed tag names under `preview.newTags`.
+
+```json
+{
+  "matched": 3,
+  "changed": 2,
+  "unchanged": 1,
+  "createdTags": [],
+  "operationId": null,
+  "preview": {
+    "id": "c328990b-da9c-482e-a972-dfd492267518",
+    "expiresAt": "2026-12-29T12:05:00.000Z",
+    "newTags": ["Edge"]
+  }
+}
+```
+
+To apply it, call the same tool through the same connection within five minutes. Send just the preview ID and a fresh key.
+
+```json
+{
+  "previewId": "c328990b-da9c-482e-a972-dfd492267518",
+  "idempotencyKey": "47e4520d-1c11-4dcb-b5ef-b1dda279ac62"
+}
+```
+
+- If the response was lost, retry with that same key. An accepted change returns its original result even after the preview expires.
+- `preview_outdated` means the preview could no longer be trusted. For example, a sync can swap two matches of a filter, or someone can create a proposed tag. Hoshino discards the preview and changes nothing, even if the counts stayed the same. Run a new dry run and review its impact.
+- `preview_not_found` covers expired, used, missing and mismatched previews. A preview belongs to one connection and one tool. Revoking the connection or deleting the account removes its previews.

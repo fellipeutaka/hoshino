@@ -68,7 +68,13 @@ export async function findOrPlanTags(
   createMissing: boolean
 ) {
   const requested = [...new Set(references)];
-  const tags = await resolveUserTags(userId, requested);
+  const resolved = await resolveUserTags(userId, requested);
+  const tags = new Map<string, UserTagSummary>(resolved);
+
+  const revisions = new Map(
+    [...resolved.values()].map(({ id, revision }) => [id, revision])
+  );
+
   const missing = requested.filter((reference) => !tags.has(reference));
 
   // An ID that matches nothing is a mistake or a deleted tag, not a new name.
@@ -109,5 +115,5 @@ export async function findOrPlanTags(
     );
   }
 
-  return { tags, newTags: [...newTags.values()] };
+  return { tags, revisions, newTags: [...newTags.values()] };
 }

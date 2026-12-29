@@ -1,11 +1,12 @@
 import { z } from "zod";
 
 import { findMatchIds } from "#/server/stars/search.ts";
+import type { FilterSelection } from "#/server/stars/selection.ts";
 import type { UserTagSummary } from "#/server/tags/user-tag.ts";
 
 import { agentAccess } from "./access.ts";
 import type { AgentConnection } from "./access.ts";
-import { toFilterSelection, writeFiltersSchema } from "./filters.ts";
+import { resolveFilters, writeFiltersSchema } from "./filters.ts";
 import { findRepositories, repositoryReferenceSchema } from "./repositories.ts";
 import { findOrPlanTags, tagReferenceSchema } from "./tags.ts";
 import { ToolError } from "./tools/tool-error.ts";
@@ -54,6 +55,18 @@ const selection = z.strictObject({
     .describe(
       "1 to 20 tags by ID or name for all repositories or filters. Not used with assignments."
     ),
+  dryRun: z
+    .boolean()
+    .optional()
+    .describe(
+      "Change nothing and return what would change, with a preview to apply within five minutes"
+    ),
+  previewId: z
+    .string()
+    .optional()
+    .describe(
+      "Applies exactly what a dryRun of this tool returned, or nothing if any of it would be different now. Send only this and an idempotencyKey."
+    ),
 });
 
 const createMissingTags = z
@@ -63,18 +76,40 @@ const createMissingTags = z
     "Create tags whose names do not exist yet, together with the assignments. Off by default, so a misspelled name is an error."
   );
 
-const idempotencyKey = idempotencyKeySchema;
+const idempotencyKey = idempotencyKeySchema
+  .optional()
+  .describe(
+    "Required unless dryRun is true. A new unique value for each change, such as a UUID. Send the same value again only to retry the same request."
+  );
 
 function checkSelection(
-  { assignments, repositories, filters, tags }: z.output<typeof selection>,
+  {
+    assignments,
+    repositories,
+    filters,
+    tags,
+    dryRun,
+    previewId,
+    createMissingTags: createsTags,
+  }: z.output<typeof selection> & { createMissingTags?: boolean },
   ctx: z.RefinementCtx
 ) {
   const selections = [assignments, repositories, filters].filter(Boolean);
 
-  if (selections.length !== 1) {
+  if (previewId !== undefined) {
+    if (selections.length || tags || dryRun || createsTags !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["previewId"],
+        message:
+          "A preview already fixes what changes. Send only previewId and idempotencyKey.",
+      });
+    }
+  } else if (selections.length !== 1) {
     ctx.addIssue({
       code: "custom",
-      message: "Send exactly one of assignments, repositories or filters.",
+      message:
+        "Send exactly one of assignments, repositories or filters, or a previewId.",
     });
   } else if (assignments ? tags : !tags) {
     ctx.addIssue({
@@ -108,16 +143,23 @@ export interface AssignmentPlan {
   newTags: UserTagSummary[];
 }
 
+/** The inputs that have to keep their meaning when applying a preview. */
+export interface ResolvedAssignmentPlan extends AssignmentPlan {
+  revisions: Map<string, number>;
+  /** The filters that selected the targets, if any did. */
+  selection?: FilterSelection;
+  /** Full names must still resolve to these IDs when applying a preview. */
+  names: [string, string][];
+}
+
 /** Find the selected repositories, with the tags requested for each. */
 async function selectRepositories(
-  { assignments, repositories, filters, tags = [] }: AssignmentsInput,
+  { assignments, repositories, tags = [] }: AssignmentsInput,
+  filters: FilterSelection | undefined,
   connection: AgentConnection
 ) {
   if (filters) {
-    const matches = await findMatchIds(
-      agentAccess(connection),
-      await toFilterSelection(filters, connection)
-    );
+    const matches = await findMatchIds(agentAccess(connection), filters);
 
     if (matches.length > batchLimit) {
       throw new ToolError(
@@ -127,7 +169,7 @@ async function selectRepositories(
       );
     }
 
-    return matches.map((starId) => ({ starId, tags }));
+    return matches.map((starId) => ({ starId, tags, fullName: undefined }));
   }
 
   const requested =
@@ -142,6 +184,8 @@ async function selectRepositories(
 
   return requested.map((entry, index) => ({
     starId: starIds[index],
+    fullName:
+      "fullName" in entry.repository ? entry.repository.fullName : undefined,
     tags: entry.tags,
   }));
 }
@@ -153,15 +197,27 @@ async function selectRepositories(
 export async function planAssignments(
   input: AssignmentsInput,
   connection: AgentConnection
-): Promise<AssignmentPlan> {
+): Promise<ResolvedAssignmentPlan> {
   // First, so a repository out of reach gives one answer whichever tags exist.
-  const selected = await selectRepositories(input, connection);
+  const filters =
+    input.filters && (await resolveFilters(input.filters, connection));
 
-  const { tags, newTags } = await findOrPlanTags(
+  const selected = await selectRepositories(
+    input,
+    filters?.selection,
+    connection
+  );
+
+  const { tags, revisions, newTags } = await findOrPlanTags(
     input.tags ?? selected.flatMap((entry) => entry.tags),
     connection,
     input.createMissingTags ?? false
   );
+
+  // Keep the earliest revision if the same tag also selects repositories.
+  for (const { id, revision } of filters?.tags ?? []) {
+    revisions.set(id, revision);
+  }
 
   // A repository can be named twice, for example by ID and by name.
   const targets = new Map<string, Set<string>>();
@@ -188,5 +244,10 @@ export async function planAssignments(
     })),
     // Without a match there is nothing to assign them to.
     newTags: targets.size ? newTags : [],
+    revisions,
+    selection: filters?.selection,
+    names: selected.flatMap<[string, string]>(({ starId, fullName }) =>
+      fullName ? [[starId, fullName]] : []
+    ),
   };
 }

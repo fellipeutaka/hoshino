@@ -26,7 +26,7 @@ export const agentVisibilitySchema = z.enum(["public", "private"]);
 
 /**
  * The filter selection an agent sends, for any tool that selects repositories.
- * Turn it into the shared selection with `toFilterSelection`.
+ * Turn it into the shared selection with `resolveFilters`.
  */
 export const agentFiltersSchema = z
   .strictObject({
@@ -81,7 +81,7 @@ export const writeFiltersSchema = agentFiltersSchema.refine(
  * Check an agent's filters against its permissions and catalog and share them
  * with the web.
  */
-export async function toFilterSelection(
+export async function resolveFilters(
   {
     visibility,
     tags,
@@ -89,7 +89,7 @@ export async function toFilterSelection(
     ...filters
   }: z.infer<typeof agentFiltersSchema>,
   connection: AgentConnection
-): Promise<FilterSelection> {
+) {
   const { permissions } = connection;
 
   if (visibility === "private" && !permissions.includes("stars:read:private")) {
@@ -102,7 +102,7 @@ export async function toFilterSelection(
 
   const found = tags && (await findTags(tags, connection));
 
-  return {
+  const selection: FilterSelection = {
     ...filters,
     tagIds: found?.map(({ id }) => id),
     includeUntagged: untagged,
@@ -110,4 +110,6 @@ export async function toFilterSelection(
     ...(visibility === "public" && { isPublic: true }),
     ...(visibility === "private" && { isPrivate: true }),
   };
+
+  return { selection, tags: found ?? [] };
 }

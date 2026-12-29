@@ -1,4 +1,5 @@
-import { and, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { z } from "zod";
 
@@ -7,7 +8,6 @@ import {
   agentChange,
   agentChangeAssignment,
   agentChangeTag,
-  star,
   starTag,
   userTag,
 } from "#/db/schema.ts";
@@ -15,15 +15,18 @@ import { valueList } from "#/db/value-list.ts";
 import { supersedeRemovals } from "#/server/tags/star-tag.ts";
 import { insertUserTags, isTagNameConflict } from "#/server/tags/user-tag.ts";
 
-import { starsReadableNow } from "./access.ts";
+import { targetsReadableNow } from "./access.ts";
 import type { AgentConnection } from "./access.ts";
 import { planAssignments } from "./assignment-plan.ts";
 import type { AssignmentPlan, AssignmentsInput } from "./assignment-plan.ts";
 import { recordChange } from "./history.ts";
+import { openPreview, refusePreview, storePreview } from "./previews.ts";
 import { repositoryNotFound } from "./repositories.ts";
 import { tagSchema } from "./tags.ts";
+import { ToolError } from "./tools/tool-error.ts";
 import { StaleTargetsError, writeOnce } from "./writes.ts";
 
+/** With `preview`, the counts are what would change. Nothing has. */
 export const assignmentsOutputSchema = z.object({
   matched: z.int().describe("Repositories the request selected"),
   changed: z.int().describe("Repositories that gained or lost a tag"),
@@ -38,6 +41,18 @@ export const assignmentsOutputSchema = z.object({
     .nullable()
     .describe(
       "Identifies this change in the user's Hoshino activity. Null when nothing changed."
+    ),
+  preview: z
+    .object({
+      id: z.string().describe("Send as previewId to apply exactly this"),
+      expiresAt: z.iso.datetime(),
+      newTags: z
+        .array(z.string())
+        .describe("Names of the tags that would be created"),
+    })
+    .optional()
+    .describe(
+      "Only for a dryRun. Nothing changed yet, and the counts say what would."
     ),
 });
 
@@ -59,7 +74,6 @@ function planHolds(
   connection: AgentConnection,
   { targets, newTags }: AssignmentPlan
 ) {
-  const starId = sql<string>`target.value ->> 'starId'`;
   const planned = new Set(newTags.map(({ id }) => id));
 
   // This runs before the new tags exist.
@@ -68,13 +82,7 @@ function planHolds(
   );
 
   return and(
-    notExists(
-      db
-        .select({ starId })
-        .from(sql`json_each(${JSON.stringify(targets)}) as target`)
-        .leftJoin(star, and(eq(star.id, starId), starsReadableNow(connection)))
-        .where(isNull(star.id))
-    ),
+    targetsReadableNow(connection, targets),
     sql`(select count(*) from ${userTag} where ${userTag.userId} = ${connection.userId} and ${inArray(userTag.id, valueList([...tagIds]))}) = ${tagIds.size}`
   );
 }
@@ -199,7 +207,8 @@ function changeLinks(
 function applyPlan(
   tool: Tool,
   plan: AssignmentPlan,
-  connection: AgentConnection
+  connection: AgentConnection,
+  condition?: SQL
 ) {
   const changeId = crypto.randomUUID();
   const matched = plan.targets.length;
@@ -207,7 +216,7 @@ function applyPlan(
   const changed = sql`coalesce((select ${agentChange.repositoryCount} ${change}), 0)`;
 
   return {
-    guard: planHolds(connection, plan),
+    guard: and(planHolds(connection, plan), condition),
     statements: changeLinks(connection, changeId, tool, plan),
     result: sql`json_object('matched', ${matched}, 'changed', ${changed}, 'unchanged', ${matched} - ${changed}, 'createdTags', json(${JSON.stringify(plan.newTags)}), 'operationId', (select ${agentChange.id} ${change}))`,
   };
@@ -222,12 +231,70 @@ function isOutdated(error: Error) {
   );
 }
 
+/**
+ * Apply a preview as it was shown, or nothing. Never plans again: that could
+ * select something nobody has seen.
+ */
+async function applyPreview(
+  tool: Tool,
+  input: { previewId: string; idempotencyKey: string },
+  connection: AgentConnection
+) {
+  const { previewId } = input;
+
+  try {
+    return await writeOnce(
+      connection,
+      { tool, input, output: assignmentsOutputSchema },
+      async () => {
+        const preview = await openPreview(tool, previewId, connection);
+
+        const { statements, ...write } = applyPlan(
+          tool,
+          preview.plan,
+          connection,
+          preview.unchanged
+        );
+
+        return { ...write, statements: [...statements, preview.discard] };
+      }
+    );
+  } catch (error) {
+    if (error instanceof Error && isOutdated(error)) {
+      throw await refusePreview(tool, previewId, connection);
+    }
+
+    throw error;
+  }
+}
+
 /** Add or remove tags on repositories, all of them or none. */
 export async function changeAssignments(
   tool: Tool,
-  input: AssignmentsInput,
+  { dryRun, previewId, idempotencyKey, ...request }: AssignmentsInput,
   connection: AgentConnection
 ) {
+  if (dryRun) {
+    return await storePreview(
+      tool,
+      await planAssignments(request, connection),
+      connection
+    );
+  }
+
+  if (idempotencyKey === undefined) {
+    throw new ToolError(
+      "invalid_input",
+      "Send an idempotencyKey. Only a dryRun works without one."
+    );
+  }
+
+  if (previewId !== undefined) {
+    return await applyPreview(tool, { previewId, idempotencyKey }, connection);
+  }
+
+  const input = { ...request, idempotencyKey };
+
   async function attempt(retries: number) {
     try {
       return await writeOnce(

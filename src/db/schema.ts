@@ -478,6 +478,31 @@ export const agentWriteReceipt = sqliteTable(
   ]
 );
 
+// Batches an agent asked to see before applying them. Nothing here has happened
+// yet, and nothing here is history.
+export const agentPreview = sqliteTable(
+  "agent_preview",
+  {
+    // Not a secret: only the connection that made the preview can use it.
+    id: text("id").primaryKey(),
+    // Gone with the connection, so revoking it also withdraws its previews.
+    connectionId: text("connection_id")
+      .notNull()
+      .references(() => oauthConsent.id, { onDelete: "cascade" }),
+    operation: text("operation", {
+      enum: ["assign_tags", "unassign_tags"],
+    }).notNull(),
+    // The exact links and new tags, in the compact format of `previews.ts`.
+    plan: text("plan").notNull(),
+    // Erased when used, or with the first preview after its five minutes.
+    createdAt: timestamp("created_at").notNull(),
+  },
+  (table) => [
+    index("agent_preview_connectionId_idx").on(table.connectionId),
+    index("agent_preview_createdAt_idx").on(table.createdAt),
+  ]
+);
+
 // Changes to a whole tag that wait for the owner. Nothing here has happened yet.
 export const agentConfirmation = sqliteTable(
   "agent_confirmation",

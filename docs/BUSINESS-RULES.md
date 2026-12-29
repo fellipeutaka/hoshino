@@ -82,3 +82,9 @@ Libraries synced before Hoshino recorded outcomes report `never` until the next 
 - **When**: An agent asks to rename a tag.
 - **Then**: Change nothing until the owner approves that exact request in Hoshino within 15 minutes. Show them every affected repository, including private and inactive ones. Reject the approval if the connection was revoked or lost `tags:write`, writes are off, the tag or its set of repositories changed, or another tag has the name. Tell the agent only whether the request is pending, approved, declined or expired.
 - **Rationale**: The change reaches repositories the agent cannot see, so it can neither judge the impact nor be told about it. See [how confirmation works](adr/0004-agent-tag-changes.md#how-confirmation-works).
+
+### BR-008: A batch preview fixes the exact change
+
+[Issue #117](https://github.com/fellipeutaka/hoshino/issues/117) covers optional previews for adding and removing tags. Only the same connection can apply a preview, once, with the same tool and within five minutes. Check current access, repository identities, tag revisions, proposed new tags and the exact assignments again when committing. If the impact changed, reject the entire batch and require a new preview. The error must leave hidden repositories private.
+
+A count alone cannot identify a change. A manual sync or another edit can exchange one eligible repository for another. See [how previews work](adr/0004-agent-tag-changes.md#how-previews-work).

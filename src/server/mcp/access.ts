@@ -1,6 +1,16 @@
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { OAuthError, OAuthErrorCode } from "@modelcontextprotocol/server";
-import { and, eq, exists, gt, isNull, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  eq,
+  exists,
+  gt,
+  isNull,
+  ne,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "#/db/index.ts";
@@ -98,6 +108,25 @@ export function starsReadableNow(connection: AgentConnection) {
       ne(star.visibility, "private"),
       exists(liveConnection(connection, "stars:read:private"))
     )
+  );
+}
+
+/** Every repository in a batch still has to be readable, even for a preview. */
+export function targetsReadableNow(
+  connection: AgentConnection,
+  targets: { starId: string }[]
+) {
+  const ids = targets.map(({ starId }) => starId);
+
+  return notExists(
+    db
+      .select({ id: star.id })
+      .from(sql`json_each(${JSON.stringify(ids)}) as target`)
+      .leftJoin(
+        star,
+        and(eq(star.id, sql`target.value`), starsReadableNow(connection))
+      )
+      .where(isNull(star.id))
   );
 }
 

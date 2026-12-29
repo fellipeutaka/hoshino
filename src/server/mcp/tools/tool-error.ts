@@ -14,6 +14,8 @@ export type ToolErrorCode =
   | "invalid_input"
   | "not_found"
   | "permission_required"
+  | "preview_not_found"
+  | "preview_outdated"
   | "tag_exists"
   | "tag_not_found"
   | "too_many_repositories";
