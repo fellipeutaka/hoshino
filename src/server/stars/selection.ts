@@ -15,6 +15,7 @@ import { z } from "zod";
 import { db } from "#/db/index.ts";
 import { star, starTag } from "#/db/schema.ts";
 import type { RepositoryVisibility } from "#/db/schema.ts";
+import { valueList } from "#/db/value-list.ts";
 
 import { readableStars } from "./library.ts";
 import type { LibraryAccess } from "./library.ts";
@@ -51,11 +52,6 @@ export const filterSelectionSchema = z.object({
 
 export type FilterSelection = z.infer<typeof filterSelectionSchema>;
 
-// Each selection occupies one of D1's 100 parameters, regardless of length.
-function selectedValues(values: string[]) {
-  return sql`(select value from json_each(${JSON.stringify(values)}))`;
-}
-
 function includesSearchTerm(text: string | null, term: string) {
   return text !== null && caseFold(text.normalize()).includes(term);
 }
@@ -80,10 +76,7 @@ async function searchFilter(access: LibraryAccess, search: string) {
     sql`instr(${star.searchName}, ${term}) > 0`,
     sql`instr(${star.searchDescription}, ${term}) > 0`,
     matchingIds.length
-      ? and(
-          isNull(star.searchName),
-          inArray(star.id, selectedValues(matchingIds))
-        )
+      ? and(isNull(star.searchName), inArray(star.id, valueList(matchingIds)))
       : undefined
   );
 }
@@ -163,7 +156,7 @@ export async function matchesSelection(
                     and(
                       eq(starTag.starId, star.id),
                       eq(starTag.userId, access.userId),
-                      inArray(starTag.tagId, selectedValues(tagIds))
+                      inArray(starTag.tagId, valueList(tagIds))
                     )
                   )
               )
@@ -188,7 +181,7 @@ export async function matchesSelection(
     search ? await searchFilter(access, search) : undefined,
     ownerLogin ? eq(star.ownerLogin, ownerLogin) : undefined,
     languages?.length
-      ? inArray(star.language, selectedValues(languages))
+      ? inArray(star.language, valueList(languages))
       : undefined,
     tagFilter,
     visibilityFilter("public", isPublic),
