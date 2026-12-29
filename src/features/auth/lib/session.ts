@@ -9,6 +9,19 @@ export function signInWithGitHub() {
   });
 }
 
+/** Sign in without losing the current page. */
+export function signInAndReturn() {
+  void authClient.signIn.social({
+    provider: "github",
+    callbackURL: window.location.href,
+  });
+}
+
+/** Ask the server who is signed in, as every open useSession does on return. */
+export function recheckSession() {
+  authClient.$store.notify("$sessionSignal");
+}
+
 export function signOut() {
   void authClient.signOut({
     // invalidateSession also signals other tabs and cancels pending session checks.

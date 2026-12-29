@@ -5,14 +5,13 @@ import { useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { SessionCheckError } from "#/features/auth/components/session-check-error.tsx";
 import { useSession } from "#/features/auth/hooks/use-session.ts";
-import { signOut } from "#/features/auth/lib/session.ts";
+import { signInAndReturn, signOut } from "#/features/auth/lib/session.ts";
 import { PermissionFields } from "#/features/connections/components/permission-fields.tsx";
 import {
   answerConnectionRequest,
   basePermission,
   currentRequest,
   permissionsToGrant,
-  signInToReview,
 } from "#/features/connections/lib/connection-request.ts";
 import type { Permission } from "#/features/connections/lib/connection-request.ts";
 import { connectionRequestQueryOptions } from "#/features/connections/queries.ts";
@@ -40,7 +39,7 @@ export function ConnectionRequest() {
           </p>
           <Button
             className="min-h-11 self-start"
-            onClick={signInToReview}
+            onClick={signInAndReturn}
             size="lg"
             type="button"
           >
@@ -67,7 +66,7 @@ function Review({
   const query = currentRequest();
   const request = useQuery(connectionRequestQueryOptions(query));
 
-  // oxlint-disable-next-line react-doctor/query-mutation-missing-invalidation -- The answer leaves this page and no cached query shows connections.
+  // oxlint-disable-next-line react-doctor/query-mutation-missing-invalidation -- The answer leaves this page, and the list of connections loads again when it opens.
   const answer = useMutation({
     mutationFn: answerConnectionRequest,
     ...immediateMutationOptions,

@@ -1,5 +1,11 @@
-// The API, agent endpoints, their OAuth metadata and the consent page.
-const unlistedSegments = new Set(["api", "mcp", ".well-known", "connect"]);
+// The API, agent endpoints, their OAuth metadata, the consent page and settings.
+const unlistedSegments = new Set([
+  "api",
+  "mcp",
+  ".well-known",
+  "connect",
+  "settings",
+]);
 
 function isUnlistedPath(pathname: string) {
   // Match the router's case-insensitive, decoded first segment only.

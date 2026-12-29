@@ -1,21 +1,10 @@
+import { UtcTime } from "#/components/utc-time.tsx";
 import type { client } from "#/lib/orpc.ts";
 
 type SyncOutcome = Pick<
   Awaited<ReturnType<typeof client.stars.facets>>,
   "lastSyncStatus" | "lastSyncedAt" | "lastCompleteSyncAt"
 >;
-
-const syncTime = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC",
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
-function SyncTime({ value }: { value: Date }) {
-  return (
-    <time dateTime={value.toISOString()}>{syncTime.format(value)} UTC</time>
-  );
-}
 
 export function SyncStatus({
   lastSyncStatus,
@@ -28,7 +17,7 @@ export function SyncStatus({
     <div className="text-muted-foreground shrink-0 text-xs sm:text-right">
       {lastSyncedAt ? (
         <p>
-          Last synced <SyncTime value={lastSyncedAt} />
+          Last synced <UtcTime value={lastSyncedAt} />
           {isPartial && " (partial)"}
         </p>
       ) : (
@@ -38,7 +27,7 @@ export function SyncStatus({
         <p>
           {lastCompleteSyncAt ? (
             <>
-              Last complete sync <SyncTime value={lastCompleteSyncAt} />
+              Last complete sync <UtcTime value={lastCompleteSyncAt} />
             </>
           ) : (
             "No complete sync recorded"
