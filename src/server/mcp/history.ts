@@ -6,10 +6,12 @@ import {
   isNotNull,
   isNull,
   lt,
+  not,
   notExists,
   or,
   sql,
 } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { z } from "zod";
 
@@ -17,6 +19,7 @@ import { db } from "#/db/index.ts";
 import {
   agentChange,
   agentChangeTag,
+  agentConfirmation,
   agentWriteReceipt,
   oauthConsent,
   starTag,
@@ -24,21 +27,30 @@ import {
 } from "#/db/schema.ts";
 
 import type { AgentConnection } from "./access.ts";
-import { expired, retained } from "./retention.ts";
+import { answerable, expired, retained } from "./retention.ts";
 
 type Change = Pick<typeof agentChange.$inferInsert, "id" | "operation"> & {
-  tags: (Pick<typeof agentChangeTag.$inferInsert, "name" | "effect"> & {
+  tags: (Pick<
+    typeof agentChangeTag.$inferInsert,
+    "name" | "previousName" | "effect"
+  > & {
     id: string;
   })[];
 };
 
 /**
  * Describe an agent's change for its owner. Put these after the statements that
- * make the change, in the same batch.
+ * make the change, in the same batch. The batch fails if the connection is gone
+ * or the condition does not hold.
  */
 export function recordChange(
-  { connectionId, clientName, userId }: AgentConnection,
-  { id, operation, tags }: Change
+  {
+    connectionId,
+    clientName,
+    userId,
+  }: Pick<AgentConnection, "connectionId" | "clientName" | "userId">,
+  { id, operation, tags }: Change,
+  condition?: SQL
 ): BatchItem<"sqlite">[] {
   return [
     db.insert(agentChange).values({
@@ -48,15 +60,16 @@ export function recordChange(
       connectedAt: sql`${db
         .select({ createdAt: oauthConsent.createdAt })
         .from(oauthConsent)
-        .where(eq(oauthConsent.id, connectionId))}`,
+        .where(and(eq(oauthConsent.id, connectionId), condition))}`,
       operation,
       createdAt: new Date(),
     }),
-    ...tags.map(({ id: tagId, name, effect }) =>
+    ...tags.map(({ id: tagId, name, previousName, effect }) =>
       db.insert(agentChangeTag).values({
         changeId: id,
         tagId,
         name,
+        previousName,
         effect,
         revision: sql`${db
           .select({ revision: userTag.revision })
@@ -116,7 +129,11 @@ export async function listChanges(
         operation,
         changedAt: createdAt,
         undoneAt,
-        tags: tags.map(({ tagId, name }) => ({ id: tagId, name })),
+        tags: tags.map(({ tagId, name, previousName }) => ({
+          id: tagId,
+          name,
+          ...(previousName !== null && { previousName }),
+        })),
       })
     );
 
@@ -242,6 +259,17 @@ export async function undoChange(
 /** Erase what no read returns anymore. */
 export function removeExpiredHistory() {
   return [
+    db.delete(agentConfirmation).where(expired(agentConfirmation.createdAt)),
+    // An unanswered request needs its list of repositories only while it is open.
+    db
+      .update(agentConfirmation)
+      .set({ assignedStars: null })
+      .where(
+        and(
+          isNotNull(agentConfirmation.assignedStars),
+          not(answerable(agentConfirmation.createdAt))
+        )
+      ),
     db.delete(agentChange).where(expired(agentChange.createdAt)),
     db.delete(agentWriteReceipt).where(expired(agentWriteReceipt.createdAt)),
   ] as const;

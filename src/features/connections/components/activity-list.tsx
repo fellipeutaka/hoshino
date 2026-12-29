@@ -26,6 +26,7 @@ import {
   undoChangeMutationOptions,
 } from "#/features/connections/queries.ts";
 import type { AgentChange } from "#/features/connections/queries.ts";
+import { starsListQueryOptions } from "#/features/stars/queries.ts";
 import { userTagsQueryOptions } from "#/features/tags/queries.ts";
 
 export function ActivityList({ sessionId }: { sessionId: string }) {
@@ -64,7 +65,7 @@ export function ActivityList({ sessionId }: { sessionId: string }) {
           <EmptyHeader>
             <EmptyTitle>No changes in the last 30 days</EmptyTitle>
             <EmptyDescription>
-              Tags that agents create for you appear here.
+              Tags that agents create or rename for you appear here.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -142,6 +143,10 @@ function ActivityItem({
         void queryClient.invalidateQueries({
           queryKey: userTagsQueryOptions().queryKey,
         });
+        // Repositories show the names of their tags.
+        void queryClient.invalidateQueries({
+          queryKey: starsListQueryOptions({}).queryKey,
+        });
       }
 
       void queryClient.invalidateQueries({ queryKey });
@@ -191,7 +196,7 @@ function ActivityItem({
           ref={outcome}
           tabIndex={-1}
         >
-          {undo.data && describeOutcome(undo.data)}
+          {undo.data && describeOutcome(change, undo.data)}
         </output>
         {undo.error && (
           <p className="text-destructive text-sm" role="alert">
