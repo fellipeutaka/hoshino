@@ -23,17 +23,35 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
         rel: "stylesheet",
         href: appCss,
       },
+      { rel: "manifest", href: "/manifest.json" },
+      { rel: "icon", href: "/favicon.ico" },
+      {
+        rel: "icon",
+        href: "/favicon.svg",
+        type: "image/svg+xml",
+        sizes: "any",
+      },
+      {
+        rel: "apple-touch-icon",
+        href: "/apple-touch-icon.png",
+        sizes: "180x180",
+      },
     ],
     meta: [
       {
         charSet: "utf-8",
       },
       {
-        name: "viewport",
-        content: "width=device-width, initial-scale=1",
+        name: "theme-color",
+        content: "#171717",
       },
       {
-        title: "TanStack Start Starter",
+        name: "viewport",
+        content:
+          "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content",
+      },
+      {
+        title: "Hoshino",
       },
     ],
   }),

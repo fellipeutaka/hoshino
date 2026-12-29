@@ -5,8 +5,8 @@ Schedule a maintenance window. One operator should control writes throughout. Th
 ## Prepare and pause
 
 1. Record the last good Worker version, Git commit, routes, account ID, AuthStorage namespace and Neon branch. Keep the old deployment configuration, encrypted backup of its secrets (including the Neon connection), and rollback access. Retain the **same** Better Auth secret, OAuth app, origin, Worker, SQLite class, namespace and named instance `better-auth`. Check the [OAuth safeguards](github-oauth-rollout.md).
-2. Follow [deployment steps 1–2](../README.md#deploy-a-new-installation) to create a fresh, private target, apply the D1 schema and confirm no pending migrations. For upstream, use only the maintainer's personal account. Verify the full account and database IDs in the dashboard, CLI, environment and Build Output. Never reuse a dev or test database.
-3. Prepare the four production Worker secrets as described in the README. Deploy maintenance to the same Worker. Check the prebuilt output before publishing. Keep alternate routes, previews, jobs and direct writers blocked. Check both auth and RPC return uncached 503 responses. Wait for in-flight sign-ins, syncs and tag edits to finish and confirm writes have stopped. Leave the Durable Object in place.
+2. Follow [deployment steps 1–2](deployment.md#deploy-a-new-installation) to create a fresh, private target, apply the D1 schema and confirm no pending migrations. For upstream, use only the maintainer's personal account. Verify the full account and database IDs in the dashboard, CLI, environment and Build Output. Never reuse a dev or test database.
+3. Prepare the four production Worker secrets as described in [deployment step 3](deployment.md#deploy-a-new-installation). Deploy maintenance to the same Worker. Check the prebuilt output before publishing. Keep alternate routes, previews, jobs and direct writers blocked. Check both auth and RPC return uncached 503 responses. Wait for in-flight sign-ins, syncs and tag edits to finish and confirm writes have stopped. Leave the Durable Object in place.
 
 ```sh
 HOSHINO_MAINTENANCE=1 pnpm exec cf build
@@ -49,7 +49,7 @@ pnpm exec tsx scripts/cutover/run.ts verify "$private/library.json" "$TARGET"
 
 ## Switch and smoke test
 
-Unset `HOSHINO_MAINTENANCE`, rebuild and follow [deployment steps 3–4](../README.md#deploy-a-new-installation). Keep public ingress restricted to the operator during smoke checks, including the workers.dev route. Verify the production UUID, AuthStorage export and the original origin. An existing unexpired cookie should open the same library, including private stars, dates and tags. Check accented and long search terms and combined filters. Verify another user cannot read the library.
+Unset `HOSHINO_MAINTENANCE`, rebuild and follow [deployment steps 3–4](deployment.md#deploy-a-new-installation). Keep public ingress restricted to the operator during smoke checks, including the workers.dev route. Verify the production UUID, AuthStorage export and the original origin. An existing unexpired cookie should open the same library, including private stars, dates and tags. Check accented and long search terms and combined filters. Verify another user cannot read the library.
 
 **Treat any request capable of refreshing a session or account as a possible write.** Record the cutover time. Check a fresh sign-in, manual sync, tag edit, both blocked token routes and logout with the old cookie rejected on the next request. Reopen traffic only after validation and smoke checks pass. Monitor authentication, D1 errors, sync failures and unexpected empty libraries. Keep Neon available until a separate retirement decision.
 

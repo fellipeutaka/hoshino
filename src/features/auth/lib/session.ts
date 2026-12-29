@@ -1,0 +1,23 @@
+import { getGlobalBroadcastChannel } from "better-auth/client";
+
+import { authClient } from "#/lib/auth-client.ts";
+
+export function signInWithGitHub() {
+  void authClient.signIn.social({
+    provider: "github",
+    callbackURL: "/",
+  });
+}
+
+export function invalidateSession() {
+  // useSession clears private queries synchronously on the identity change,
+  // even if the subsequent session refresh cannot reach the server.
+  const { session } = authClient.$store.atoms;
+  session.set({ ...session.get(), data: null, isPending: false });
+  authClient.$store.notify("$sessionSignal");
+  getGlobalBroadcastChannel().post({
+    event: "session",
+    data: { trigger: "signout" },
+    clientId: crypto.randomUUID(),
+  });
+}

@@ -16,6 +16,8 @@ import {
   stubSignIn,
 } from "./fixtures/github-auth.ts";
 import { githubStarredRepo } from "./fixtures/github-stars.ts";
+import { advancePastCooldown, useSyncClock } from "./fixtures/sync-cooldown.ts";
+import { captureSyncDiagnostics } from "./fixtures/sync-diagnostics.ts";
 
 // Misina captures fetch when the production GitHub client is imported.
 const githubFetch = vi.hoisted(() => {
@@ -33,7 +35,27 @@ async function library(sessionCookie?: string) {
   });
 }
 
+async function requestSync(cookie: string) {
+  const headers = new Headers({ cookie, "content-type": "application/json" });
+
+  const { response } = await new RPCHandler(router).handle(
+    new Request("http://localhost/api/rpc/stars/sync", {
+      method: "POST",
+      headers,
+      body: "{}",
+    }),
+    { context: { headers }, prefix: "/api/rpc" }
+  );
+
+  if (!response) {
+    throw new Error("Sync route did not match");
+  }
+
+  return response;
+}
+
 const largeId = 5_000_000_001;
+const bigSyncOptions = { timeout: 30_000 };
 
 function repositories(count: number) {
   return Array.from({ length: count }, (_, i) => ({
@@ -178,9 +200,27 @@ describe("D1 library", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
+
+  it.each([
+    { failure: undefined, partial: false, outcome: "success" },
+    { failure: "sponsorship", partial: true, outcome: "partial" },
+  ] as const)(
+    "emits only a $outcome sync diagnostic for a private library",
+    async ({ failure, partial, outcome }) => {
+      const { stars } = await library();
+      const repos = repositories(1);
+      repos[0].repo.private = true;
+      serve(repos, failure);
+      const diagnostics = captureSyncDiagnostics();
+
+      await expect(stars.sync()).resolves.toStrictEqual({ count: 1, partial });
+      expect(diagnostics).toStrictEqual([[{ event: "manual_sync", outcome }]]);
+    }
+  );
 
   it("stores both SQLite timestamp defaults and application Dates in microseconds", async () => {
     const updatedAt = new Date("2025-01-01T00:00:00.123Z");
@@ -199,6 +239,83 @@ describe("D1 library", () => {
     expect(row?.updated_at).toBe(1_735_689_600_123_000);
     expect(row?.created_at).toBeGreaterThanOrEqual(before * 1000);
     expect(row?.created_at).toBeLessThanOrEqual(Date.now() * 1000);
+  });
+
+  it("admits only one concurrent manual sync across sessions of the same user", async () => {
+    const deadline = useSyncClock();
+    const first = await signIn();
+    const second = await signIn();
+    const pages = serve([]);
+
+    const responses = await Promise.all([
+      requestSync(first),
+      requestSync(second),
+    ]);
+
+    const [accepted, rejected] = responses.toSorted(
+      (a, b) => a.status - b.status
+    );
+
+    expect(accepted.status).toBe(200);
+    expect(rejected.status).toBe(429);
+    await expect(rejected.json()).resolves.toStrictEqual({
+      json: {
+        status: 429,
+        defined: true,
+        code: "SYNC_COOLDOWN",
+        message: "Manual sync cooldown active",
+        data: { retryAt: deadline.toISOString() },
+      },
+    });
+    expect(pages).toStrictEqual([1]);
+  });
+
+  it("keeps tagged starred repositories usable without contacting GitHub during a cooldown", async () => {
+    useSyncClock();
+    const client = await library();
+    const { stars, tag } = await syncWithKeepTag(client);
+    const before = await stars.list({});
+    serve([]);
+    githubFetch.mockClear();
+
+    await expect(stars.sync()).rejects.toMatchObject({ code: "SYNC_COOLDOWN" });
+    expect(githubFetch).not.toHaveBeenCalled();
+    await expect(stars.list({})).resolves.toStrictEqual(before);
+    await expect(
+      stars.list({ search: "repo-0", tagIds: [tag.id] })
+    ).resolves.toMatchObject({
+      items: [{ githubRepoId: largeId, tags: [tag] }],
+    });
+    await expect(client.tags.create({ name: "Later" })).resolves.toMatchObject({
+      name: "Later",
+    });
+  });
+
+  it("lets a second user sync immediately and the first retry at the configured deadline", async () => {
+    const deadline = useSyncClock();
+    const { alice, bob } = await separateLibraries();
+    const pages = serve([]);
+
+    await expect(bob.stars.sync()).resolves.toStrictEqual({
+      count: 0,
+      partial: false,
+    });
+
+    vi.setSystemTime(deadline.getTime() - 1);
+
+    await expect(alice.stars.sync()).rejects.toMatchObject({
+      code: "SYNC_COOLDOWN",
+      data: { retryAt: deadline.toISOString() },
+    });
+
+    vi.setSystemTime(deadline);
+
+    expect(pages).toStrictEqual([1]);
+    await expect(alice.stars.sync()).resolves.toStrictEqual({
+      count: 0,
+      partial: false,
+    });
+    expect(pages).toStrictEqual([1, 1]);
   });
 
   it("syncs six GitHub pages and paginates 501 repositories in starred order with millisecond precision", async () => {
@@ -228,7 +345,7 @@ describe("D1 library", () => {
     expect(pages).toStrictEqual([1, 2, 3, 4, 5, 6]);
   });
 
-  it("can jump across 10,000 synced stars without another GitHub call", async () => {
+  it("paginates 10,000 stars without refetching", bigSyncOptions, async () => {
     const { stars } = await library();
     const pages = serve(repositories(10_000));
     await stars.sync();
@@ -262,6 +379,7 @@ describe("D1 library", () => {
       items: [{ githubCreatedAt: null, name: "Straße" }],
     });
 
+    advancePastCooldown();
     await stars.sync();
     const { items } = await stars.list({ sort: "created-asc" });
 
@@ -283,7 +401,7 @@ describe("D1 library", () => {
     });
   });
 
-  it("retains identity and tags through repeat sync, removal, transfer and re-star", async () => {
+  it("keeps IDs and tags on transfer and re-star", bigSyncOptions, async () => {
     const { stars, tags } = await library();
     const repos = repositories(2001);
     serve(repos);
@@ -300,11 +418,13 @@ describe("D1 library", () => {
 
     const tag = await tags.create({ name: "Read later" });
     await tags.assign({ githubRepoId: largeId, tagId: tag.id });
+    advancePastCooldown();
     await stars.sync();
 
     await expect(stars.list({})).resolves.toMatchObject({ total: 2001 });
 
     serve(repos.slice(1));
+    advancePastCooldown();
     await stars.sync();
 
     await expect(stars.list({})).resolves.toMatchObject({ total: 2000 });
@@ -316,6 +436,7 @@ describe("D1 library", () => {
       owner: { login: "other" },
     });
     serve(renamed);
+    advancePastCooldown();
     await stars.sync();
 
     await expect(stars.list({})).resolves.toMatchObject({
@@ -333,6 +454,8 @@ describe("D1 library", () => {
     } = await stars.list({});
 
     serve([]);
+
+    advancePastCooldown();
 
     await expect(stars.sync()).resolves.toStrictEqual({
       count: 0,
@@ -440,16 +563,15 @@ describe("D1 library", () => {
     replacement[0].repo.name = "must roll back";
     serve(replacement);
 
+    advancePastCooldown();
+
     await expect(stars.sync()).rejects.toThrow("synthetic write failure");
     await expect(stars.list({})).resolves.toStrictEqual(before);
     await expect(db.select().from(star)).resolves.toHaveLength(1);
   });
 
   it("retains the tagged snapshot and returns HTTP 429 with retry timing on a sixth-page rate limit", async () => {
-    vi.useFakeTimers({
-      toFake: ["Date"],
-      now: new Date("2030-01-01T00:00:00Z"),
-    });
+    useSyncClock();
     const cookie = await signIn();
     const headers = new Headers({ cookie, "content-type": "application/json" });
     const client = createRouterClient(router, { context: { headers } });
@@ -457,18 +579,12 @@ describe("D1 library", () => {
     const before = await stars.list({});
     const pages = serve(repositories(501), "rate-limit");
 
-    const { response } = await new RPCHandler(router).handle(
-      new Request("http://localhost/api/rpc/stars/sync", {
-        method: "POST",
-        headers,
-        body: "{}",
-      }),
-      { context: { headers }, prefix: "/api/rpc" }
-    );
+    advancePastCooldown();
+    const response = await requestSync(cookie);
 
     expect(pages).toStrictEqual([1, 2, 3, 4, 5, 6]);
-    expect(response?.status).toBe(429);
-    await expect(response?.json()).resolves.toStrictEqual({
+    expect(response.status).toBe(429);
+    await expect(response.json()).resolves.toStrictEqual({
       json: {
         status: 429,
         defined: true,
@@ -486,6 +602,8 @@ describe("D1 library", () => {
     const partial = repositories(1);
     partial[0].repo.name = "updated";
     serve(partial, "sponsorship");
+
+    advancePastCooldown();
 
     await expect(stars.sync()).resolves.toStrictEqual({
       count: 1,
@@ -559,6 +677,7 @@ describe("D1 library", () => {
     });
 
     serve([]);
+    advancePastCooldown();
     await bob.stars.sync();
 
     await expect(alice.stars.list({})).resolves.toStrictEqual(before);

@@ -22,7 +22,7 @@ export function StarPagination({
   return (
     <nav
       aria-label="Repository pages"
-      className="flex flex-wrap items-center justify-center gap-1 sm:gap-2"
+      className="grid grid-cols-[repeat(4,auto)] items-center justify-center gap-2 sm:flex sm:flex-wrap"
     >
       <Button
         aria-label="First page"
@@ -49,7 +49,7 @@ export function StarPagination({
         <ChevronLeftIcon aria-hidden="true" />
       </Button>
       <form
-        className="flex items-center gap-1.5 px-1 text-sm tabular-nums"
+        className="col-span-4 row-start-2 flex items-center justify-center gap-1.5 px-1 text-sm tabular-nums"
         onSubmit={(event) => {
           event.preventDefault();
           const next = Number(new FormData(event.currentTarget).get("page"));
@@ -62,15 +62,12 @@ export function StarPagination({
         Page
         <Input
           aria-label="Go to page"
-          className="w-12 [appearance:textfield] appearance-none px-1 text-center [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          className="w-16 [appearance:textfield] appearance-none px-1 text-center [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
           defaultValue={page}
           enterKeyHint="go"
           inputMode="numeric"
           key={page}
           name="page"
-          onBlur={(event) => {
-            event.currentTarget.value = String(page);
-          }}
           onFocus={(event) => {
             event.currentTarget.select();
           }}
@@ -78,9 +75,11 @@ export function StarPagination({
           min={1}
           type="number"
           required
-          title="Enter a page number and press Enter"
         />
         of {pageCount}
+        <Button size="sm" type="submit" variant="outline">
+          Go
+        </Button>
       </form>
       <Button
         aria-label="Next page"
