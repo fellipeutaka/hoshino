@@ -33,9 +33,15 @@ const config = z
   })
   .parse(JSON.parse(readFileSync(`${output}/worker.config.json`, "utf-8")));
 
-type GithubStar = typeof githubStarredRepo;
+type Json = z.infer<ReturnType<typeof z.json>>;
 
-async function githubResponse(
+/** A starred repository as GitHub reports it. Facts can be missing. */
+export interface GithubStar {
+  starred_at: string;
+  repo: { node_id: string } & Record<string, Json | undefined>;
+}
+
+export async function githubResponse(
   request: WorkerRequest,
   star: GithubStar | readonly GithubStar[]
 ) {
@@ -73,7 +79,7 @@ async function githubResponse(
   }
 }
 
-type GithubHandler = (
+export type GithubHandler = (
   request: WorkerRequest
 ) => WorkerResponse | Promise<WorkerResponse>;
 

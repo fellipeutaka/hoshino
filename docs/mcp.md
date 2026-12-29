@@ -1,6 +1,6 @@
 # Hoshino MCP tools
 
-This document describes the planned tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint and [authorization](mcp-authorization.md) work behind a disabled flag. The tools are still in design.
+This document describes the tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint, its [authorization](mcp-authorization.md) and `get_star` work behind a disabled flag. The other tools are still in design.
 
 ## Reading the library
 
@@ -15,6 +15,35 @@ Each connection sees only the active starred repositories covered by its [permis
 | `list_tags` | The user's complete tag catalog, including unused tags. Requires `tags:read`. |
 
 Search matches names and descriptions. Combine an owner, primary languages, repository attributes and tags using the library's [filtering rules](adr/0001-repository-attribute-filtering.md). Multiple languages match any selected language. Selected tags and the untagged option form a single group in which any match qualifies. Without tag access, omit tag fields and statistics and reject tag-based filters, including untagged.
+
+### Look up one repository
+
+`get_star` takes a `repository` and an optional `mode`. The repository is a GitHub ID, as a number or text, or a full `owner/repo` name. Like GitHub, names ignore case.
+
+```json
+{ "repository": "honojs/hono", "mode": "compact" }
+```
+
+The result is `{ "repository": { ... } }` with the fields of the selected [response mode](#repository-response-modes). It comes from the last manual sync, so a renamed or transferred repository keeps its old name until the user syncs. Its GitHub ID stays the same. In `full`, `syncedAt` tells how old the facts are.
+
+A name can match several repositories when a partial sync keeps an entry whose name another repository has since taken. The agent then receives the matches it can read and has to call again with an ID. Matches outside its permissions are never mentioned or counted.
+
+### Errors
+
+Every tool reports errors as a result with `isError: true` and this JSON as text:
+
+```json
+{ "error": { "code": "not_found", "message": "..." } }
+```
+
+| Code | Meaning |
+| --- | --- |
+| `invalid_input` | An argument is missing, malformed or not supported. |
+| `not_found` | Nothing this connection can read matches. Hidden, inactive and missing repositories give the same answer. |
+| `ambiguous_repository` | Several readable repositories have the name. `candidates` lists them in `compact` mode. |
+| `internal_error` | Hoshino failed. The message never includes details of the failure. |
+
+Requests over the [read limits](mcp-limits.md) get HTTP 429 with a `Retry-After` header instead of a tool result.
 
 ### Sync information
 
@@ -37,6 +66,8 @@ Search matches names and descriptions. Combine an owner, primary languages, repo
 | `compact` | GitHub repository ID, full name, description, primary language, star count and permitted tags. |
 | `full` | All authorized repository metadata from the stored snapshot and current permitted tags. |
 | `ids` | GitHub repository IDs only. |
+
+Attributes GitHub did not report are `null`, which means unknown. A `null` primary language means GitHub identified none. Without `tags:read`, repositories have no `tags` field at all. With it, a repository without tags has an empty list.
 
 ## Managing tags
 

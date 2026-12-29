@@ -1,0 +1,98 @@
+import type { TestContext } from "node:test";
+
+import { signIn } from "./app-session.ts";
+import { githubResponse } from "./app-worker.ts";
+import type { AgentOptions, GithubStar } from "./app-worker.ts";
+import {
+  firstGithub,
+  githubCode,
+  githubIdentity,
+  secondGithub,
+} from "./github-oauth.ts";
+import type { GithubIdentity } from "./github-oauth.ts";
+import { githubStarredRepo } from "./github-stars.ts";
+import {
+  approve,
+  canonical,
+  registerClient,
+  startAgentWorker,
+} from "./mcp-client.ts";
+
+/** Build a public star. Override GitHub's facts, or leave them out with undefined. */
+export function starred(
+  id: number,
+  fullName: string,
+  facts: Partial<GithubStar["repo"]> = {}
+): GithubStar {
+  const [login, name] = fullName.split("/");
+
+  return {
+    ...githubStarredRepo,
+    repo: {
+      ...githubStarredRepo.repo,
+      id,
+      node_id: `node-${id}`,
+      name,
+      full_name: fullName,
+      owner: { login },
+      html_url: `https://github.com/${fullName}`,
+      ...facts,
+    },
+  };
+}
+
+/**
+ * Start a Worker whose simulated GitHub gives each account its own stars.
+ * Changing the stars has no effect in Hoshino until that account syncs.
+ */
+export async function startLibraryWorker(
+  t: TestContext,
+  options?: Omit<AgentOptions, "mcp">
+) {
+  const stars = new Map<string, readonly GithubStar[]>();
+  const requests: string[] = [];
+
+  const app = await startAgentWorker(t, options, async (request) => {
+    requests.push(request.url);
+
+    const { login } = githubIdentity(request.headers.get("authorization"), "");
+
+    return await githubResponse(request, stars.get(login) ?? []);
+  });
+
+  async function owner(
+    identity: GithubIdentity,
+    ...initial: readonly GithubStar[]
+  ) {
+    stars.set(identity.login, initial);
+
+    const { cookie, rpc } = await signIn(app, canonical, githubCode(identity));
+    await rpc.stars.sync();
+
+    return {
+      rpc,
+      /** Change what this account stars on GitHub, without syncing. */
+      star: (...next: readonly GithubStar[]) => {
+        stars.set(identity.login, next);
+      },
+      /** Connect a new agent with these permissions and return its token. */
+      connect: async (scope = "stars:read") => {
+        const clientId = await registerClient(app);
+        const tokens = await approve(app, clientId, cookie, scope);
+
+        return tokens.access_token;
+      },
+    };
+  }
+
+  return {
+    app,
+    /** Every request the Worker has sent to GitHub. */
+    requests,
+    /** Sign in, sync these stars and return ways to act as this account. */
+    alice: async (...initial: readonly GithubStar[]) =>
+      await owner(firstGithub, ...initial),
+    bob: async (...initial: readonly GithubStar[]) =>
+      await owner(secondGithub, ...initial),
+  };
+}

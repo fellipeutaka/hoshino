@@ -7,7 +7,7 @@ import type { Miniflare, Response as WorkerResponse } from "miniflare";
 import { z } from "zod";
 
 import { startWorker, workerOptions } from "./app-worker.ts";
-import type { AgentOptions } from "./app-worker.ts";
+import type { AgentOptions, GithubHandler } from "./app-worker.ts";
 import { cookies, firstGithub, githubCode } from "./github-oauth.ts";
 
 export const canonical = "https://hoshino.fellipeutaka.com";
@@ -27,9 +27,10 @@ export type Tokens = z.infer<typeof tokenSchema>;
 /** Start the built Worker with agent access turned on. */
 export async function startAgentWorker(
   t: TestContext,
-  options?: Omit<AgentOptions, "mcp">
+  options?: Omit<AgentOptions, "mcp">,
+  github?: GithubHandler
 ) {
-  return await startWorker(canonical, t, undefined, undefined, {
+  return await startWorker(canonical, t, undefined, github, {
     mcp: true,
     ...options,
   });
@@ -303,6 +304,38 @@ export async function resultOf(response: WorkerResponse) {
   return z
     .object({ result: z.record(z.string(), z.unknown()) })
     .parse(JSON.parse(data)).result;
+}
+
+const jsonObjectSchema = z.record(z.string(), z.json());
+
+export type JsonObject = z.infer<typeof jsonObjectSchema>;
+
+const toolResultSchema = z.object({
+  content: z.tuple([z.object({ type: z.literal("text"), text: z.string() })]),
+  isError: z.boolean().default(false),
+  structuredContent: jsonObjectSchema.optional(),
+});
+
+/** Call a tool and return what the agent reads: a result or an error. */
+export async function callTool(
+  app: Miniflare,
+  token: string,
+  name: string,
+  args: JsonObject = {}
+) {
+  const { content, isError, structuredContent } = toolResultSchema.parse(
+    await resultOf(
+      await callMcp(app, token, { tool: { name, arguments: args } })
+    )
+  );
+
+  const body = jsonObjectSchema.parse(JSON.parse(content[0].text));
+
+  // Clients read either one, so they must agree. Only text carries an error,
+  // because some clients check structured content against the output schema.
+  assert.deepEqual(structuredContent, isError ? undefined : body);
+
+  return { isError, body };
 }
 
 const day = 24 * 60 * 60;

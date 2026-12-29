@@ -504,7 +504,7 @@ for (const { command, terminal, prepare, call } of clients) {
 
       // Leave room for one whole run and all but the tool call of the next.
       const perRun = limitedStatuses(last.steps).length;
-      const budget = { requests: perRun * 2 - 1, seconds: 45 };
+      const budget = { requests: perRun * 2 - 1, seconds: 20 };
       await limitReads({ connection: [budget], user: [budget] });
 
       const within = await traced(

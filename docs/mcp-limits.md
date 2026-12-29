@@ -85,23 +85,26 @@ The first request of a new longest window writes three rows and sets an alarm, w
 
 ### Library reads
 
-No tool reads repositories yet, so these are the web app's own queries on a library of 5,000 repositories, half of them tagged. Search tools will probably cost about the same.
+D1 rows on a library of 5,000 repositories, half of them tagged. Only `get_star` exists as a tool. The other rows are the web app's own queries, and search tools will probably cost about the same.
 
 | Query | D1 rows read | Calls until the [5 million daily rows](https://developers.cloudflare.com/d1/platform/pricing/) of Workers Free are gone |
 | --- | --- | --- |
+| `get_star` by GitHub ID | 1 | Not a concern |
+| `get_star` by name | 5,000 | 1,000 |
 | First page | 5,100 | 980 |
+| Untagged TypeScript repositories | 5,944 | 841 |
 | Page 100 | 7,500 | 667 |
 | Text search | 15,000 | 333 |
-| Untagged TypeScript repositories | 5,944 | 841 |
 | Filter options | 20,000 | 250 |
 
 **D1 rows run out first.** A user at the daily limit uses 1% of the 100,000 daily Worker and Durable Object requests. With 5,000 repositories they could still read all of D1's daily rows. These queries scan the library, so cost should shrink in proportion to its size.
 
-For #113, either count what tools read or make them read less:
+Before release, #113 should make reads cheaper or tighten the budgets:
 
 1. Avoid counting all matches on every page. That count is most of the cost of a first page.
-2. Add a budget of rows or repositories. `AuthStorage.spend` accepts an `amount` per budget for this.
-3. Otherwise lower the daily limits.
+2. Index full names without case, so a lookup by name does not scan the library.
+3. Add a budget of rows or repositories. `AuthStorage.spend` accepts an `amount` per budget for this.
+4. Otherwise lower the daily limits.
 
 ## Limits of this protection
 
@@ -122,4 +125,4 @@ Count by `outcome`, `scope` and `seconds` to see which limit is reached. Workers
 
 ## Tests
 
-`pnpm run test:mcp-limits` checks the built Worker over HTTP: concurrent refusal, recovery after the stated wait, two owners, a shared user budget, a Worker restart, independence from the web app and the complete log output. `tests/auth-storage.workers.test.ts` checks counting, cost and cleanup.
+`tests/mcp-limits.ts`, part of `pnpm run test:mcp`, checks the built Worker over HTTP: concurrent refusal, refusal before a repository lookup, recovery after the stated wait, two owners, a shared user budget, a Worker restart, independence from the web app and the complete log output. `tests/auth-storage.workers.test.ts` checks counting, cost and cleanup.

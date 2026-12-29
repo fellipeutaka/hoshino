@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 
-import { createORPCClient } from "@orpc/client";
+import { createORPCClient, isDefinedError, safe } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { Miniflare, Response as WorkerResponse } from "miniflare";
 import { z } from "zod";
@@ -86,4 +87,23 @@ export async function signIn(
   });
 
   return { cookie, rpc: createORPCClient<typeof client>(link) };
+}
+
+export type Rpc = Awaited<ReturnType<typeof signIn>>["rpc"];
+
+/** Sync again as soon as the cooldown of the previous sync allows it. */
+export async function syncAfterCooldown(rpc: Rpc) {
+  const { data, error } = await safe(rpc.stars.sync());
+
+  if (isDefinedError(error) && error.code === "SYNC_COOLDOWN") {
+    await delay(Date.parse(error.data.retryAt) - Date.now() + 1);
+
+    return await rpc.stars.sync();
+  }
+
+  if (error) {
+    throw error;
+  }
+
+  return data;
 }

@@ -8,11 +8,13 @@ import { z } from "zod";
 
 import type { AgentLimits } from "#/config/mcp-limits.ts";
 
+import { starred, startLibraryWorker } from "./fixtures/agent-library.ts";
 import { signIn } from "./fixtures/app-session.ts";
 import { syncCooldownSeconds } from "./fixtures/app-worker.ts";
 import { secondGithub } from "./fixtures/github-oauth.ts";
 import {
   callMcp,
+  callTool,
   canonical,
   connect,
   eventually,
@@ -169,6 +171,47 @@ void test("the longest exhausted budget decides the wait", async (t) => {
   await callTogether(app, tokens.access_token, 2);
   const wait = await waitOf(await callMcp(app, tokens.access_token, { tool }));
   assert.ok(wait > 3500 && wait <= 3600, String(wait));
+});
+
+void test("a refused repository lookup never reaches the library", async (t) => {
+  const { app, alice, bob } = await startLibraryWorker(t, {
+    readLimits: {
+      connection: [{ requests: 3, seconds: 60 }],
+      user: [{ requests: 4, seconds: 60 }],
+    },
+  });
+
+  const lookup = {
+    tool: { name: "get_star", arguments: { repository: "acme/rocket" } },
+  };
+
+  const owner = await alice(starred(1, "acme/rocket"));
+  const other = await bob(starred(2, "acme/rocket"));
+  const [first, second] = [await owner.connect(), await owner.connect()];
+  const elsewhere = await other.connect();
+
+  const responses = await Promise.all(
+    [first, first, first, first, first, second, second, second].map(
+      async (token) => await callMcp(app, token, lookup)
+    )
+  );
+
+  assert.deepEqual(
+    statusesOf(responses),
+    [200, 200, 200, 200, 429, 429, 429, 429]
+  );
+
+  // Without the table, only a call that skips the library can answer as usual.
+  const db = await app.getD1Database("DB");
+  await db.prepare("ALTER TABLE star RENAME TO missing").run();
+  await waitOf(await callMcp(app, first, lookup));
+  await waitOf(await callMcp(app, second, lookup));
+
+  const { isError } = await callTool(app, elsewhere, "get_star", {
+    repository: "acme/rocket",
+  });
+
+  assert.equal(isError, true);
 });
 
 void test("one request cannot carry several calls", async (t) => {
