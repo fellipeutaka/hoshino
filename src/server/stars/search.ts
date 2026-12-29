@@ -40,21 +40,25 @@ const sortKeys = {
   "created-asc": "githubCreatedAt",
 } as const satisfies Record<StarSort, keyof StarListItem>;
 
-/** Where a repository is in a sorted search. Null is an unknown sort value. */
+/** Where the next page of a search starts. */
 export interface SearchPosition {
+  /** Matches on all pages, counted once because counting reads the library. */
+  total: number;
+  /** The sort value of the last repository, or null when it is unknown. */
   value: number | null;
   githubRepoId: number;
 }
 
-function positionOf(item: StarListItem, sort: StarSort): SearchPosition {
+function positionOf(item: StarListItem, sort: StarSort, total: number) {
   const key = sortKeys[sort];
   const value = item[key];
 
   return {
+    total,
     // Compare stored values. GitHub reports whole seconds, so none is rounded.
     value: value === null ? null : Number(star[key].mapToDriverValue(value)),
     githubRepoId: item.githubRepoId,
-  };
+  } satisfies SearchPosition;
 }
 
 // Continue from a value, not from an offset, so earlier rows cannot shift it.
@@ -95,8 +99,7 @@ export async function searchStars(
   const where = await matchesSelection(access, selection);
 
   // One D1 transaction, so the page, total and sync describe the same library.
-  const [[{ total }], rows, outcome] = await db.batch([
-    countStars(access, where),
+  const [rows, outcome, counted] = await db.batch([
     selectStars(access, {
       where: and(where, after && follows(after, sort)),
       // One more than requested tells whether another page follows.
@@ -104,8 +107,10 @@ export async function searchStars(
       orderBy: starOrder[sort],
     }),
     selectSyncOutcome(access.userId),
+    ...(after ? [] : [countStars(access, where)]),
   ]);
 
+  const total = after?.total ?? counted?.[0]?.total ?? 0;
   const items = rows.slice(0, limit).map(toStarListItem);
   const last = rows.length > limit ? items.at(-1) : undefined;
 
@@ -113,7 +118,7 @@ export async function searchStars(
     items,
     total,
     /** The position of the next page, if there is one. */
-    next: last && positionOf(last, sort),
+    next: last && positionOf(last, sort, total),
     syncedAt: toSyncOutcome(outcome).lastSyncedAt,
   };
 }

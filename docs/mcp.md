@@ -87,7 +87,7 @@ Every tool reports errors as a result with `isError: true` and this JSON as text
 
 ### Search pagination
 
-`search_stars` returns `repositories`, `total`, `hasMore` and `nextCursor`. A page has 25 repositories by default and at most 100. `total` counts every match, not only the rest. `nextCursor` is `null` on the last page.
+`search_stars` returns `repositories`, `total`, `hasMore` and `nextCursor`. A page has 25 repositories by default and at most 100. `total` counts every match, not only the rest. It is counted on the first page and stays the same while the cursor works. `nextCursor` is `null` on the last page.
 
 For the next page, repeat the same `filters` and `sort` with `cursor`. `limit` and `mode` can change between pages. A search cursor is separate from the continuation of a batch change.
 

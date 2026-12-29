@@ -23,6 +23,7 @@ interface Cursor {
 }
 
 const payloadSchema = z.tuple([
+  z.int().nonnegative(),
   z.int().nullable(),
   z.int().positive(),
   z.string(),
@@ -41,7 +42,7 @@ function invalidCursor() {
  * a cursor grants nothing, because every page applies the current access.
  */
 async function digestOf(
-  { value, githubRepoId }: SearchPosition,
+  { total, value, githubRepoId }: SearchPosition,
   { connection, access, selection, sort, syncedAt }: Search
 ) {
   const criteria = Object.entries(selection)
@@ -61,6 +62,7 @@ async function digestOf(
         criteria,
         sort,
         syncedAt?.getTime() ?? null,
+        total,
         value,
         githubRepoId,
       ])
@@ -71,22 +73,26 @@ async function digestOf(
 }
 
 export async function writeCursor(position: SearchPosition, search: Search) {
-  const { value, githubRepoId } = position;
-  const digest = await digestOf(position, search);
+  const { total, value, githubRepoId } = position;
 
-  return Buffer.from(JSON.stringify([value, githubRepoId, digest])).toString(
-    "base64url"
-  );
+  const payload = [
+    total,
+    value,
+    githubRepoId,
+    await digestOf(position, search),
+  ];
+
+  return Buffer.from(JSON.stringify(payload)).toString("base64url");
 }
 
 /** Read a cursor. Check it with `verifyCursor` before returning its page. */
 export function readCursor(cursor: string): Cursor {
   try {
-    const [value, githubRepoId, digest] = payloadSchema.parse(
+    const [total, value, githubRepoId, digest] = payloadSchema.parse(
       JSON.parse(Buffer.from(cursor, "base64url").toString())
     );
 
-    return { position: { value, githubRepoId }, digest };
+    return { position: { total, value, githubRepoId }, digest };
   } catch {
     throw invalidCursor();
   }
