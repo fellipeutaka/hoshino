@@ -199,6 +199,218 @@ export const starTag = sqliteTable(
   ]
 );
 
+// OAuth records for agent connections. Field names follow Better Auth's OAuth
+// provider, which stores lists and JSON as text on SQLite.
+export const oauthClient = sqliteTable("oauth_client", {
+  id: text("id").primaryKey(),
+  clientId: text("client_id").notNull().unique(),
+  clientSecret: text("client_secret"),
+  clientDiscoveryId: text("client_discovery_id"),
+  disabled: integer("disabled", { mode: "boolean" }).default(false),
+  skipConsent: integer("skip_consent", { mode: "boolean" }),
+  enableEndSession: integer("enable_end_session", { mode: "boolean" }),
+  subjectType: text("subject_type"),
+  scopes: text("scopes"),
+  clientCredentialsScopes: text("client_credentials_scopes"),
+  userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at"),
+  updatedAt: timestamp("updated_at"),
+  name: text("name"),
+  uri: text("uri"),
+  icon: text("icon"),
+  contacts: text("contacts"),
+  tos: text("tos"),
+  policy: text("policy"),
+  softwareId: text("software_id"),
+  softwareVersion: text("software_version"),
+  softwareStatement: text("software_statement"),
+  redirectUris: text("redirect_uris").notNull(),
+  postLogoutRedirectUris: text("post_logout_redirect_uris"),
+  backchannelLogoutUri: text("backchannel_logout_uri"),
+  backchannelLogoutSessionRequired: integer(
+    "backchannel_logout_session_required",
+    { mode: "boolean" }
+  ),
+  tokenEndpointAuthMethod: text("token_endpoint_auth_method"),
+  applicationType: text("application_type"),
+  jwks: text("jwks"),
+  jwksUri: text("jwks_uri"),
+  grantTypes: text("grant_types"),
+  responseTypes: text("response_types"),
+  requirePKCE: integer("require_pkce", { mode: "boolean" }),
+  dpopBoundAccessTokens: integer("dpop_bound_access_tokens", {
+    mode: "boolean",
+  }),
+  referenceId: text("reference_id"),
+  metadata: text("metadata"),
+});
+
+export const oauthResource = sqliteTable("oauth_resource", {
+  id: text("id").primaryKey(),
+  identifier: text("identifier").notNull().unique(),
+  name: text("name").notNull(),
+  accessTokenTtl: integer("access_token_ttl"),
+  refreshTokenTtl: integer("refresh_token_ttl"),
+  signingAlgorithm: text("signing_algorithm"),
+  signingKeyId: text("signing_key_id"),
+  allowedScopes: text("allowed_scopes"),
+  customClaims: text("custom_claims"),
+  dpopBoundAccessTokensRequired: integer("dpop_bound_access_tokens_required", {
+    mode: "boolean",
+  }),
+  disabled: integer("disabled", { mode: "boolean" }).default(false),
+  createdAt: timestamp("created_at"),
+  updatedAt: timestamp("updated_at"),
+  policyVersion: integer("policy_version").default(1),
+  metadata: text("metadata"),
+});
+
+export const oauthClientResource = sqliteTable(
+  "oauth_client_resource",
+  {
+    id: text("id").primaryKey(),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => oauthClient.clientId, { onDelete: "cascade" }),
+    resourceId: text("resource_id")
+      .notNull()
+      .references(() => oauthResource.identifier, { onDelete: "cascade" }),
+    metadata: text("metadata"),
+    createdAt: timestamp("created_at"),
+  },
+  (table) => [
+    uniqueIndex("oauth_client_resource_uidx").on(
+      table.clientId,
+      table.resourceId
+    ),
+  ]
+);
+
+// The browser session that approved a connection. Better Auth looks it up by ID
+// while redeeming the authorization code, so it lasts only as long as the code.
+// It never authenticates a browser.
+export const oauthApproval = sqliteTable(
+  "oauth_approval",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").default(now).notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+    // Better Auth requires these columns. Hoshino leaves them empty to keep
+    // cookie tokens and device details out of D1.
+    token: text("token"),
+    updatedAt: timestamp("updated_at"),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+  },
+  (table) => [index("oauth_approval_userId_idx").on(table.userId)]
+);
+
+// Required by Better Auth's schema check. Every agent client is public, so
+// nothing writes signed client assertions here.
+export const oauthClientAssertion = sqliteTable("oauth_client_assertion", {
+  id: text("id").primaryKey(),
+  expiresAt: timestamp("expires_at").notNull(),
+});
+
+// One row per agent connection: the live grant of one client to one library.
+export const oauthConsent = sqliteTable(
+  "oauth_consent",
+  {
+    id: text("id").primaryKey(),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => oauthClient.clientId, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    referenceId: text("reference_id"),
+    resources: text("resources"),
+    requestedUserInfoClaims: text("requested_user_info_claims"),
+    scopes: text("scopes").notNull(),
+    createdAt: timestamp("created_at").notNull(),
+    updatedAt: timestamp("updated_at").notNull(),
+  },
+  (table) => [
+    // The parent key of every token. Deleting the grant deletes its tokens, and
+    // a renewal that raced the revocation cannot store new ones.
+    uniqueIndex("oauth_consent_clientId_userId_uidx").on(
+      table.clientId,
+      table.userId
+    ),
+    index("oauth_consent_userId_idx").on(table.userId),
+  ]
+);
+
+export const oauthRefreshToken = sqliteTable(
+  "oauth_refresh_token",
+  {
+    id: text("id").primaryKey(),
+    token: text("token").notNull().unique(),
+    clientId: text("client_id").notNull(),
+    userId: text("user_id").notNull(),
+    // An ID without a foreign key: connections outlive browser sessions.
+    sessionId: text("session_id"),
+    referenceId: text("reference_id"),
+    authorizationCodeId: text("authorization_code_id"),
+    resources: text("resources"),
+    requestedUserInfoClaims: text("requested_user_info_claims"),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").notNull(),
+    revoked: timestamp("revoked"),
+    rotatedAt: timestamp("rotated_at"),
+    rotationReplayResponse: text("rotation_replay_response"),
+    rotationReplayExpiresAt: timestamp("rotation_replay_expires_at"),
+    authTime: timestamp("auth_time"),
+    confirmation: text("confirmation"),
+    scopes: text("scopes").notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "oauth_refresh_token_consent_fk",
+      columns: [table.clientId, table.userId],
+      foreignColumns: [oauthConsent.clientId, oauthConsent.userId],
+    }).onDelete("cascade"),
+    index("oauth_refresh_token_consent_idx").on(table.clientId, table.userId),
+    index("oauth_refresh_token_code_idx").on(table.authorizationCodeId),
+  ]
+);
+
+export const oauthAccessToken = sqliteTable(
+  "oauth_access_token",
+  {
+    id: text("id").primaryKey(),
+    token: text("token").notNull().unique(),
+    clientId: text("client_id").notNull(),
+    userId: text("user_id").notNull(),
+    sessionId: text("session_id"),
+    referenceId: text("reference_id"),
+    authorizationCodeId: text("authorization_code_id"),
+    resources: text("resources"),
+    requestedUserInfoClaims: text("requested_user_info_claims"),
+    refreshId: text("refresh_id").references(() => oauthRefreshToken.id, {
+      onDelete: "cascade",
+    }),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").notNull(),
+    revoked: timestamp("revoked"),
+    confirmation: text("confirmation"),
+    scopes: text("scopes").notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "oauth_access_token_consent_fk",
+      columns: [table.clientId, table.userId],
+      foreignColumns: [oauthConsent.clientId, oauthConsent.userId],
+    }).onDelete("cascade"),
+    index("oauth_access_token_consent_idx").on(table.clientId, table.userId),
+    index("oauth_access_token_refreshId_idx").on(table.refreshId),
+    index("oauth_access_token_code_idx").on(table.authorizationCodeId),
+  ]
+);
+
 export const userRelations = relations(user, ({ many }) => ({
   accounts: many(account),
   stars: many(star),

@@ -1,0 +1,253 @@
+import assert from "node:assert/strict";
+import { createHash, randomBytes } from "node:crypto";
+
+import type { Miniflare, Response as WorkerResponse } from "miniflare";
+import { z } from "zod";
+
+import { cookies } from "./github-oauth.ts";
+
+export const canonical = "https://hoshino.fellipeutaka.com";
+export const resource = `${canonical}/mcp`;
+const redirectUri = "http://127.0.0.1:8976/callback";
+const oauth = `${canonical}/api/auth/oauth2`;
+
+const tokenSchema = z.object({
+  access_token: z.string(),
+  refresh_token: z.string(),
+  expires_in: z.number(),
+  scope: z.string(),
+});
+
+export type Tokens = z.infer<typeof tokenSchema>;
+
+function location(response: WorkerResponse) {
+  const target = response.headers.get("location");
+  assert.ok(target, `Expected a redirect, got ${response.status}`);
+
+  return new URL(target, canonical);
+}
+
+/** Sign in through the simulated GitHub and return the browser's cookies. */
+export async function signInBrowser(app: Miniflare) {
+  const start = await app.dispatchFetch(
+    `${canonical}/api/auth/sign-in/social`,
+    {
+      method: "POST",
+      headers: { origin: canonical, "content-type": "application/json" },
+      body: JSON.stringify({ provider: "github", callbackURL: "/" }),
+    }
+  );
+
+  const { url } = z.object({ url: z.url() }).parse(await start.json());
+
+  const callback = await app.dispatchFetch(
+    `${canonical}/api/auth/callback/github?${new URLSearchParams({
+      code: "synthetic-code",
+      state: new URL(url).searchParams.get("state") ?? "",
+    })}`,
+    { headers: { cookie: cookies(start) }, redirect: "manual" }
+  );
+
+  assert.equal(callback.headers.get("location"), "/");
+
+  return cookies(callback);
+}
+
+export async function sessionOf(app: Miniflare, cookie: string) {
+  const response = await app.dispatchFetch(
+    `${canonical}/api/auth/get-session`,
+    { headers: { cookie } }
+  );
+
+  return z
+    .object({ session: z.object({ id: z.string() }) })
+    .nullable()
+    .parse(await response.json())?.session.id;
+}
+
+export async function post(
+  app: Miniflare,
+  path: string,
+  body: Record<string, string | boolean | string[] | undefined>,
+  cookie = ""
+) {
+  return await app.dispatchFetch(`${canonical}/api/auth${path}`, {
+    method: "POST",
+    headers: { origin: canonical, cookie, "content-type": "application/json" },
+    body: JSON.stringify(body),
+    redirect: "manual",
+  });
+}
+
+export async function registerClient(app: Miniflare, name = "Test agent") {
+  const response = await app.dispatchFetch(`${oauth}/register`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      client_name: name,
+      redirect_uris: [redirectUri],
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+      token_endpoint_auth_method: "none",
+    }),
+  });
+
+  const body: unknown = await response.json();
+  assert.ok(response.ok, JSON.stringify(body));
+
+  return z.object({ client_id: z.string() }).parse(body).client_id;
+}
+
+/** Start an authorization and return where the browser is sent. */
+export async function authorize(
+  app: Miniflare,
+  clientId: string,
+  cookie: string,
+  params: Record<string, string> = {}
+) {
+  const verifier = randomBytes(32).toString("base64url");
+
+  const query = new URLSearchParams({
+    response_type: "code",
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    state: "synthetic-state",
+    scope: "stars:read",
+    code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+    code_challenge_method: "S256",
+    resource,
+    ...params,
+  });
+
+  const response = await app.dispatchFetch(`${oauth}/authorize?${query}`, {
+    headers: { cookie, "sec-fetch-mode": "navigate" },
+    redirect: "manual",
+  });
+
+  return { verifier, page: location(response) };
+}
+
+/** Answer the consent page as the signed-in user and return the callback. */
+export async function answer(
+  app: Miniflare,
+  page: URL,
+  cookie: string,
+  decision: { accept: boolean; scope?: string; sessionId?: string }
+) {
+  return await post(
+    app,
+    "/oauth2/consent",
+    {
+      sessionId: await sessionOf(app, cookie),
+      oauth_query: page.searchParams.toString(),
+      ...decision,
+    },
+    cookie
+  );
+}
+
+export async function callbackOf(response: WorkerResponse) {
+  const body: unknown = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(body));
+  const { url } = z.object({ url: z.url() }).parse(body);
+  assert.ok(url.startsWith(`${redirectUri}?`), url);
+
+  return new URL(url).searchParams;
+}
+
+export async function exchange(app: Miniflare, body: Record<string, string>) {
+  return await app.dispatchFetch(`${oauth}/token`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(body).toString(),
+  });
+}
+
+export async function redeem(
+  app: Miniflare,
+  clientId: string,
+  verifier: string,
+  code: string
+) {
+  return await exchange(app, {
+    grant_type: "authorization_code",
+    client_id: clientId,
+    code,
+    code_verifier: verifier,
+    redirect_uri: redirectUri,
+    resource,
+  });
+}
+
+export async function renew(app: Miniflare, clientId: string, token: string) {
+  return await exchange(app, {
+    grant_type: "refresh_token",
+    client_id: clientId,
+    refresh_token: token,
+    resource,
+  });
+}
+
+export async function tokensOf(response: WorkerResponse) {
+  const body: unknown = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(body));
+
+  return tokenSchema.parse(body);
+}
+
+/** Register a client, approve it in the browser and redeem the code. */
+export async function connect(app: Miniflare, cookie: string, name?: string) {
+  const clientId = await registerClient(app, name);
+  const { verifier, page } = await authorize(app, clientId, cookie);
+
+  const callback = await callbackOf(
+    await answer(app, page, cookie, { accept: true })
+  );
+
+  const tokens = await tokensOf(
+    await redeem(app, clientId, verifier, callback.get("code") ?? "")
+  );
+
+  return { clientId, tokens };
+}
+
+interface CallOptions {
+  headers?: Record<string, string>;
+  /** Call this tool instead of listing the available ones. */
+  tool?: { name: string; arguments: object };
+}
+
+export async function callMcp(
+  app: Miniflare,
+  token: string | undefined,
+  { headers, tool }: CallOptions = {}
+) {
+  return await app.dispatchFetch(resource, {
+    method: "POST",
+    headers: {
+      accept: "application/json, text/event-stream",
+      "content-type": "application/json",
+      "mcp-protocol-version": "2025-06-18",
+      ...(token && { authorization: `Bearer ${token}` }),
+      ...headers,
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      ...(tool
+        ? { method: "tools/call", params: tool }
+        : { method: "tools/list" }),
+    }),
+  });
+}
+
+/** Read a JSON-RPC result from either response shape Streamable HTTP allows. */
+export async function resultOf(response: WorkerResponse) {
+  const text = await response.text();
+  assert.equal(response.status, 200, text);
+  const data = /^data: (?<json>.+)$/mu.exec(text)?.groups?.json ?? text;
+
+  return z
+    .object({ result: z.record(z.string(), z.unknown()) })
+    .parse(JSON.parse(data)).result;
+}

@@ -55,12 +55,14 @@ function githubResponse(
 
 export function workerOptions(
   origin: string,
-  star = githubStarredRepo
+  star = githubStarredRepo,
+  { mcp = false, port }: { mcp?: boolean; port?: number } = {}
 ): MiniflareOptions {
   const { mainModule } = config.manifest;
 
   return {
     cf: false,
+    port,
     workers: [
       {
         config: {
@@ -96,6 +98,7 @@ export function workerOptions(
               type: "text",
               value: "synthetic-secret-used-only-for-domain-tests",
             },
+            HOSHINO_MCP: { type: "text", value: mcp ? "1" : "0" },
             GITHUB_CLIENT_ID: { type: "text", value: "test-client" },
             GITHUB_CLIENT_SECRET: { type: "text", value: "test-secret" },
           },
@@ -117,9 +120,10 @@ const migrationQueries = migrations.flatMap(({ queries }) => queries);
 export async function startWorker(
   origin: string,
   context: TestContext | typeof test = test,
-  star?: typeof githubStarredRepo
+  star?: typeof githubStarredRepo,
+  options?: Parameters<typeof workerOptions>[2]
 ) {
-  const app = new Miniflare(workerOptions(origin, star));
+  const app = new Miniflare(workerOptions(origin, star, options));
   context.after(async () => {
     await app.dispose();
   });

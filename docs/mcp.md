@@ -1,6 +1,6 @@
 # Hoshino MCP tools
 
-This document describes the planned tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint and tools are still in design.
+This document describes the planned tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint and [authorization](mcp-authorization.md) work behind a disabled flag. The tools are still in design.
 
 ## Reading the library
 

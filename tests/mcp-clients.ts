@@ -1,0 +1,476 @@
+// Drives the installed Codex and Claude Code against the built Worker. Run it
+// with `pnpm run rehearse:mcp`; CI has neither client. Both get a temporary
+// home, a simulated GitHub and a stub model, so no account is involved.
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { buffer } from "node:stream/consumers";
+import { test } from "node:test";
+import type { TestContext } from "node:test";
+
+import { readD1Migrations } from "@cloudflare/vitest-plugin";
+import { Miniflare } from "miniflare";
+import { chromium } from "playwright-core";
+import type { BrowserContext } from "playwright-core";
+import { z } from "zod";
+
+import { startModel } from "./fixtures/agent-model.ts";
+import { workerOptions } from "./fixtures/app-worker.ts";
+
+interface Exchange {
+  line: string;
+  body: string;
+  response: string;
+}
+
+const hopHeaders = new Set([
+  "connection",
+  "content-encoding",
+  "content-length",
+  "host",
+  "mf-content-encoding",
+  "transfer-encoding",
+]);
+
+/** Keep what shows protocol behavior; drop everything that grants access. */
+function describe(
+  request: { method: string; url: URL; agent: string; version: string },
+  body: string,
+  status: number
+) {
+  const { method, url, agent, version } = request;
+
+  const rpc = z
+    .object({ method: z.string() })
+    .safeParse(body.startsWith("{") ? JSON.parse(body) : null);
+
+  const form = new URLSearchParams(body);
+
+  const detail = [
+    rpc.data?.method,
+    form.get("grant_type"),
+    version && `protocol ${version}`,
+  ].filter(Boolean);
+
+  return `${status} ${method} ${url.pathname} ${agent} ${detail.join(", ")}`;
+}
+
+/** Serve the built Worker on a local port and record what clients send. */
+async function startApp(t: TestContext) {
+  const exchanges: Exchange[] = [];
+  const proxy = createServer();
+  proxy.listen(0, "127.0.0.1");
+  await once(proxy, "listening");
+  const address = z.object({ port: z.number() }).parse(proxy.address());
+  const origin = `http://localhost:${address.port}`;
+  const app = new Miniflare(workerOptions(origin, undefined, { mcp: true }));
+
+  proxy.on("request", (incoming, outgoing) => {
+    void (async () => {
+      const body = await buffer(incoming);
+      const url = new URL(incoming.url ?? "/", origin);
+      const method = incoming.method ?? "GET";
+
+      const headers = Object.entries(incoming.headers).flatMap<
+        [string, string]
+      >(([name, value]) =>
+        hopHeaders.has(name) || !value ? [] : [[name, String(value)]]
+      );
+
+      const response = await app.dispatchFetch(url.href, {
+        method,
+        headers,
+        body: body.length > 0 ? body : undefined,
+        redirect: "manual",
+      });
+
+      const reply = Buffer.from(await response.arrayBuffer());
+      const sent = new Map(headers);
+
+      exchanges.push({
+        line: describe(
+          {
+            method,
+            url,
+            agent: sent.get("user-agent")?.split(" ")[0] ?? "",
+            version: sent.get("mcp-protocol-version") ?? "",
+          },
+          body.toString(),
+          response.status
+        ),
+        body: body.toString(),
+        response: reply.toString(),
+      });
+
+      for (const [name, value] of response.headers) {
+        if (!hopHeaders.has(name) && name !== "set-cookie") {
+          outgoing.setHeader(name, value);
+        }
+      }
+
+      outgoing.setHeader("set-cookie", response.headers.getSetCookie());
+      outgoing.writeHead(response.status).end(reply);
+    })();
+  });
+
+  t.after(async () => {
+    proxy.closeAllConnections();
+    proxy.close();
+    await app.dispose();
+  });
+
+  const db = await app.getD1Database("DB");
+  const migrations = await readD1Migrations("./drizzle");
+  await db.batch(
+    migrations.flatMap(({ queries }) => queries).map((sql) => db.prepare(sql))
+  );
+
+  return { origin, exchanges, db };
+}
+
+async function startBrowser(t: TestContext) {
+  const browser = await chromium.launch({
+    executablePath: process.env.HOSHINO_TEST_CHROMIUM,
+  });
+
+  t.after(async () => {
+    await browser.close();
+  });
+
+  const context = await browser.newContext();
+  await context.route(
+    "https://github.com/login/oauth/authorize?*",
+    async (route) => {
+      const { searchParams } = new URL(route.request().url());
+      const callback = new URL(searchParams.get("redirect_uri") ?? "");
+      callback.searchParams.set("code", "synthetic-code");
+      callback.searchParams.set("state", searchParams.get("state") ?? "");
+      await route.fulfill({
+        status: 302,
+        headers: { location: callback.href },
+      });
+    }
+  );
+
+  return context;
+}
+
+/** A home that shares no settings, credentials or keychain with the user. */
+function createHome(t: TestContext) {
+  const home = mkdtempSync(path.join(tmpdir(), "hoshino-mcp-"));
+  t.after(() => {
+    rmSync(home, { force: true, recursive: true });
+  });
+
+  for (const directory of ["bin", "claude", "codex", "work"]) {
+    mkdirSync(path.join(home, directory));
+  }
+
+  // `security` reports an empty keychain it cannot write, so clients fall back
+  // to a file in this home. `open` never reaches the user's browser.
+  for (const [name, script] of [
+    ["security", 'case "$1" in find-*) exit 44 ;; *) exit 1 ;; esac'],
+    ["open", "exit 1"],
+  ]) {
+    const file = path.join(home, "bin", name);
+    writeFileSync(file, `#!/bin/sh\n${script}\n`);
+    chmodSync(file, 0o755);
+  }
+
+  return home;
+}
+
+type Answer = "Approve" | "Decline";
+
+/** Answer in the browser and return the callback URL the client receives. */
+async function answerInBrowser(
+  context: BrowserContext,
+  url: string,
+  answer: Answer
+) {
+  const page = await context.newPage();
+  await page.goto(url);
+  const button = page.getByRole("button", { name: answer });
+  const signIn = page.getByRole("button", { name: "Sign in with GitHub" });
+  await button.or(signIn).waitFor();
+
+  if (await signIn.isVisible()) {
+    await signIn.click();
+  }
+
+  const callback = page.waitForRequest(
+    (request) =>
+      request.isNavigationRequest() &&
+      new URL(request.url()).pathname === "/callback"
+  );
+
+  await button.click();
+  const request = await callback;
+
+  return request.url();
+}
+
+interface Client {
+  command: "claude" | "codex";
+  /** How to start it for sign-in. */
+  terminal: string[];
+  prepare: (setup: { home: string; origin: string; model: string }) => void;
+  call: string[];
+}
+
+const clients: Client[] = [
+  {
+    command: "codex",
+    terminal: ["codex"],
+    // `codex mcp add` opens a browser on its own, so write its config instead.
+    prepare({ home, origin, model }) {
+      writeFileSync(
+        path.join(home, "codex", "config.toml"),
+        `cli_auth_credentials_store = "file"
+mcp_oauth_credentials_store = "file"
+model = "synthetic"
+model_provider = "synthetic"
+[model_providers.synthetic]
+name = "synthetic"
+base_url = "${model}/v1"
+wire_api = "responses"
+[mcp_servers.hoshino]
+url = "${origin}/mcp"
+`
+      );
+    },
+    call: ["exec", "--skip-git-repo-check", "Call get_connection."],
+  },
+  {
+    command: "claude",
+    // Claude Code only signs in from a terminal.
+    terminal: ["python3", path.resolve("tests/fixtures/terminal.py"), "claude"],
+    prepare({ home, origin }) {
+      writeFileSync(
+        path.join(home, "claude", ".claude.json"),
+        JSON.stringify({
+          mcpServers: { hoshino: { type: "http", url: `${origin}/mcp` } },
+        })
+      );
+    },
+    call: [
+      "-p",
+      "Call get_connection.",
+      "--allowedTools",
+      "mcp__hoshino__get_connection",
+    ],
+  },
+];
+
+function calledTool(steps: Exchange[]) {
+  return steps.some(
+    ({ body, response }) =>
+      body.includes('"tools/call"') &&
+      response.includes('"permissions":["stars:read"]')
+  );
+}
+
+function renewed(steps: Exchange[], status: number) {
+  return steps.some(
+    ({ line, body }) =>
+      line.startsWith(`${status} `) && body.includes("grant_type=refresh_token")
+  );
+}
+
+for (const { command, terminal, prepare, call } of clients) {
+  const version = spawnSync(command, ["--version"], { encoding: "utf-8" });
+
+  void test(
+    `${command} connects, renews and loses access on revocation`,
+    { skip: version.status === 0 ? false : `${command} is not installed` },
+    async (t) => {
+      const [{ origin, exchanges, db }, context, model] = await Promise.all([
+        startApp(t),
+        startBrowser(t),
+        startModel(),
+      ]);
+
+      t.after(model.stop);
+      const home = createHome(t);
+      prepare({ home, origin, model: model.url });
+
+      const env = {
+        PATH: `${path.join(home, "bin")}:${process.env.PATH}`,
+        HOME: home,
+        CODEX_HOME: path.join(home, "codex"),
+        CLAUDE_CONFIG_DIR: path.join(home, "claude"),
+        ANTHROPIC_BASE_URL: model.url,
+        ANTHROPIC_API_KEY: "synthetic",
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+        // Send tools with the first model request instead of deferring them.
+        ENABLE_TOOL_SEARCH: "false",
+        TERM: "xterm",
+      };
+
+      async function run(
+        args: string[],
+        onOutput?: (output: string, reply: (line: string) => void) => void
+      ) {
+        const child = spawn(terminal[0], [...terminal.slice(1), ...args], {
+          cwd: path.join(home, "work"),
+          env,
+          timeout: 20_000,
+        });
+
+        if (!onOutput) {
+          child.stdin.end();
+        }
+
+        let output = "";
+
+        const read = (chunk: Buffer) => {
+          output += chunk.toString();
+          onOutput?.(output, (line) => {
+            child.stdin.write(`${line}\r\n`);
+          });
+        };
+
+        child.stdout.on("data", read);
+        child.stderr.on("data", read);
+        await once(child, "exit");
+
+        return output;
+      }
+
+      async function login(answer: Answer) {
+        const answered = new Map<string, Promise<void>>();
+
+        const output = await run(
+          ["mcp", "login", "hoshino", "--no-browser"],
+          (text, reply) => {
+            // Codex asks again after a denial. Links may end in an escape.
+            for (const [url] of text.matchAll(
+              // oxlint-disable-next-line no-control-regex -- They end the URL.
+              /http:\/\/localhost:\d+\/api\/auth\/oauth2\/authorize[^\s\u0007\u001B]+(?=[\s\u0007\u001B])/gu
+            )) {
+              if (!answered.has(url)) {
+                answered.set(
+                  url,
+                  answerInBrowser(context, url, answer).then(reply)
+                );
+              }
+            }
+          }
+        );
+
+        await Promise.all(answered.values());
+
+        return output;
+      }
+
+      async function traced(step: string, action: () => Promise<string>) {
+        const start = exchanges.length;
+        const output = await action();
+        const steps = exchanges.slice(start);
+
+        t.diagnostic(step);
+
+        for (const { line } of steps) {
+          if (/ \/(?:mcp|\.well-known|api\/auth\/oauth2)/u.test(line)) {
+            t.diagnostic(`  ${line}`);
+          }
+        }
+
+        return { output, steps };
+      }
+
+      t.diagnostic(version.stdout.trim());
+
+      const declined = await traced(
+        "declined",
+        async () => await login("Decline")
+      );
+
+      assert.doesNotMatch(declined.output, /Successfully|Authenticated with/u);
+
+      const approved = await traced(
+        "approved",
+        async () => await login("Approve")
+      );
+
+      assert.match(approved.output, /Successfully|Authenticated with/u);
+
+      const registration = exchanges.find(({ line }) =>
+        line.includes("/oauth2/register")
+      );
+
+      const { redirect_uris: callbacks } = z
+        .object({ redirect_uris: z.array(z.url()) })
+        .parse(JSON.parse(registration?.body ?? "{}"));
+
+      t.diagnostic(
+        `  callback ${callbacks.join(", ").replaceAll(/:\d+/gu, ":<port>")}`
+      );
+
+      const first = await traced("tool call", async () => await run(call));
+      assert.ok(calledTool(first.steps), first.output);
+
+      // Sign out of the browser and age the access token past its lifetime.
+      const page = await context.newPage();
+      await page.goto(origin);
+      await page.getByRole("button", { name: /Sign out/u }).click();
+      await page.getByRole("button", { name: "Sign in with GitHub" }).waitFor();
+      await db.prepare("UPDATE oauth_access_token SET expires_at = 1").run();
+
+      const later = await traced(
+        "tool call after sign-out and expiry",
+        async () => await run(call)
+      );
+
+      assert.ok(renewed(later.steps, 200), later.output);
+      assert.ok(calledTool(later.steps), later.output);
+
+      await page.getByRole("button", { name: "Sign in with GitHub" }).click();
+      await page.getByRole("button", { name: /Sign out/u }).waitFor();
+
+      const revoked = await page.evaluate(async () => {
+        const list = await fetch("/api/auth/oauth2/get-consents");
+        const connections: { id: string }[] = await list.json();
+
+        const statuses = await Promise.all(
+          connections.map(async ({ id }) => {
+            const response = await fetch("/api/auth/oauth2/delete-consent", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ id }),
+            });
+
+            return response.status;
+          })
+        );
+
+        return statuses;
+      });
+
+      assert.deepEqual(revoked, [200]);
+
+      const blocked = await traced(
+        "tool call after revocation",
+        async () => await run(call)
+      );
+
+      assert.ok(renewed(blocked.steps, 400), blocked.output);
+      assert.ok(!calledTool(blocked.steps));
+      assert.ok(
+        !existsSync(path.join(home, "Library", "Keychains")),
+        "The client must not create a keychain"
+      );
+    }
+  );
+}

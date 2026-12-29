@@ -47,6 +47,11 @@ export default defineConfig(({ mode }) => ({
               : localDatabaseId,
         }),
       MANUAL_SYNC_COOLDOWN_SECONDS: bindings.json(syncCooldownSeconds),
+      // Agent access stays off in production until its release checks pass.
+      HOSHINO_MCP:
+        mode !== "production" &&
+        process.env.HOSHINO_MCP === "1" &&
+        bindings.text("1"),
       BETTER_AUTH_URL: bindings.secret(),
       BETTER_AUTH_SECRET: bindings.secret(),
       GITHUB_CLIENT_ID: !maintenanceMode && bindings.secret(),

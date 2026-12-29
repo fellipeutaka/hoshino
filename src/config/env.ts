@@ -11,6 +11,9 @@ const server = {
   GITHUB_CLIENT_ID: z.string().min(1),
   GITHUB_CLIENT_SECRET: z.string().min(1),
 
+  // Agent access over MCP is in development. Production builds never bind it.
+  HOSHINO_MCP: z.enum(["0", "1"]).default("0"),
+
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .optional()

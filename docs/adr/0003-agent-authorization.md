@@ -28,3 +28,7 @@ With write access, agents can create tags and add or remove assignments on acces
 Renaming or deleting a tag affects the whole library, including assignments outside the agent's access. Both operations require the user to review the full impact and confirm in Hoshino. The limited agent response must respect the original grant.
 
 The agent receives a confirmation URL and a `pending_confirmation` status. The user can approve or decline in Hoshino, and the agent can check the outcome. The request expires after 15 minutes and becomes invalid if the connection is revoked or the impact changes.
+
+## Provider
+
+Better Auth's OAuth provider issues the tokens from an instance of its own, so browser sessions keep their current storage and revocation rules. Tokens are opaque and tied to the grant by D1 foreign keys. The [authorization decision](../mcp-authorization.md) records the evidence, the rejected setup and the limits.
