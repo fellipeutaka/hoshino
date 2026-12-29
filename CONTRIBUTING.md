@@ -36,6 +36,14 @@ Open <http://localhost:3000>. Rerun the local D1 migration command after pulling
 - Add or update [tests](tests/) for observable behavior. For a bug, reproduce it with a failing test before fixing it. For example, verify which starred repositories remain visible after a filter selection.
 - For UI changes, complete the affected flow with the keyboard. Check focus order and visibility, accessible names and screen reader announcements for status changes.
 
+## Commit messages and PR titles
+
+Write commit messages and PR titles in US English. Follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) and start the description with an imperative verb. Use a lowercase type and an optional kebab-case scope, as in `fix(stars): preserve tag filters after sync` or `docs: explain local setup`.
+
+Keep the first line within 72 characters. GitHub uses the PR title for the squash commit and appends the PR number. Leave room for that suffix and let GitHub add it. For example, ` (#123)` takes seven characters, leaving 65 for the title.
+
+Lefthook runs Commitlint when you commit. The `commit-messages` check validates every commit in the PR, the title and the resulting squash header, including after title edits. Review the wording and verb tense yourself. To check a title locally, run `printf '%s\n' 'fix(stars): preserve tag filters after sync (#123)' | pnpm exec commitlint` with your title and PR number.
+
 ## Verify and open a pull request
 
 ```sh

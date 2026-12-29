@@ -26,6 +26,10 @@ Rule: `server/` never imports from `features/` or client code. New backend code 
 
 Use `pnpm run db:migrate` for local D1. Worker tests use isolated D1 migrations and SQLite-backed AuthStorage. Never point local tests at production or commit cutover exports. See `docs/d1-cutover.md` for operator-only steps.
 
+## Commits and pull requests
+
+Write commit messages and PR titles in US English. Use Conventional Commits with an imperative verb after the prefix, e.g. `fix(stars): preserve tag filters after sync`. Keep the header within 72 characters. For PR titles, reserve space for the ` (#123)` suffix that GitHub adds on squash. See the [contribution guide](CONTRIBUTING.md#commit-messages-and-pr-titles).
+
 ## Agent skills
 
 ### Issue tracker
