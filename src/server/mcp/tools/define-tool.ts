@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { AgentConnection } from "../access.ts";
 import { enabledPermissions } from "../scopes.ts";
 import type { Permission } from "../scopes.ts";
-import { insufficientPermission, ToolError } from "./tool-error.ts";
+import { permissionRequired, ToolError } from "./tool-error.ts";
 
 interface ToolDefinition<
   Input extends z.ZodObject,
@@ -82,7 +82,7 @@ export function defineTool<
       async (args): Promise<CallToolResult> => {
         try {
           if (permission && !connection.permissions.includes(permission)) {
-            throw insufficientPermission(permission);
+            throw permissionRequired(permission);
           }
 
           const parsed = input.safeParse(args);

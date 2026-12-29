@@ -61,8 +61,15 @@
     {
       "idx": 8,
       "version": "6",
-      "when": 1798573640777,
-      "tag": "0008_agent_changes",
+      "when": 1798574068979,
+      "tag": "0008_star_full_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798574316862,
+      "tag": "0009_agent_changes",
       "breakpoints": true
     }
   ]

@@ -87,26 +87,37 @@ The CPU time covers all of workerd, including its local D1 and AuthStorage. It i
 
 ### Library reads
 
-D1 rows on a library of 5,000 repositories, half of them tagged. Only `get_star` exists as a tool. The other rows are the web app's own queries, and search tools will probably cost about the same.
+D1 rows on a library of 5,000 repositories, half of them tagged. Search pages have 100 repositories. A sync ends a cursor, so later pages reuse the total of the first one and skip the count.
 
 | Query | D1 rows read | Calls until the [5 million daily rows](https://developers.cloudflare.com/d1/platform/pricing/) of Workers Free are gone |
 | --- | --- | --- |
 | `get_star` by GitHub ID | 1 | Not a concern |
-| `get_star` by name | 5,000 | 1,000 |
-| First page | 5,100 | 980 |
-| Untagged TypeScript repositories | 5,944 | 841 |
-| Page 100 | 7,500 | 667 |
-| Text search | 15,000 | 333 |
-| Filter options | 20,000 | 250 |
+| `get_star` by name | 2 | Not a concern |
+| `search_stars`, first page | 5,250 | 950 |
+| `search_stars`, later page by starred date or star count | 255 | 19,600 |
+| `search_stars`, page 27 by creation date | 2,850 | 1,750 |
+| `search_stars` with text, first page | 15,000 | 333 |
+| `list_filters` | 5,000 | 1,000 |
+| Web app, first page | 5,100 | 980 |
+| Web app, page 100 | 7,500 | 667 |
 
-**D1 rows run out first.** A user at the daily limit uses 1% of the 100,000 daily Worker and Durable Object requests. With 5,000 repositories they could still read all of D1's daily rows. These queries scan the library, so cost should shrink in proportion to its size.
+**D1 rows run out first.** A user at the daily limit uses 1% of the 100,000 daily Worker and Durable Object requests. With 5,000 repositories they could still read all of D1's daily rows. Most of these queries scan the library, so cost should shrink in proportion to its size.
 
-Before release, #113 should make reads cheaper or tighten the budgets:
+Three changes in #109 brought these numbers down:
 
-1. Avoid counting all matches on every page. That count is most of the cost of a first page.
-2. Index full names without case, so a lookup by name does not scan the library.
-3. Add a budget of rows or repositories. `AuthStorage.spend` accepts an `amount` per budget for this.
-4. Otherwise lower the daily limits.
+| Change | Before | After |
+| --- | --- | --- |
+| Carry `total` in the cursor instead of counting on every page | 5,255 rows for a later page | 255 |
+| Read filter options in one scan | 20,000 rows | 5,000 |
+| Index full names without case | 5,000 rows for a lookup by name | 2 |
+
+The index has a price. A sync rewrites every index entry of a repository, so it now writes five rows for each repository instead of four. That is 25,000 rows for 5,000 repositories, a quarter of the 100,000 rows Workers Free can write in a day.
+
+Before release, #113 should make the remaining scans cheaper or tighten the budgets:
+
+1. Make text search cheaper. It reads the library three times: for names without folded search text, for the count and for the page. A migration that folds the remaining names would remove the first.
+2. Add a budget of rows or repositories. `AuthStorage.spend` accepts an `amount` per budget for this.
+3. Otherwise lower the daily limits.
 
 ## Limits of this protection
 

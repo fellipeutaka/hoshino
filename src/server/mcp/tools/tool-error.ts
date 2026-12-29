@@ -9,10 +9,11 @@ import type { Permission } from "../scopes.ts";
 export type ToolErrorCode =
   | "ambiguous_repository"
   | "idempotency_key_reused"
-  | "insufficient_permission"
   | "internal_error"
+  | "invalid_cursor"
   | "invalid_input"
   | "not_found"
+  | "permission_required"
   | "tag_exists";
 
 /** Facts the agent can act on. Include only what the connection may read. */
@@ -54,9 +55,9 @@ export class ToolError extends Error {
   }
 }
 
-export function insufficientPermission(permission: Permission) {
+export function permissionRequired(permission: Permission) {
   return new ToolError(
-    "insufficient_permission",
+    "permission_required",
     `This needs the ${permission} permission. The user can grant it by connecting this client to Hoshino again.`
   );
 }

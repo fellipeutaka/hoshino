@@ -9,7 +9,7 @@ import { agentWriteReceipt, oauthConsent } from "#/db/schema.ts";
 import type { AgentConnection } from "./access.ts";
 import { expired, retained } from "./retention.ts";
 import { hashToken } from "./tokens.ts";
-import { insufficientPermission, ToolError } from "./tools/tool-error.ts";
+import { permissionRequired, ToolError } from "./tools/tool-error.ts";
 
 export const idempotencyKeySchema = z
   .string()
@@ -119,7 +119,7 @@ export async function writeOnce<Output extends z.ZodObject>(
         "NOT NULL constraint failed: agent_write_receipt.connection_id"
       )
     ) {
-      throw insufficientPermission("tags:write");
+      throw permissionRequired("tags:write");
     }
 
     throw error;

@@ -79,7 +79,7 @@ void test("only a connection that manages tags can create them", async (t) => {
       async (scope) => {
         const token = await connect(scope);
         const denied = await createTagError(app, token, "Reading");
-        assert.equal(denied.code, "insufficient_permission");
+        assert.equal(denied.code, "permission_required");
         // The answer never depends on which tags exist.
         assert.deepEqual(
           await createTagError(app, token, "Secret plans"),
