@@ -60,6 +60,16 @@ describe("public privacy policy", () => {
     expect(
       screen.getByText(/30 days from the change.*revoke.*renamed, deleted/iu)
     ).toBeDefined();
+    expect(
+      screen.getByText(
+        /deletes a tag with your approval.*private and inactive.*restore.*30 days/iu
+      )
+    ).toBeDefined();
+    expect(
+      screen.getByText(
+        /asks to rename or delete a tag.*never receives the list/iu
+      )
+    ).toBeDefined();
     expect(screen.getByText(/can stay stored a while longer/iu)).toBeDefined();
     expect(
       screen.getByText(/every record of agent changes immediately/iu)

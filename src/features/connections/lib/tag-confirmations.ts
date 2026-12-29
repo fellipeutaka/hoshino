@@ -5,6 +5,8 @@ interface RequestText {
   /** What approving does, before the owner decides. */
   effect: string;
   approve: string;
+  /** Whether approving takes something away. */
+  isDestructive: boolean;
   approved: string;
 }
 
@@ -18,7 +20,16 @@ const requests: Record<
     effect:
       "This changes the name everywhere in your library. The tag stays on the same repositories.",
     approve: "Approve rename",
+    isDestructive: false,
     approved: `Approved. The tag was renamed to “${newName}”.`,
+  }),
+  delete_tag: ({ tag }) => ({
+    title: `Delete the tag “${tag.name}”`,
+    effect:
+      "This deletes the tag and removes it from every repository. The repositories stay in your library.",
+    approve: "Delete tag",
+    isDestructive: true,
+    approved: "Approved. The tag was deleted.",
   }),
 };
 
@@ -34,6 +45,10 @@ export function describeProblem({
   switch (problem) {
     case "changed": {
       return "You cannot approve this, because the tag or its repositories changed after the agent asked. Ask the agent to make a new request.";
+    }
+
+    case "deleted": {
+      return "There is nothing left to approve, because this tag was already deleted.";
     }
 
     case "name_taken": {

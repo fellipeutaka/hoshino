@@ -121,6 +121,7 @@ void test("each permission opens exactly what it names, across every tool", asyn
     ],
     ["unassign_tags", {}],
     ["rename_tag", { tag: "Reading", name: "Changed", idempotencyKey: "key" }],
+    ["delete_tag", { tag: "Reading", idempotencyKey: "key" }],
     ["get_confirmation_status", { confirmationId: "unknown" }],
   ];
 
@@ -136,7 +137,7 @@ void test("each permission opens exactly what it names, across every tool", asyn
     assert.deepEqual(tools.map(({ name }) => name).toSorted(), readTools);
     assert.doesNotMatch(
       JSON.stringify(tools),
-      /assign_tags|create_tag|rename_tag|get_confirmation_status|tags:write/u
+      /assign_tags|create_tag|rename_tag|delete_tag|get_confirmation_status|tags:write/u
     );
 
     const answers = await Promise.all(
@@ -194,7 +195,7 @@ void test("each permission opens exactly what it names, across every tool", asyn
       scope
     );
 
-    for (const answer of answers.slice(-5)) {
+    for (const answer of answers.slice(-6)) {
       assert.doesNotMatch(answer.text, /operationId/u, answer.name);
       assert.match(answer.text, /not found|unknown tool/iu, answer.name);
     }

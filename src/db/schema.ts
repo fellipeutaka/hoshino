@@ -495,7 +495,9 @@ export const agentConfirmation = sqliteTable(
     connectionId: text("connection_id")
       .notNull()
       .references(() => oauthConsent.id, { onDelete: "cascade" }),
-    operation: text("operation", { enum: ["rename_tag"] }).notNull(),
+    operation: text("operation", {
+      enum: ["rename_tag", "delete_tag"],
+    }).notNull(),
     tagId: text("tag_id").notNull(),
     tagName: text("tag_name").notNull(),
     // Only for a rename.
@@ -530,7 +532,13 @@ export const agentChange = sqliteTable(
     clientName: text("client_name").notNull(),
     connectedAt: timestamp("connected_at").notNull(),
     operation: text("operation", {
-      enum: ["create_tag", "assign_tags", "unassign_tags", "rename_tag"],
+      enum: [
+        "create_tag",
+        "assign_tags",
+        "unassign_tags",
+        "rename_tag",
+        "delete_tag",
+      ],
     }).notNull(),
     createdAt: timestamp("created_at").notNull(),
     undoneAt: timestamp("undone_at"),
@@ -560,13 +568,15 @@ export const agentChangeTag = sqliteTable(
       .notNull()
       .references(() => agentChange.id, { onDelete: "cascade" }),
     tagId: text("tag_id").notNull(),
-    // The tag's name right after this change.
+    // The tag's name right after this change, or the last one of a deleted tag.
     name: text("name").notNull(),
     // Only for a renamed tag: the name to go back to.
     previousName: text("previous_name"),
     // What happened to the tag itself. "none" when only its links changed.
-    effect: text("effect", { enum: ["created", "renamed", "none"] }).notNull(),
-    // The tag's revision right after this change.
+    effect: text("effect", {
+      enum: ["created", "renamed", "deleted", "none"],
+    }).notNull(),
+    // The tag's revision right after this change, or the last one if deleted.
     revision: integer("revision").notNull(),
     undone: integer("undone", { mode: "boolean" }).default(false).notNull(),
   },

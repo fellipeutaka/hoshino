@@ -92,11 +92,18 @@ export function AgentPolicy({ agentAccess }: { agentAccess: boolean }) {
           while longer.
         </p>
         <p>
-          When an agent asks to rename a tag, D1 keeps the request with the
-          current and proposed names and your answer. Until you answer, it also
-          keeps which repositories had the tag, and a cleanup erases that list
-          after the request expires. The agent never receives the list. The same
-          30 days apply, and revoking the agent erases its requests immediately.
+          When an agent deletes a tag with your approval, its record keeps the
+          tag’s name and every repository that had it, including private and
+          inactive ones, so that you can restore the tag. The same 30 days
+          apply, and only you can see or restore it.
+        </p>
+        <p>
+          When an agent asks to rename or delete a tag, D1 keeps the request
+          with the tag’s name, any new name and your answer. Until you answer,
+          it also keeps which repositories had the tag, and a cleanup erases
+          that list after the request expires. The agent never receives the
+          list. The same 30 days apply, and revoking the agent erases its
+          requests immediately.
         </p>
         <p>
           To avoid repeating a change when an agent retries a request, D1 also

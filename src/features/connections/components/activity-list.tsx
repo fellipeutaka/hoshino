@@ -19,6 +19,7 @@ import {
   assignments,
   describeChange,
   describeOutcome,
+  describeSkipped,
   describeUndoError,
   hasMoreDetails,
   nameTags,
@@ -214,7 +215,9 @@ function ActivityItem({
           {change.skipped > 0 && (
             <>
               <dt>Skipped</dt>
-              <dd>{assignments(change.skipped)}, edited later</dd>
+              <dd>
+                {assignments(change.skipped)}, {describeSkipped(change)}
+              </dd>
             </>
           )}
           {change.keptTags.length > 0 && (

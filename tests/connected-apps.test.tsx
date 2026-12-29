@@ -121,6 +121,13 @@ const renamed: Change = {
   tags: [{ id: "tag-1", name: "Books", previousName: "Reading" }],
 };
 
+const deleted: Change = {
+  ...reading,
+  id: "change-5",
+  operation: "delete_tag",
+  repositories: { count: 3, example: "acme/rocket" },
+};
+
 const tagged: Change = {
   ...reading,
   operation: "assign_tags",
@@ -793,6 +800,72 @@ describe("agent activity", () => {
       expect(outcome.tagName).toBe("OUTPUT");
     }
   );
+
+  it.each<[Undo, RegExp]>([
+    [
+      { status: "undone", reversed: 3, skipped: 0 },
+      /“Reading” is back on 3 repositories\.$/u,
+    ],
+    [
+      { status: "undone", reversed: 0, skipped: 0 },
+      /“Reading” is back in your library\.$/u,
+    ],
+    [
+      { status: "undone", reversed: 2, skipped: 1 },
+      /back on 2 repositories\. Skipped 1 repository that Hoshino no longer has/u,
+    ],
+    [
+      { status: "conflict", reason: "name_taken" },
+      /another tag is now called “Reading”\. Rename or delete that tag/u,
+    ],
+  ])("shows a deleted tag and what undo restored: %o", async (result, text) => {
+    serve({
+      user: ada,
+      connections: {},
+      changes: { ada: [deleted] },
+      undo: () => rpcResult(result),
+    });
+    open();
+
+    const item = await connection(
+      "Deleted tag “Reading”, which was on 3 repositories"
+    );
+
+    fireEvent.click(within(item).getByRole("button", { name: "Undo" }));
+
+    const outcome = await within(item).findByText(text);
+
+    expect(outcome.tagName).toBe("OUTPUT");
+  });
+
+  it("keeps showing what undoing a deletion could not restore", async () => {
+    serve({
+      user: ada,
+      connections: {},
+      changes: {
+        ada: [
+          { ...deleted, undoneAt: new Date(), reversed: 2, skipped: 1 },
+          {
+            ...deleted,
+            id: "change-6",
+            repositories: { count: 0, example: null },
+          },
+        ],
+      },
+    });
+    open();
+
+    const item = await connection(
+      "Deleted tag “Reading”, which was on 3 repositories"
+    );
+
+    expect(item.textContent).toContain(
+      "1 tag assignment, repository no longer in Hoshino"
+    );
+    expect(item.textContent).not.toContain("edited later");
+
+    await connection("Deleted tag “Reading”");
+  });
 
   it("names the repository whose tags changed", async () => {
     serve({
