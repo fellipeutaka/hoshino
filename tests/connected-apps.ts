@@ -504,3 +504,51 @@ void test("a keyboard can inspect and undo a batch on a phone after shutdown", a
     .waitFor();
   await assertFits(page);
 });
+
+void test("a keyboard can reveal every kept tag on a phone", async (t) => {
+  const stars = Array.from({ length: 10 }, (_, index) =>
+    starred(index + 1, `acme/repo-${index}`)
+  );
+
+  const {
+    app,
+    connect: authorize,
+    page: owner,
+  } = await startTagWorker(t, ...stars);
+
+  const token = await authorize(manage);
+
+  const names = Array.from({ length: 100 }, (_, i) =>
+    String(i).padStart(50, "A")
+  );
+
+  const assign = async (offset: number) =>
+    await changeBatch(app, token, "assign_tags", {
+      assignments: Array.from({ length: 5 }, (_, i) => ({
+        repository: i + offset,
+        tags: names.slice(i * 20, i * 20 + 20),
+      })),
+      createMissingTags: true,
+    });
+
+  const first = await assign(1);
+  await assign(6);
+  assert.ok(first.operationId);
+  await owner.undo(first.operationId);
+  await app.setOptions(workerOptions(local, stars));
+  const { cookie } = await signIn(app, local);
+  const page = await openBrowser(t, app, cookie);
+  await page.goto(`${local}/settings/connections`);
+  await page.getByText("Kept", { exact: true }).waitFor();
+  const toggle = page.getByRole("button", { name: "Show all 100 kept tags" });
+  assert.equal(await toggle.count(), 1);
+  await toggle.press("Enter");
+  const list = page.getByRole("list", { name: "Kept tags" });
+  await list.waitFor();
+  const visible = await list.getByRole("listitem").allTextContents();
+  assert.deepEqual(visible.toSorted(), names.toSorted());
+  await assertFits(page);
+  await page.keyboard.press("Space");
+  assert.equal(await list.count(), 0);
+  assert.equal(await toggle.and(page.locator(":focus")).count(), 1);
+});

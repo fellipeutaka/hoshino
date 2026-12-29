@@ -3,7 +3,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -23,6 +23,7 @@ import {
   describeUndoError,
   hasMoreDetails,
   nameTags,
+  shownNames,
 } from "#/features/connections/lib/agent-changes.ts";
 import {
   activityQueryOptions,
@@ -198,6 +199,13 @@ function ActivityItem({
                 </dd>
               </>
             )}
+          {change.operation === "rename_tag" &&
+            change.repositories.count > 0 && (
+              <>
+                <dt>Repositories at approval</dt>
+                <dd>{change.repositories.count}</dd>
+              </>
+            )}
           {change.undoneAt && (
             <>
               <dt>Undone</dt>
@@ -224,7 +232,7 @@ function ActivityItem({
             <>
               <dt>Kept</dt>
               <dd className="wrap-anywhere">
-                {nameTags(change.keptTags)}, edited or still in use
+                <KeptTags names={change.keptTags} />
               </dd>
             </>
           )}
@@ -266,5 +274,39 @@ function ActivityItem({
         </ItemActions>
       )}
     </Item>
+  );
+}
+
+function KeptTags({ names }: { names: string[] }) {
+  const [expanded, setExpanded] = useState(false);
+
+  if (names.length <= shownNames) {
+    return <>{nameTags(names)}, edited or still in use</>;
+  }
+
+  return (
+    <div className="space-y-2">
+      <p>Edited or still in use at undo</p>
+      <Button
+        aria-expanded={expanded}
+        className="min-h-11"
+        onClick={() => {
+          setExpanded(!expanded);
+        }}
+        type="button"
+        variant="outline"
+      >
+        {expanded ? "Hide kept tags" : `Show all ${names.length} kept tags`}
+      </Button>
+      {expanded && (
+        <ul aria-label="Kept tags" className="divide-y text-sm">
+          {names.map((name) => (
+            <li key={name} className="py-2 wrap-anywhere">
+              {name}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

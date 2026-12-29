@@ -253,6 +253,9 @@ void test("a deletion is refused when it would affect other repositories than th
   assert.equal(await swapped.status(), "pending_confirmation");
 
   await rpc.tags.assign({ githubRepoId: 1, tagId: tag.id });
+  assert.partialDeepStrictEqual(await outdated.approve(), {
+    problem: "changed",
+  });
   const renamed = await request();
   await rpc.tags.rename({ tagId: tag.id, name: "Papers" });
   await rpc.tags.rename({ tagId: tag.id, name: "Reading" });

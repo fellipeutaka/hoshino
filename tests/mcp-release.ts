@@ -283,6 +283,9 @@ void test("rolling back stops agents, keeps the web app and can be reversed", as
   const home = await page("/");
   assert.match(home.html, /data-agent-access/u);
   const agentPolicy = await page("/privacy");
+  assert.match(agentPolicy.html, /retry a renewal for 30 seconds/u);
+  assert.match(agentPolicy.html, /Hourly cleanup erases the encrypted copy/u);
+  assert.doesNotMatch(agentPolicy.html, /how many repositories it left/u);
   assert.match(agentPolicy.html, /href="\/settings\/connections"/u);
 
   await release({ mcp: false });

@@ -177,6 +177,7 @@ function changeLinks(
           ),
           revision: userTag.revision,
           undone: sql<boolean>`0`.as("undone"),
+          kept: sql<boolean>`0`.as("kept"),
         })
         .from(userTag)
         .where(

@@ -10,7 +10,7 @@ export const deleteTag = defineTool({
   name: "delete_tag",
   title: "Delete tag",
   description:
-    "Ask the user to delete one tag and remove it from every repository in their library, including those you cannot see. Nothing changes until the user opens the returned link and approves it in Hoshino within 15 minutes. Give them the link, then use get_confirmation_status. To remove a tag from only some repositories, use unassign_tags.",
+    "Ask the user to delete one tag and remove it from every repository in their library, including those you cannot see. Nothing changes until the user opens the returned link and approves it in Hoshino within 15 minutes. Give them the link, then use get_confirmation_status. A change to the tag or its assignments invalidates the link even if the status still says pending. To remove a tag from only some repositories, use unassign_tags.",
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,

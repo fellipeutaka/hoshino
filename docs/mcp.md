@@ -254,7 +254,7 @@ Repeating the request with the same key returns the same link, even after the us
 | `declined` | The user said no. Nothing changed. |
 | `expired` | 15 minutes passed without an approval. Nothing changed. |
 
-**A pending request can be impossible to approve.** The tag, its repositories or the names in the catalog may have changed since the agent asked, or the user deleted the tag. Only the user learns this. The agent keeps reading `pending_confirmation` until the request expires, because any other answer would reveal a change it may not be allowed to see. If a request expires, ask the user before making a new one.
+**A pending request can be impossible to approve.** The tag, its repositories or the names in the catalog may have changed since the agent asked, or the user deleted the tag. Only the user learns this. A change to the tag or its assignments permanently invalidates the request even if undone. The owner can free a conflicting name within the original window. The agent keeps reading `pending_confirmation` until the request expires, because any other answer would reveal a change it may not be allowed to see. If a request expires, ask the user before making a new one.
 
 ### Delete a tag
 
@@ -418,6 +418,6 @@ To apply it, call the same tool through the same connection within five minutes.
 }
 ```
 
-- If the response was lost, retry with that same key. An accepted change returns its original result even after the preview expires.
+- If the response was lost, retry with that same key. With the required permissions, an accepted change returns its original result even after the preview expires.
 - `preview_outdated` means the preview could no longer be trusted. For example, a sync can swap two matches of a filter, or someone can create a proposed tag. Hoshino discards the preview and changes nothing, even if the counts stayed the same. Run a new dry run and review its impact.
 - `preview_not_found` covers expired, used, missing and mismatched previews. A preview belongs to one connection and one tool. Revoking the connection or deleting the account removes its previews.

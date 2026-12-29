@@ -95,13 +95,13 @@ export function recordChange(
 
 type ChangedTag = Pick<
   typeof agentChangeTag.$inferSelect,
-  "name" | "effect" | "undone"
+  "name" | "effect" | "kept"
 >;
 
 /** Names of the tags a change created, or of those that undo left. */
 function createdNames(tags: ChangedTag[], leftOnly = false) {
-  return tags.flatMap(({ name, effect, undone }) =>
-    effect === "created" && !(leftOnly && undone) ? [name] : []
+  return tags.flatMap(({ name, effect, kept }) =>
+    effect === "created" && (!leftOnly || kept) ? [name] : []
   );
 }
 
@@ -254,6 +254,22 @@ function undoCreatedTags(
         )
       )
     ),
+    db
+      .update(agentChangeTag)
+      .set({
+        kept: exists(
+          db
+            .select({ id: userTag.id })
+            .from(userTag)
+            .where(
+              and(
+                eq(userTag.id, agentChangeTag.tagId),
+                eq(userTag.userId, userId)
+              )
+            )
+        ),
+      })
+      .where(and(createdHere, open)),
   ];
 }
 

@@ -63,11 +63,10 @@ export function PrivacyPolicy({ agentAccess }: { agentAccess: boolean }) {
           filtering, including IDs, owners, names, descriptions, links,
           languages, visibility, repository attributes, star counts, creation
           dates and when you starred and synced each repository. It also keeps
-          the time and result of your latest sync, how many repositories it left
-          in your library and the time of your last complete sync until you
-          delete your account. Hoshino also asks GitHub about sponsorship
-          eligibility. Your browser requests owner avatars directly from GitHub
-          when you use the owner filter.
+          the time and result of your latest sync and the time of your last
+          complete sync until you delete your account. Hoshino also asks GitHub
+          about sponsorship eligibility. Your browser requests owner avatars
+          directly from GitHub when you use the owner filter.
         </p>
         <p>
           After you unstar a repository or lose access, its details can stay

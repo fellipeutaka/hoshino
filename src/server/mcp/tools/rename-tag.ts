@@ -17,7 +17,7 @@ export const renameTag = defineTool({
   name: "rename_tag",
   title: "Rename tag",
   description:
-    "Ask the user to rename one tag across their whole library. Nothing changes until the user opens the returned link and approves it in Hoshino within 15 minutes. Give them the link, then use get_confirmation_status.",
+    "Ask the user to rename one tag across their whole library. Nothing changes until the user opens the returned link and approves it in Hoshino within 15 minutes. Give them the link, then use get_confirmation_status. A change to the tag or its assignments invalidates the link even if the status still says pending.",
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,

@@ -80,7 +80,7 @@ Libraries synced before Hoshino recorded outcomes report `never` until the next 
 
 - **Issue**: [#119](https://github.com/fellipeutaka/hoshino/issues/119), [#120](https://github.com/fellipeutaka/hoshino/issues/120)
 - **When**: An agent asks to rename or delete a tag.
-- **Then**: Change nothing until the owner approves that exact request in Hoshino within 15 minutes. Show them every affected repository, including private and inactive ones. Reject the approval if the connection was revoked or lost `tags:write`, writes are off, the tag was deleted, the tag or its set of repositories changed, or another tag has the new name. Tell the agent only whether the request is pending, approved, declined or expired.
+- **Then**: Change nothing until the owner approves that exact request in Hoshino within 15 minutes. Show them every affected repository, including private and inactive ones. Reject the approval if the connection was revoked or lost `tags:write`, writes are off, the tag was deleted, the tag or its set of repositories changed, or another tag has the new name. Changing the tag or its assignments permanently invalidates the request, even if the change is later reversed. Only the owner sees which repositories a rename affected in Activity. Tell the agent only whether the request is pending, approved, declined or expired.
 - **Rationale**: The change reaches repositories the agent cannot see, so it can neither judge the impact nor be told about it. See [how confirmation works](adr/0004-agent-tag-changes.md#how-confirmation-works).
 
 ### BR-008: A batch preview fixes the exact change
@@ -91,7 +91,7 @@ A count alone cannot identify a change. A manual sync or another edit can exchan
 
 ### BR-009: A continuation keeps the original selection
 
-[Issue #118](https://github.com/fellipeutaka/hoshino/issues/118) covers changes that span several batches. Only the original connection and tool can resume a selection, for 24 hours. Each batch must still have access to every target it changes. If any target is unavailable, reject the whole batch without identifying it or advancing progress. Never add, replace or skip repositories. Retrying with the same key returns the same result. Earlier batches stay committed and can be undone individually.
+[Issue #118](https://github.com/fellipeutaka/hoshino/issues/118) covers changes that span several batches. Only the original connection and tool can resume a selection, for 24 hours. Each batch must still have access to every target it changes. If any target is unavailable, reject the whole batch without identifying it or advancing progress. Never add, replace or skip repositories. Retrying with the same key returns the same result only with the required access. Private matches anywhere in the selection protect progress and retry counts even after completion. A new preview requires five minutes left on the continuation. Earlier batches stay committed and can be undone individually.
 
 ### BR-010: Agent limits preserve privacy and batch progress
 

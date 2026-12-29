@@ -13,11 +13,18 @@ const repositories = (count: number) =>
 export const assignments = (count: number) =>
   counted(count, "tag assignment", "tag assignments");
 
-const shownNames = 5;
+export const shownNames = 5;
 
 /** A short heading already names every affected repository and tag. */
-export function hasMoreDetails({ repositories: { count }, tags }: AgentChange) {
-  return count > 1 || (count === 1 && tags.length > shownNames);
+export function hasMoreDetails({
+  operation,
+  repositories: { count },
+  tags,
+}: AgentChange) {
+  return (
+    count > 1 ||
+    (count === 1 && (operation === "rename_tag" || tags.length > shownNames))
+  );
 }
 
 /** Name a few tags and count the rest, because a batch can have hundreds. */

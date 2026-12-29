@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 
+import { applyTags } from "./fixtures/agent-assignments.ts";
 import {
   confirmationsOf,
   renameError,
@@ -215,7 +216,7 @@ void test("only the owner sees the repositories an agent cannot", async (t) => {
     visibility: "private",
   });
 
-  const { app, rpc, star, tag, token, request } = await startRequest(
+  const { app, rpc, star, tag, token, request, page } = await startRequest(
     t,
     open,
     secret,
@@ -277,6 +278,31 @@ void test("only the owner sees the repositories an agent cannot", async (t) => {
     "operationId",
     "status",
   ]);
+  await rpc.tags.unassign({ githubRepoId: 2, tagId: tag.id });
+  const [change] = await page.changes();
+  assert.equal(change.repositories.count, 3);
+
+  const details = await page.rpc.connections.changedRepositories({
+    sessionId: page.sessionId,
+    changeId: change.id,
+  });
+
+  assert.deepEqual(
+    details.repositories.map(({ fullName }) => fullName).toSorted(),
+    ["acme/open", "acme/secret", "acme/unstarred"]
+  );
+  assert.deepEqual(await page.undo(change.id), {
+    status: "undone",
+    reversed: 0,
+    skipped: 0,
+  });
+  const [current] = await rpc.tags.list();
+  assert.deepEqual(current, tag);
+  const { items } = await rpc.stars.list({});
+  assert.deepEqual(
+    items.find(({ githubRepoId }) => githubRepoId === 2)?.tags,
+    []
+  );
 });
 
 void test("a different set of repositories needs a new request, even with the same count", async (t) => {
@@ -691,4 +717,34 @@ void test("the affected repositories are not kept once a request ends", async (t
   await eventually(async () => {
     assert.deepEqual(await storedLists(), [{ requests: 3, lists: 0 }]);
   });
+});
+
+void test("restoring assignments cannot revive an obsolete request, even before the owner opens it", async (t) => {
+  const { app, rpc, page, tag, request, token } = await startRequest(
+    t,
+    starred(1, "acme/one")
+  );
+
+  const link = { githubRepoId: 1, tagId: tag.id };
+  const fromWeb = await request();
+  await rpc.tags.assign(link);
+  assert.partialDeepStrictEqual(await fromWeb.approve(), {
+    problem: "changed",
+  });
+  await rpc.tags.unassign(link);
+  assert.partialDeepStrictEqual(await fromWeb.approve(), {
+    problem: "changed",
+  });
+  const fromAgent = await request();
+  const added = await applyTags(app, token, "assign_tags", 1, [tag.id]);
+  await page.undo(added);
+  assert.partialDeepStrictEqual(await fromAgent.approve(), {
+    problem: "changed",
+  });
+  assert.equal(await fromAgent.status(), "pending_confirmation");
+  assert.deepEqual(await rpc.tags.list(), [tag]);
+  await rpc.tags.assign(link);
+  const fresh = await request();
+  await rpc.tags.assign(link);
+  assert.partialDeepStrictEqual(await fresh.approve(), { status: "approved" });
 });

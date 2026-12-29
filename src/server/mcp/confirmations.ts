@@ -27,7 +27,7 @@ import { connectionEnded } from "./connections.ts";
 import { recordChange } from "./history.ts";
 import { answerable, confirmationLifetime, retained } from "./retention.ts";
 import { enabledPermissions } from "./scopes.ts";
-import { deleteRecordedTag } from "./tag-deletion.ts";
+import { deleteRecordedTag, recordTagImpact } from "./tag-deletion.ts";
 
 /** A change to a whole tag that only its owner can approve. */
 export interface ProposedChange {
@@ -145,7 +145,9 @@ const canChangeTags = () =>
   sql`(${hasPermission("tags:write")} and not ${connectionEnded()})`;
 
 /** Match a request whose tag and assignments are as they were when asked. */
-const isUnchanged = sql`(${agentConfirmation.revision} = ${userTag.revision} and ${agentConfirmation.assignedStars} = ${assignedStars(agentConfirmation.tagId)})`;
+// The first assignment edit clears the snapshot permanently, including
+// when the owner or an undo later puts exactly the same links back.
+const isUnchanged = sql`(${agentConfirmation.assignedStars} is not null and ${agentConfirmation.revision} = ${userTag.revision} and ${agentConfirmation.assignedStars} = ${assignedStars(agentConfirmation.tagId)})`;
 
 const tagOfRequest = and(
   eq(userTag.id, agentConfirmation.tagId),
@@ -296,13 +298,18 @@ const apply: Record<
   ProposedChange["operation"],
   (userId: string, change: PendingChange, approval: Approval) => AppliedChange
 > = {
-  rename_tag: (userId, { tagId: id, tagName, newName: name }, { approved }) => {
+  rename_tag: (
+    userId,
+    { tagId: id, tagName, newName: name },
+    { approved, changeId }
+  ) => {
     if (name === null) {
       throw new Error("A rename has no new name");
     }
 
     return {
       before: [updateUserTagName(userId, { id, name }, approved)],
+      after: recordTagImpact(userId, changeId, id, approved, "renamed"),
       tags: [{ id, name, previousName: tagName, effect: "renamed" }],
     };
   },

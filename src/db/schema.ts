@@ -551,6 +551,10 @@ export const agentConfirmation = sqliteTable(
     changeId: text("change_id"),
   },
   (table) => [
+    // Assignment triggers in 0017 clear pending snapshots on the first edit.
+    index("agent_confirmation_pending_tag_idx")
+      .on(table.tagId)
+      .where(sql`${table.assignedStars} is not null`),
     index("agent_confirmation_connectionId_idx").on(table.connectionId),
     index("agent_confirmation_createdAt_idx").on(table.createdAt),
   ]
@@ -646,11 +650,14 @@ export const agentChangeTag = sqliteTable(
     // The tag's revision right after this change, or the last one if deleted.
     revision: integer("revision").notNull(),
     undone: integer("undone", { mode: "boolean" }).default(false).notNull(),
+    // Present at undo and left in place, even if later deleted.
+    kept: integer("kept", { mode: "boolean" }).default(false).notNull(),
   },
   (table) => [primaryKey({ columns: [table.changeId, table.tagId] })]
 );
 
-// Every tag assignment a change added or removed, never one it left as it was.
+// Links changed by a batch or affected by a global rename or deletion.
+// A rename records impact only. Undo of a rename never edits assignments.
 // No foreign keys to the tag or repository: history has to outlive the tag, and
 // repositories are only deleted with the account, which deletes this too.
 export const agentChangeAssignment = sqliteTable(
@@ -661,7 +668,7 @@ export const agentChangeAssignment = sqliteTable(
       .references(() => agentChange.id, { onDelete: "cascade" }),
     starId: text("star_id").notNull(),
     tagId: text("tag_id").notNull(),
-    effect: text("effect", { enum: ["added", "removed"] }).notNull(),
+    effect: text("effect", { enum: ["added", "removed", "renamed"] }).notNull(),
     /** The change_id of the removed link, so undo can put it back. */
     linkedBy: text("linked_by"),
     // A removed link leaves nothing to compare with. Whoever adds it again

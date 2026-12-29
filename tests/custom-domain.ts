@@ -160,7 +160,11 @@ void test("robots.txt leaves the home and preview crawlable and excludes the API
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith("#"));
 
-  assert.deepEqual(rules, ["User-agent: *", "Disallow: /api/"]);
+  assert.deepEqual(rules, [
+    "User-agent: *",
+    "Disallow: /api/",
+    "Disallow: /mcp",
+  ]);
 });
 
 // Auth and RPC reject alternate spellings after the router matches them.

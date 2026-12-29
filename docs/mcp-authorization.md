@@ -60,7 +60,7 @@ The Worker runs cleanup hourly at minute 17 UTC even with agent access off. Regi
 | Batch previews | On use, changed impact or revocation, or with the next preview or cleanup after five minutes |
 | Saved selections for large changes | At completion, with the connection or during cleanup after 24 hours |
 | Requests to rename or delete a tag | 30 days after the agent asked, or with the connection |
-| The affected repositories stored with such a request | When the user answers, or at the next cleanup after it expires |
+| The affected repositories stored with such a request | When an assignment changes, the user answers or cleanup runs after expiry. Approval records affected repositories separately in 30-day owner history |
 | Other clients without a connection | A year after a user last answered them or they last received tokens |
 
 The last rule is long because Claude Code keeps its client ID after losing access. In a rehearsal it could not reconnect once that ID was gone. Codex registers again each time.

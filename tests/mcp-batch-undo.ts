@@ -135,20 +135,21 @@ void test("undo removes the tags a batch created unless they are edited or used"
     "assign_tags",
     {
       repositories: [1],
-      tags: ["Unused", "Used", "Renamed"],
+      tags: ["Unused", "Used", "Renamed", "Gone"],
       createMissingTags: true,
     }
   );
 
   assert.ok(operationId);
-  const [, used, renamed] = createdTags;
+  const [, used, renamed, gone] = createdTags;
+  await rpc.tags.delete({ tagId: gone.id });
   await rpc.tags.assign({ githubRepoId: 2, tagId: used.id });
   await rpc.tags.rename({ tagId: renamed.id, name: "Mine" });
 
   assert.deepEqual(await page.undo(operationId), {
     status: "undone",
     reversed: 3,
-    skipped: 0,
+    skipped: 1,
   });
 
   assert.deepEqual(await taggedLibrary(rpc), {
@@ -162,6 +163,8 @@ void test("undo removes the tags a batch created unless they are edited or used"
     ["Mine", "Used"]
   );
 
+  // The decision is historical, even if a retained tag goes away later.
+  await rpc.tags.delete({ tagId: used.id });
   const [change] = await page.changes();
   assert.deepEqual(change.keptTags.toSorted(), ["Renamed", "Used"]);
 });

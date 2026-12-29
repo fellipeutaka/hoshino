@@ -60,11 +60,13 @@ export function AgentPolicy({ agentAccess }: { agentAccess: boolean }) {
         <p>
           D1 stores the client’s name and callback address, what you allowed,
           when you connected it and when it was last used, which can be up to 15
-          minutes behind. It keeps only fingerprints of the agent’s tokens, plus
-          an encrypted copy for 30 seconds after a renewal in case the response
-          is lost. Revoking removes the connection and its tokens. The client’s
-          name and callback address can stay for up to a year, without a link to
-          you, so the same client can connect again.
+          minutes behind. D1 keeps fingerprints of the agent’s tokens and an
+          encrypted copy of each renewal response. The agent can retry a renewal
+          for 30 seconds if the response is lost. Hourly cleanup erases the
+          encrypted copy after that window, so it can stay stored longer if
+          cleanup is delayed. Revoking removes the connection and its tokens.
+          The client’s name and callback address can stay for up to a year,
+          without a link to you, so the same client can connect again.
         </p>
       </section>
 
@@ -75,8 +77,9 @@ export function AgentPolicy({ agentAccess }: { agentAccess: boolean }) {
           D1 keeps a record of each change an agent makes so you can review and
           undo it in <strong>Connected apps</strong>. The record includes the
           agent’s name, when you connected it, what it changed, the names of the
-          affected tags, which repositories gained or lost them and when the
-          change was made or undone. Only you can see it.
+          affected tags, which repositories gained or lost them, which had a tag
+          when it was renamed, and when the change was made or undone. Only you
+          can see it.
         </p>
         <p>
           You can use each record for 30 days from the change, even if you
@@ -107,17 +110,17 @@ export function AgentPolicy({ agentAccess }: { agentAccess: boolean }) {
         </p>
         <p>
           When an agent asks to rename or delete a tag, D1 keeps the request
-          with the tag’s name, any new name and your answer. Until you answer,
-          it also keeps which repositories had the tag, and a cleanup erases
-          that list after the request expires in 15 minutes. The agent never
-          receives the list. The same 30 days apply, and revoking the agent
-          erases its requests immediately.
+          with the tag’s name, any new name and your answer. It keeps the list
+          of affected repositories until you answer, an assignment changes or
+          cleanup runs after the 15-minute deadline. The agent never receives
+          the list. The same 30 days apply, and revoking the agent erases its
+          requests immediately.
         </p>
         <p>
           To avoid repeating a change when an agent retries a request, D1 also
           keeps the request’s key, a fingerprint of its contents and its result,
-          including tag names. The same 30 days apply, and revoking the agent
-          erases this copy immediately.
+          including tag names and whether private access was required. The same
+          30 days apply, and revoking the agent erases this copy immediately.
         </p>
       </section>
     </>

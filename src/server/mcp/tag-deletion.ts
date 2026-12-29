@@ -12,26 +12,27 @@ import {
 } from "#/db/schema.ts";
 import { normalizeUserTagName } from "#/server/tags/user-tag.ts";
 
-/**
- * Delete a tag from the whole library and keep its assignments in the history
- * of the change. Put these after `recordChange`, which reads the tag.
+/** Record a global change's full impact before a deletion can cascade.
+ * A rename records only the set and never transfers ownership of a link.
  */
-export function deleteRecordedTag(
+export function recordTagImpact(
   userId: string,
   changeId: string,
   tagId: string,
-  condition: SQL
+  condition: SQL,
+  effect: "renamed" | "removed"
 ): BatchItem<"sqlite">[] {
   return [
-    // First, because deleting the tag takes its links with it.
     db.insert(agentChangeAssignment).select(
       db
         .select({
           changeId: sql<string>`${changeId}`.as("change_id"),
           starId: starTag.starId,
           tagId: starTag.tagId,
-          effect: sql<"removed">`'removed'`.as("effect"),
-          linkedBy: sql<string | null>`${starTag.changeId}`.as("linked_by"),
+          effect: sql<typeof effect>`${effect}`.as("effect"),
+          linkedBy: sql<
+            string | null
+          >`${effect === "removed" ? starTag.changeId : null}`.as("linked_by"),
           supersededBy: sql<null>`null`.as("superseded_by"),
           undone: sql<boolean>`0`.as("undone"),
         })
@@ -46,6 +47,17 @@ export function deleteRecordedTag(
         repositoryCount: sql`(select count(*) from ${agentChangeAssignment} where ${agentChangeAssignment.changeId} = ${changeId})`,
       })
       .where(eq(agentChange.id, changeId)),
+  ];
+}
+
+export function deleteRecordedTag(
+  userId: string,
+  changeId: string,
+  tagId: string,
+  condition: SQL
+): BatchItem<"sqlite">[] {
+  return [
+    ...recordTagImpact(userId, changeId, tagId, condition, "removed"),
     db
       .delete(userTag)
       .where(and(eq(userTag.id, tagId), eq(userTag.userId, userId), condition)),
