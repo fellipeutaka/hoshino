@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { searchStars, starSortSchema } from "#/server/stars/search.ts";
+import type { StarSort } from "#/server/stars/search.ts";
 
 import { agentAccess } from "../access.ts";
 import { readCursor, verifyCursor, writeCursor } from "../cursor.ts";
@@ -11,6 +12,31 @@ import {
   responseModeSchema,
 } from "../repositories.ts";
 import { defineTool } from "./define-tool.ts";
+
+/** Rows for one repository on a page, its tags and their names. */
+const rowsPerResult = 5;
+
+/** How often one page may read the library to find and count its matches. */
+function passesOf({
+  filters,
+  sort,
+  cursor,
+}: {
+  filters: z.output<typeof agentFiltersSchema>;
+  sort: StarSort;
+  cursor?: string;
+}) {
+  if (filters.tags || filters.untagged) {
+    return 3;
+  }
+
+  // Rare matches take a whole pass to find. So can a creation date, because
+  // unknown dates keep SQLite from starting at the cursor.
+  const finding =
+    Object.keys(filters).length > 0 || (cursor && sort.startsWith("created"));
+
+  return (finding ? 1 : 0) + (cursor ? 0 : 1);
+}
 
 export const searchStarsTool = defineTool({
   name: "search_stars",
@@ -38,6 +64,10 @@ export const searchStarsTool = defineTool({
       .string()
       .nullable()
       .describe("Send as cursor for the next page. Null on the last one."),
+  }),
+  cost: ({ limit, ...page }) => ({
+    passes: passesOf(page),
+    rows: limit * rowsPerResult,
   }),
   run: async ({ filters, sort, limit, mode, cursor }, connection) => {
     const access = agentAccess(connection);

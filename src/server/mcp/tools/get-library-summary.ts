@@ -62,6 +62,11 @@ export const getLibrarySummary = defineTool({
       "When the last complete sync finished, even if a later one was partial"
     ),
   }),
+  // The second pass stands for one tag on each repository.
+  cost: (_input, { permissions }) => ({
+    passes: permissions.includes("tags:read") ? 2 : 1,
+    rows: 0,
+  }),
   run: async (_input, connection) => {
     const { permissions } = connection;
 

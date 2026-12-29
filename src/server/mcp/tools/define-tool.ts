@@ -11,6 +11,17 @@ import { enabledPermissions } from "../scopes.ts";
 import type { Permission } from "../scopes.ts";
 import { permissionRequired, ToolError } from "./tool-error.ts";
 
+/** Arguments of a call before a tool checks them. */
+type Json = z.infer<ReturnType<typeof z.json>>;
+
+/** The most D1 rows a call may read, apart from unusual libraries. */
+export interface ReadCost {
+  /** How many times it reads the whole library. */
+  passes: number;
+  /** Rows it reads whatever the size of the library. */
+  rows: number;
+}
+
 interface ToolDefinition<
   Input extends z.ZodObject,
   Output extends z.ZodObject,
@@ -24,6 +35,11 @@ interface ToolDefinition<
   /** Use a strict object, so a misspelled argument is not silently ignored. */
   input: Input;
   output: Output;
+  /**
+   * What a call reads, charged before it runs. Leave it out for tools that look
+   * up a few rows. tests/mcp-read-costs.workers.test.ts compares it with D1.
+   */
+  cost?: (input: z.output<Input>, connection: AgentConnection) => ReadCost;
   /** Throw a ToolError to tell the agent what to do differently. */
   run: (
     input: z.output<Input>,
@@ -57,6 +73,9 @@ function unexpectedError(tool: string, error: string) {
   );
 }
 
+const lookupCost: ReadCost = { passes: 0, rows: 100 };
+const noCost: ReadCost = { passes: 0, rows: 0 };
+
 /** Describe a tool once and register it for the connection of each request. */
 export function defineTool<
   Input extends z.ZodObject,
@@ -66,10 +85,18 @@ export function defineTool<
   permission,
   input,
   output,
+  cost = () => lookupCost,
   run,
   ...details
 }: ToolDefinition<Input, Output>) {
-  return (server: McpServer, connection: AgentConnection) => {
+  function costOf(args: Json, connection: AgentConnection) {
+    const parsed = input.safeParse(args);
+
+    // Invalid arguments are refused before anything is read.
+    return parsed.success ? cost(parsed.data, connection) : noCost;
+  }
+
+  function register(server: McpServer, connection: AgentConnection) {
     if (permission && !enabledPermissions.includes(permission)) {
       return;
     }
@@ -115,5 +142,7 @@ export function defineTool<
         }
       }
     );
-  };
+  }
+
+  return { name, costOf, register };
 }

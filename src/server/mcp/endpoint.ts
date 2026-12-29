@@ -6,7 +6,11 @@ import {
   requireBearerAuth,
 } from "@modelcontextprotocol/server";
 
-import { connectionSchema, verifyAccessToken } from "./access.ts";
+import {
+  connectionSchema,
+  librarySchema,
+  verifyAccessToken,
+} from "./access.ts";
 import { recordUse } from "./connections.ts";
 import { limitResponse } from "./limits.ts";
 import { basePermission } from "./scopes.ts";
@@ -25,7 +29,7 @@ const handler = createMcpHandler(({ authInfo }) => {
   const connection = connectionSchema.parse(authInfo?.extra);
   const server = new McpServer({ name: "hoshino", version: "1.0.0" });
 
-  for (const register of tools) {
+  for (const { register } of tools) {
     register(server, connection);
   }
 
@@ -48,7 +52,12 @@ export async function mcpResponse(request: Request) {
   }
 
   const connection = connectionSchema.parse(authInfo.extra);
-  const refused = await limitResponse(request, connection);
+
+  const refused = await limitResponse(
+    request,
+    connection,
+    librarySchema.parse(authInfo.extra)
+  );
 
   if (refused) {
     return refused;

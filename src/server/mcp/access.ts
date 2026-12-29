@@ -9,6 +9,7 @@ import {
   oauthClient,
   oauthConsent,
   star,
+  syncOutcome,
 } from "#/db/schema.ts";
 import { readableStars } from "#/server/stars/library.ts";
 import type { LibraryAccess } from "#/server/stars/library.ts";
@@ -48,6 +49,12 @@ export const connectionSchema = z.object({
 });
 
 export type AgentConnection = z.infer<typeof connectionSchema>;
+
+/** What a request costs before it runs. Never share this with the agent. */
+export const librarySchema = z.object({
+  /** Active repositories, also hidden ones, or null before a sync counts them. */
+  repositoryCount: z.int().nullable(),
+});
 
 /**
  * The repositories a connection can read. Internal repositories and unknown
@@ -116,6 +123,7 @@ export async function verifyAccessToken(token: string): Promise<AuthInfo> {
       resources: oauthAccessToken.resources,
       expiresAt: oauthAccessToken.expiresAt,
       lastUsedAt: oauthConsent.lastUsedAt,
+      repositoryCount: syncOutcome.repositoryCount,
     })
     .from(oauthAccessToken)
     .innerJoin(
@@ -126,6 +134,7 @@ export async function verifyAccessToken(token: string): Promise<AuthInfo> {
       )
     )
     .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId))
+    .leftJoin(syncOutcome, eq(syncOutcome.userId, oauthConsent.userId))
     .where(
       and(
         eq(
@@ -164,6 +173,7 @@ export async function verifyAccessToken(token: string): Promise<AuthInfo> {
       clientName: access.clientName ?? "Unnamed client",
       permissions: usable,
       lastUsedAt: access.lastUsedAt,
-    } satisfies AgentConnection,
+      repositoryCount: access.repositoryCount,
+    } satisfies AgentConnection & z.infer<typeof librarySchema>,
   };
 }
