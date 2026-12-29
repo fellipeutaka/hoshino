@@ -1,63 +1,80 @@
-# Read-only MCP release
+# MCP release and rollback
 
-**Status on December 29, 2026 — off by default.** Local checks for [#113](https://github.com/fellipeutaka/hoshino/issues/113) passed against the built Worker. No deployment was made. Keep access off until the isolated deployment checks below pass.
+**December 29, 2026 · Keep access off.** The local rehearsals for [#113](https://github.com/fellipeutaka/hoshino/issues/113) and [#122](https://github.com/fellipeutaka/hoshino/issues/122) used synthetic accounts. No deployment took place. Cloudflare HTTPS compatibility, deployed CPU and shared capacity remain launch blockers.
 
 ## Release controls
 
-| Build setting | Result |
-| --- | --- |
-| `HOSHINO_MCP_RELEASE` unset or `off` | No agent access, discovery, approval or Connected apps |
-| `HOSHINO_MCP_RELEASE=read` | Authorization and the [five read tools](mcp.md#reading-the-library) |
-| Any other release value | Configuration fails |
+Set `HOSHINO_MCP_RELEASE` when building. Only these values are valid.
 
-The development flags `HOSHINO_MCP=1` and `HOSHINO_MCP_WRITES=1` are ignored by production builds. We inspected the generated Worker configuration with the read release and the development write switch together. It enabled only read access. Both [budget configurations](mcp-limits.md) are bound to the Worker. A production build cannot enable writes. [Write load measurements](mcp-limits.md#write-costs) identify additional blockers for a future release.
+| Value | Agent access | Worker bindings set to `1` |
+| --- | --- | --- |
+| Unset or `off` | No discovery, authorization, renewal, confirmation or MCP calls | Neither |
+| `read` | OAuth and [five read tools](mcp.md#reading-the-library) | `HOSHINO_MCP` |
+| `write` | All eleven tools, subject to each grant | `HOSHINO_MCP` and `HOSHINO_MCP_WRITES` |
+
+Production builds ignore the two development switches of the same names. We checked the generated bindings in each mode with both development switches set, including the unset default, and verified that an invalid release fails the build. [Rate settings](mcp-limits.md) never grant access. The authenticated owner's controls and hourly cleanup remain available in every mode.
 
 ## Reproduce locally
 
-Use the synthetic CI environment and leave production credentials, database IDs and exports out of the checkout. Run from the project root with dependencies installed. The suites migrate isolated D1 databases and use SQLite-backed AuthStorage. The HTTP suites exercise different Worker bindings, including rollback, using the same bundle.
+Use the synthetic environment from [CI](../.github/workflows/ci.yml). Leave deployment credentials, database IDs and exports out of the checkout. Run from the project root after installing dependencies. The suites override the built Worker's bindings to exercise several releases against the same isolated, migrated D1 and SQLite-backed AuthStorage.
 
 ```sh
-HOSHINO_MCP_RELEASE=read pnpm run build
+pnpm run build
+pnpm run test:domain
+pnpm run test:sync
 pnpm run test:mcp
 pnpm run test:connections
 pnpm run test:analytics
 pnpm run rehearse:mcp
-pnpm run build
+pnpm run measure:mcp
 ```
 
-The client rehearsal requires both CLIs, Python 3 and Chromium. Each client runs in an empty temporary home with file credentials and a keychain stub. The browser and Worker use loopback, simulated GitHub responses and a local model that requests each tool in turn. The installed CLIs drive OAuth and MCP against the built Worker and its local database. Codex gets a configuration entry directly because its add command opens the default browser. Claude Code runs its add command. Neither needs a paid model account.
+Repeat the [activated analytics check](web-analytics.md) separately with a synthetic token and a local copy of the pinned script. Restore the default build afterwards.
 
-### Compatibility observed
+The client rehearsal requires both CLIs, Python 3 and Chromium. Each client gets a fresh temporary home, a keychain stub, synthetic GitHub and a local model that requests tools in order. The clients handle OAuth and Streamable HTTP themselves over loopback. The browser follows confirmation links only on that local origin.
 
-| Behavior | Codex 0.180.0 | Claude Code 2.1.358 |
+- Codex gets the server URL directly in its temporary configuration because its add command opens the default browser. Noninteractive Codex skipped `unassign_tags` and `delete_tag` until the rehearsal explicitly approved those two destructive tools in that home.
+- Claude Code runs its add command and gets an allowlist of the eleven tools. Both clients still need the user's Hoshino permissions and separate browser approvals for global changes.
+
+### Sanitized results
+
+| Step | Codex 0.180.0 | Claude Code 2.1.358 |
 | --- | --- | --- |
 | Discovery | `initialize`, 2025-06-18 | `server/discover`, 2026-07-28 |
-| Decline, then approve public stars and tags | Passed | Passed |
-| Summary, filters, tag catalog, filtered search and repository lookup | All five returned results | All five returned results |
-| Disable access, then restore it | 404, then all five worked | 404, then all five worked |
-| Browser sign-out and simulated access token expiry | Renewed and read | Renewed and read |
-| Revocation from Connected apps | Access and renewal refused | Access and renewal refused |
-| Reconnect | New registration | Reused registration |
-| Exhaust a short test budget | Model received wait, new session lacked tools, recovered after wait | Same |
-| Delete the synthetic account | Access and renewal refused | Access and renewal refused |
+| Decline, then grant public stars and tag management | Read tags selected automatically, private off | Same |
+| Summary, filters, catalog, untagged TypeScript search and lookup | Five results reached the client | Same |
+| Create, assign, unassign, request rename and deletion | Five results, two pending links | Same |
+| Approve both in the browser and call `get_confirmation_status` twice | Two approved results | Same |
+| Roll back to read, then off, then restore | Five reads, 404, five reads | Same |
+| Sign out in browser and simulate access token expiry | Renewed, read and checked both approvals | Same |
+| Revoke in Connected apps | Next call and renewal refused | Same |
+| Switch off, undo deletion by keyboard, reconnect with read access | Restored tag visible, new registration | Restored tag visible, reused registration |
+| Exhaust a short test budget | Model saw wait, early session lacked tools, recovered after wait | Same |
+| Delete account | Access and renewal refused | Same |
 
-The model received the synced repository and the owner's tag. Both optional read permissions started unchecked. The [authorization notes](mcp-authorization.md) include the sanitized renewal sequence. Do not publish raw client output, OAuth URLs, headers or payloads.
+The [authorization notes](mcp-authorization.md) include the renewal sequence. Keep raw client output, credentials, OAuth URLs, confirmation links and payloads out of evidence.
 
-### Privacy and isolation
+### Worker and browser evidence
 
-- The Worker tests cover all four combinations of private repository and tag access. Internal, unclassified and inactive repositories stay hidden. Tag consent exposes all names, including unused and hidden-only tags. Counts, assignments and search results cover only accessible repositories.
-- The read-only tool listing and OAuth discovery exclude writes. Calling a write or a confirmation tool directly fails. Agent responses use `no-store` and `noindex`. The retired host returns 410.
-- Tests check the entire Worker log for the permission matrix and a forced database error. Logs contain aggregate counters or a tool and error class. No private repository or tag content appeared.
-- An intercepted Chromium run with a synthetic analytics token enabled saw no analytics requests while viewing approval, a named connection and the policy. The keyboard checks cover returning to Connected apps, reviewing permissions and revoking access on a phone-sized screen.
+- Two accounts and multiple grants exercised public and private visibility, the full personal tag catalog, revocation and session changes. Internal, unverified and inactive repositories stayed hidden. The owner alone could inspect private assignments of a deleted tag and restore them after revocation and shutdown.
+- With default budgets, 2,300 initially untagged repositories took five previewed batches of 500, 500, 500, 500 and 300. Read-only and off releases blocked both preview applications and continuation calls. A six-minute pause required a fresh preview. Replaying a lost response recovered the same second batch. Five Activity entries covered all 2,300 assignments. Separate tests reject equal-count swaps, stale positions and inaccessible targets. Undo of 100 assignments after 10 later edits reversed 90 and reported 10 conflicts.
+- The simulated GitHub recorded no requests during tool use, approvals or recovery. The browser session, manual sync, web tags, export and account deletion still worked with MCP off. Deleting an account while off cleared all five kinds of changes, pending work, receipts and credentials immediately. A later sign-in started empty.
+- Agent and private RPC responses carry `no-store` and `noindex`. The retired host returned 410 without redirecting. Worker log checks covered credentials, private names, confirmation IDs and forced database failures. The privacy policy covers personal tags, sync freshness, client copies, temporary plans, retention and deletion.
+- At 360 px, keyboard tests covered setup, review, revocation, paging through 51 changed repositories and undo during shutdown. Intercepted browser checks covered consent, connection details, confirmation, rollback Activity, undo and privacy with analytics off and with synthetic activation. No analytics requests came from those private flows.
 
 ## Before enablement
 
-1. **Release blocker** — repeat the [PRD compatibility checks](mcp-prd.md) against an authorized, isolated development deployment with its own credentials, D1 and AuthStorage. Confirm HTTPS discovery, consent, all five tools, renewal and revocation from both clients with test identities. Local simulation does not verify the deployed OAuth callback, edge routing or provider behavior.
-2. **Release blocker** — measure deployed Worker CPU against the 10 ms Workers Free limit, especially for `get_library_summary` and `list_filters`. Use at least 5,000 synthetic repositories and include heavily tagged libraries. Confirm D1 headroom alongside sync and web usage. The [local row measurements](mcp-limits.md#library-reads) cannot establish edge CPU or account-wide capacity.
-3. After authorization and successful checks, apply the migrations through `0012_star_read_costs` or later, preserve the origin, bindings and secret, and use the [deployment procedure](deployment.md) with the read release setting. Verify discovery, the five-tool listing, the privacy disclosure and the Connected apps link before announcing access.
+1. **HTTPS blocker.** Obtain authorization for an isolated development deployment with separate credentials, D1 and AuthStorage. Repeat the [PRD checks](mcp-prd.md) with both clients and synthetic identities over HTTPS, including OAuth callbacks, all tools, renewal, revocation and both rollbacks. Verify edge routing, headers and cron delivery.
+2. **Capacity blocker.** Measure deployed CPU against the 10 ms Workers Free limit. Include summary and filters on 5,000 heavily tagged stars, maximum writes, full Activity, confirmation, undo, cleanup and account deletion. Check [D1 reads, writes and storage](mcp-limits.md#write-costs) across owners alongside ordinary web use and sync. Verify the backlog drains under sustained load. Lower limits or increase capacity and repeat if necessary.
+3. Only after the relevant checks and operator authorization, follow the [deployment guide](deployment.md). Apply migrations through `0014_agent_continuations` or later before serving this version, including off mode. Preserve the origin, secrets, D1 and AuthStorage. Build with `HOSHINO_MCP_RELEASE=read`, inspect the generated bindings and hourly trigger, then verify discovery, the five-tool listing and owner controls.
+4. Enable `write` in a separate build only after all write checks pass. Verify optional permissions start unchecked, the eleven-tool listing, one approved change, Activity and undo. Existing read grants need new consent to write. Monitor [usage and failures](monitoring.md) throughout.
 
 ## Rollback
 
-Rebuild and release the same code with `HOSHINO_MCP_RELEASE=off`. Keep D1, AuthStorage and the migrations in place. Verify that discovery, MCP, renewal and connection pages return 404 and the library still works. Local tests kept the signed-in browser session, listed stars, created and assigned a tag, synced, exported and deleted another account while access was off.
+Rebuild and release the same version with the appropriate setting. Keep migrations, bindings, the cleanup trigger and the owner's web controls intact.
 
-Disabling access pauses existing grants. Expiry continues, and account deletion still removes connections. Re-enabling restores unexpired grants without another approval. For an incident requiring permanent revocation, a flag change alone is insufficient. This rollback covers a read-only launch. Once writes ship, a rollback must also preserve history cleanup and the owner's ability to undo changes.
+- **Pause writes** with `HOSHINO_MCP_RELEASE=read`. Check that discovery omits `tags:write`, only five read tools remain, direct writes fail, and a previously opened confirmation cannot apply. Verify reads and renewal.
+- **Pause all agent access** with `HOSHINO_MCP_RELEASE=off`. Verify discovery, registration, consent, renewal, confirmation and MCP return 404. Check the signed-in library and Connected apps. Setup disappears. The owner can still see paused grants, revoke, inspect Activity and undo for 30 days.
+- **Resume** only after resolving the incident. Re-enabling restores unexpired grants without asking again. Revoke individual connections before resuming if they must stay blocked. Review Activity for requests already in flight at switch time.
+
+Expiry continues during a pause or HTTP 429. Respect `Retry-After` and `retryAt`. If a response was lost, retry the identical request and key first to recover a committed result. A five-minute preview that expired before application needs a fresh preview and key. Use the original continuation while valid. After 24 hours from the first commit, review completed batches and select only the remaining work. An unanswered 15-minute confirmation needs a new request and approval. Never silently repeat a declined request.

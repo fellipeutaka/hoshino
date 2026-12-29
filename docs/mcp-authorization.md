@@ -2,11 +2,11 @@
 
 Hoshino authorizes agents with Better Auth's OAuth provider, running as a second Better Auth instance that serves only the OAuth endpoints. Browser sign-in keeps its own instance and configuration. This document records why, what was verified and what is still missing. It covers tickets [#105](https://github.com/fellipeutaka/hoshino/issues/105), [#106](https://github.com/fellipeutaka/hoshino/issues/106) and [#107](https://github.com/fellipeutaka/hoshino/issues/107). The [authorization ADR](adr/0003-agent-authorization.md) defines the permissions.
 
-The feature defaults to off. Production builds accept `HOSHINO_MCP_RELEASE=read` for the [read-only release](mcp-release.md). The following switches apply only in development.
+The feature defaults to off. Production builds accept `HOSHINO_MCP_RELEASE=off`, `read` or `write`. See [release controls and blockers](mcp-release.md). The following switches apply only in development.
 
 | Variable | Effect of `1` |
 | --- | --- |
-| `HOSHINO_MCP` | Serves the agent endpoints, the approval page and Connected apps. |
+| `HOSHINO_MCP` | Serves agent endpoints, approval pages and setup instructions. |
 | `HOSHINO_MCP_WRITES` | Also lets users grant `tags:write` and lets agents use it. |
 
 ## Decision
@@ -47,7 +47,7 @@ A connection expires 90 days after its last renewal. Access tokens last 15 minut
 
 **We keep the 30-second retry window for renewals.** Without it, a lost response or two processes sharing one credential would look like theft and end the connection. Within the window, the old token only returns the response already issued. After it, reusing the token ends the connection. A thief gains the same tokens the client has, and the next reuse exposes the copy. Revocation still applies at once because the retry data is deleted with the grant.
 
-Registration requests, token requests and opening Activity trigger cleanup in the background, at most hourly per Worker isolate. There is no scheduled job. Access checks never depend on cleanup.
+The Worker runs cleanup hourly at minute 17 UTC even with agent access off. Registration requests, token requests and opening Activity also trigger background cleanup at most hourly per Worker isolate. Access checks never depend on cleanup. Authorization cleanup commits separately before [bounded history cleanup](mcp-limits.md#activity-and-cleanup). The table gives expiry rules. Physical erasure can take several runs.
 
 | Data | Removed |
 | --- | --- |
@@ -69,7 +69,7 @@ Account deletion removes grants, tokens, approval records, waiting requests, sav
 
 ## Connected apps
 
-Users set up, inspect and revoke connections at `/settings/connections`. The library links to it while the feature is on.
+Users set up, inspect and revoke connections at `/settings/connections`. The signed-in library and privacy policy link to it even during rollback. The page lists paused permissions separately. With agent access off, setup disappears while revocation, Activity, repository details and undo remain available.
 
 - **Session binding:** The page sends the ID of the session it shows with every request. The server answers 403 if the browser has changed session since, so one account never sees or revokes another's connections.
 - **Revocation** deletes the grant and keeps the client, because Claude Code reconnects with its earlier ID. Revoking a connection that is already gone succeeds.
@@ -85,7 +85,7 @@ These are the setup commands the page shows:
 | Codex | `codex mcp add hoshino --url <MCP URL>` | Starts on its own after adding. Later, `codex mcp login hoshino`. |
 | Claude Code | `claude mcp add --transport http --scope user hoshino <MCP URL>` | `claude mcp login hoshino`, from a terminal |
 
-The rehearsal below runs these commands except `codex mcp add`, which opens the default browser. It writes the same entry to Codex's configuration instead.
+The rehearsal below runs these commands except `codex mcp add`, which opens the default browser. It adds the URL and two [tool approvals](mcp-release.md#reproduce-locally) in a temporary Codex home.
 
 ## Why not the documented setup
 
@@ -135,9 +135,9 @@ Better Auth meets the guarantees this way, so we did not evaluate another provid
 | Last use follows accepted requests and is written at most every 15 minutes | Pass |
 | Account deletion blocks access, renewal and unredeemed codes. Signing in again restores nothing. | Pass |
 | Responses are `no-store` and `noindex`. The retired host answers 410. | Pass |
-| With the flag off, every agent path returns 404 | Pass |
+| With agent access off, discovery, OAuth, MCP and confirmations return 404 while owner recovery works | Pass |
 
-The read-only Worker bundle measured 1,258 kB gzipped in the local release rehearsal.
+See the [release rehearsal](mcp-release.md) for current compatibility evidence and launch blockers.
 
 ### Codex and Claude Code
 
@@ -155,7 +155,7 @@ Results from December 29, 2026:
 | Permissions offered in the read release | Public stars, private stars and tags | Public stars, private stars and tags |
 | Accepts a smaller grant (`stars:read` and `tags:read`) | Yes | Yes |
 | After a denial | Registers again and asks once more, then fails | Fails with `access_denied` |
-| Calls all five read tools with the granted token | Yes | Yes |
+| Calls all eleven tools including status after both browser approvals | Yes | Yes |
 | Renews after sign-out and expiry | Yes | Yes |
 | After revocation | Renewal gets `invalid_grant` and the tool is unavailable | Renewal gets `invalid_grant` and the tool is unavailable |
 | Reconnects after revocation | Yes, with a new registration | Yes, with its earlier client ID |
@@ -187,6 +187,6 @@ Codex renews the same way:
 - **Not deployed.** The checks used workerd locally, not Cloudflare's network, and no real GitHub or model account.
 - **No Client ID Metadata Documents.** Better Auth requires a transport that pins the resolved address, which `fetch` on Workers cannot do. MCP now prefers these documents over dynamic registration.
 - **Open registration.** Anyone can register a client and choose its name. Better Auth limits this to 5 per minute per IP address in production. Codex registers on every sign-in. Cleanup bounds how long unused clients stay.
-- **Cleanup needs traffic.** Without registrations, token requests or visits to Activity, expired data stays in D1. It still grants nothing and is never shown.
+- **Cleanup can fall behind.** Verify the scheduled trigger and shared D1 headroom. Expired data grants nothing and is never shown.
 - **Forgotten client IDs.** Claude Code cannot reconnect with an ID that cleanup removed. The user has to clear its Hoshino sign-in first.
 - **Failed account deletion** signs out browsers but keeps agent connections, because the account still exists.

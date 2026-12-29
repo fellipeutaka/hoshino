@@ -54,7 +54,9 @@ The application does not enable log storage or alerts here. Without stored diagn
 
 ## Count agent requests
 
-With agent access on, each authenticated request to `/mcp` logs `{"event":"mcp_request"}` with its outcome. Group by `outcome`, `scope` and `seconds` in the same way. A `throttled` request is an expected 429, not a failure. See [MCP read limits](mcp-limits.md) for the budgets and what each request costs.
+With agent access on, each authenticated request to `/mcp` logs `{"event":"mcp_request"}` with its outcome. Group by `outcome`, `scope` and `seconds` in the same way. A `throttled` request is an expected 429, not a failure. See [MCP limits](mcp-limits.md) for the budgets and what each request costs.
+
+Check the hourly scheduled event at minute 17 UTC even when agent access is off. Search for `[Agent authorization] Cleanup failed` and `[Agent history] Cleanup failed` separately. The Worker catches database errors to protect private data, so a completed event alone does not establish that both succeeded. Check D1 usage and the age and count of expired rows using aggregates only. If the backlog grows or threatens capacity, [pause writes](mcp-release.md#rollback), preserve owner recovery, restore capacity and confirm later runs drain it.
 
 ## Agreed thresholds
 

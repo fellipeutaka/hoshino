@@ -49,7 +49,9 @@ The Worker charges authorized calls to `create_tag`, `assign_tags`, `unassign_ta
 - **New tags** cost one for `create_tag`. With `createMissingTags`, reserve up to 100 distinct input strings, even if some names exist. Applying an assignment preview reserves 100. A continuation creates none.
 - **Rename and deletion requests** cost one confirmation each regardless of hidden impact. The short window matches the approval lifetime. The daily cap bounds repeated snapshots. Fixed windows allow two adjacent bursts, so up to 20 requests per connection or 30 per user could overlap for 15 minutes. Answering a request does not refund capacity.
 
-A 2,300-repository classification with one shared tag spends 500 links on the initial filter and 4,000 on four continuations. A lost response and one duplicate concurrent call bring that to 6,500 links and 3,500 repository slots. The default connection budget covers all seven calls. The repository budget leaves room to preview each of those batches as well. Check the 24-hour continuation deadline before starting a larger job.
+A 2,300-repository classification with one shared tag spends 500 links on the initial filter and 4,000 on four continuations. A lost response and one duplicate concurrent call bring that to 6,500 links and 3,500 repository slots. The default connection budget covers all seven calls. The repository budget leaves room to preview each of those batches as well.
+
+A separate [rollback test](../tests/mcp-release.ts) previewed all five batches. One continuation preview expired during shutdown. Applying it failed, and the next preview succeeded. The second batch lost its response and was replayed. In total, six previews cost 5,500 preview links. Seven applications including the expired attempt and replay reserved 7,000 links and 700 possible new tags. Both kinds of calls together used 6,500 repository slots. The default budgets covered this flow. Check the 24-hour continuation deadline before starting a larger job.
 
 ### Configure writes
 
@@ -199,7 +201,7 @@ The filter CPU run used ten previews, one application and nine continuations. A 
 
 ### Activity and cleanup
 
-The largest retained page here has 50 changes of 1,000 links each with 100 distinct tags per change. To reproduce cleanup, age the synthetic change and receipt timestamps past 30 days, restart the local Worker, open Activity and wait for the expired rows to disappear. The cleanup CPU measurements include that request and the completion check. The rows below count just the history cleanup statements. A second run used 50 one-link changes. The D1 fixture for small cleanup also included one removal, while the CPU and storage fixture included a removal for each addition.
+The largest retained page here has 50 changes of 1,000 links each with 100 distinct tags per change. The original unbounded cleanup measurements below used synthetic change and receipt timestamps aged past 30 days and a visit to Activity after a Worker restart. The cleanup CPU measurements include that request and the completion check. The rows below count just the history cleanup statements. A second run used 50 one-link changes. The D1 fixture for small cleanup also included one removal, while the CPU and storage fixture included a removal for each addition.
 
 | Operation | D1 reads | D1 writes | Local CPU ms | Net bytes |
 | --- | --: | --: | --: | --: |
@@ -207,10 +209,14 @@ The largest retained page here has 50 changes of 1,000 links each with 100 disti
 | Activity with 50 full batches | 5,199 | 0 | 72 | 0 |
 | First detail page of a full batch | 412 | 0 | 8 | 0 |
 | Undo one of those batches | 15,425 | 2,001 | 23 | −155,981 |
-| Small cleanup | 706 | 204 | ~20 | −56,662 |
-| Cleanup of 50,000 expired links | 165,392 | 55,100 | ~110 | −6,817,190 |
+| Original small cleanup | 706 | 204 | ~20 | −56,662 |
+| Original cleanup of 50,000 expired links | 165,392 | 55,100 | ~110 | −6,817,190 |
 
-**Release risk.** Expiry checks protect access immediately. Physical cleanup shares a D1 batch with authorization cleanup and needs traffic. A backlog can exceed the remaining daily allowance or interrupt both cleanups. Before public writes, verify a full page, undo and an aged backlog under deployed load. Bound or separate cleanup if it cannot drain safely. Preserve the owner's recovery window and retention cleanup during rollback.
+**Current cleanup.** The [hourly schedule](mcp-authorization.md#expiry-and-cleanup) runs through both rollbacks. Authorization commits first. A separate transaction removes expired previews, continuations, confirmation data and receipts. The final transaction considers the ten oldest expired changes, deletes up to 1,000 assignment rows and deletes only changes with no links left. This also splits a single global deletion across runs. Expired history is already inaccessible. An injected failure rolled back the history transaction while expired access tokens stayed deleted.
+
+For [#122](https://github.com/fellipeutaka/hoshino/issues/122) we repeated the 5,000-star, trial with 50 full batches. After aging the changes and receipts, we invoked the built Worker's scheduled handler 50 times in Miniflare without other requests. All 50,000 links drained. The local process averaged 3.8 ms CPU per invocation including authorization and local D1. A separate D1 probe counted 4,457 reads and 1,151 writes for the first history pass including 50 receipts. Later passes used 4,311–4,358 reads and 1,101 writes each. Totals were 217,772 reads and 55,100 writes. This trades extra reads for smaller transactions. It does not reduce the total writes. The repeated full Activity page measured 42 ms and undo 16 ms locally.
+
+**Release risk.** At one scheduled pass per hour, the ceiling is 24,000 expired links and 240 changes per day before additional traffic-triggered runs. A 50,000-link backlog like this one takes 50 hourly runs in an idle installation. Temporary state, authorization cascades and immediate account deletion have separate costs. Verify deployed CPU, cron delivery and shared D1 headroom with multiple owners, including recovery, cleanup and sync. Keep writes off until the backlog drains under sustained load.
 
 ### Why these bounds
 
