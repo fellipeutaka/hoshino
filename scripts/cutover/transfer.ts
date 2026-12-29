@@ -35,6 +35,7 @@ const d1StarColumns = [
   "github_created_at",
   "search_name",
   "search_description",
+  "visibility",
 ];
 
 const valueSchema = z.union([z.string(), z.int(), z.boolean(), z.null()]);

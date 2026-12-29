@@ -1,0 +1,30 @@
+---
+status: accepted
+---
+
+# Make agent tag changes atomic and recoverable
+
+[Authorized agents](0003-agent-authorization.md) can change hundreds of assignments without individual prompts. Hoshino will apply each batch atomically and keep a 30-day history so users can recover from a misclassification while preserving subsequent edits.
+
+## Batch changes
+
+A batch selects repositories by explicit IDs or a filter selection. Hoshino fixes the targets before writing because adding a tag to the first page of untagged repositories changes which repositories appear on the next page. The initial limit is 500 repositories per batch, pending performance testing on Workers Free and D1.
+
+For larger selections, a continuation identifier lets the agent resume work on the original IDs. Each batch rechecks permissions and commits independently. A later failure leaves earlier committed batches intact.
+
+An optional `dryRun` returns the affected count and a preview ID valid for five minutes. When given a preview ID, Hoshino rechecks permissions and the exact proposed changes. A different target set requires a new preview even if the count is unchanged.
+
+An invalid or inaccessible target rejects the whole batch without revealing protected data. Agents reuse the same `idempotencyKey` on retries so a completed write never duplicates edits or history entries. Only actual changes count toward undo.
+
+## Recovery
+
+The history identifies the connection, operation, tags and affected repositories. Only the user can undo an agent change in Hoshino during the retention period. Revoking access leaves the original 30-day window intact. Account deletion immediately removes the history. The privacy policy must disclose this retention before launch.
+
+Undo preserves later edits from the user or other agents. If someone removes and reapplies the same tag, the new assignment belongs to that later edit. Undo skips it and reports the conflict count while reversing eligible changes.
+
+| Original change | Undo |
+| --- | --- |
+| Create a tag | Delete it only if unchanged and unused. |
+| Add or remove assignments | Reverse only the actual changes that remain eligible, including within a batch. |
+| Rename a tag | Restore its previous name if still available and the rename has not been superseded. |
+| Delete a tag | Restore the tag and eligible assignments. |

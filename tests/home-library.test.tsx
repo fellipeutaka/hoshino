@@ -224,6 +224,7 @@ describe("home library", () => {
           htmlUrl: "https://github.com/ada/private",
           isStarred: true,
           isPrivate: true,
+          visibility: "private",
           isArchived: false,
           isFork: false,
           isTemplate: null,
@@ -300,6 +301,26 @@ describe("home library", () => {
       expect(screen.getByText(/complete sync/u).textContent).toBe(complete);
     }
   );
+
+  it("suggests a manual sync for unknown visibility only while a visibility filter is active", async () => {
+    await openLibrary();
+    const hint = /unknown visibility.*Sync starred repos/iu;
+    const internal = screen.getByRole("radiogroup", { name: "Internal" });
+
+    expect(screen.queryByText(hint)).toBeNull();
+
+    fireEvent.click(within(internal).getByRole("radio", { name: "Exclude" }));
+
+    await expect(screen.findByText(hint)).resolves.toBeDefined();
+
+    fireEvent.click(within(internal).getByRole("radio", { name: "Any" }));
+
+    await waitFor(() => {
+      expect(screen.queryByText(hint)).toBeNull();
+    });
+
+    expect(sync).not.toHaveBeenCalled();
+  });
 
   it("keeps search focused while typing and moves to the results on keyboard submission", async () => {
     const search = await openLibrary();

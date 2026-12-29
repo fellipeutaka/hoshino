@@ -340,6 +340,7 @@ void test("self-hosted link previews stay public even with a session and private
     repo: {
       ...githubStarredRepo.repo,
       private: true,
+      visibility: "private",
       name: "secret-project",
       full_name: "fellipeutaka/secret-project",
       html_url: "https://github.com/fellipeutaka/secret-project",
@@ -591,6 +592,81 @@ void test("a returning GitHub user keeps their tagged library on the new host", 
   assert.equal(logout.status, 200);
   await assertSignedOut(app, cookie);
   await assert.rejects(rpc.stars.list({}), { status: 401 });
+});
+
+function starWithVisibility(
+  id: number,
+  isPrivate: boolean,
+  visibility: string
+) {
+  return {
+    ...githubStarredRepo,
+    repo: {
+      ...githubStarredRepo.repo,
+      id,
+      node_id: String(id),
+      private: isPrivate,
+      visibility,
+    },
+  };
+}
+
+void test("the library filters and exports each repository's visibility as of the last sync", async (t) => {
+  const stars = [
+    starWithVisibility(1, false, "public"),
+    starWithVisibility(2, true, "private"),
+    starWithVisibility(3, true, "internal"),
+    starWithVisibility(4, true, "public"),
+  ];
+
+  const app = await startWorker(canonical, t, stars);
+  const { cookie, rpc } = await signIn(app, canonical);
+
+  async function listed(filters: Parameters<typeof rpc.stars.list>[0]) {
+    const { items } = await rpc.stars.list(filters);
+
+    return items
+      .map(({ githubRepoId }) => githubRepoId)
+      .toSorted((a, b) => a - b);
+  }
+
+  assert.deepEqual(await rpc.stars.sync(), { count: 4, partial: false });
+  const cooldown = delay(syncCooldownSeconds * 1000);
+  assert.deepEqual(await listed({}), [1, 2, 3, 4]);
+  assert.deepEqual(await listed({ isPublic: true }), [1]);
+  assert.deepEqual(await listed({ isPublic: false }), [2, 3]);
+  assert.deepEqual(await listed({ isPrivate: true }), [2]);
+  assert.deepEqual(await listed({ isInternal: true, isPrivate: false }), [3]);
+
+  // GitHub made the first repository private and the last one is unstarred.
+  stars.splice(
+    0,
+    4,
+    starWithVisibility(1, true, "private"),
+    stars[1],
+    stars[2]
+  );
+  assert.deepEqual(await listed({ isPublic: true }), [1]);
+  await cooldown;
+  await rpc.stars.sync();
+  assert.deepEqual(await listed({ isPublic: true }), []);
+  assert.deepEqual(await listed({ isPrivate: true }), [1, 2]);
+
+  const download = await app.dispatchFetch(`${canonical}/api/library/export`, {
+    headers: { cookie },
+  });
+
+  assert.equal(download.status, 200);
+  assertNoStore(download);
+  assert.partialDeepStrictEqual(await download.json(), {
+    version: 1,
+    repositories: [
+      { githubRepoId: 1, visibility: "private", isPrivate: true },
+      { githubRepoId: 2, visibility: "private", isPrivate: true },
+      { githubRepoId: 3, visibility: "internal", isPrivate: true },
+      { githubRepoId: 4, visibility: null, isPrivate: true, isStarred: false },
+    ],
+  });
 });
 
 for (const path of [

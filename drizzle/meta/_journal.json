@@ -26,8 +26,15 @@
     {
       "idx": 3,
       "version": "6",
-      "when": 1798569366406,
-      "tag": "0003_sync_outcome",
+      "when": 1798569446234,
+      "tag": "0003_star_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798569885958,
+      "tag": "0004_sync_outcome",
       "breakpoints": true
     }
   ]
