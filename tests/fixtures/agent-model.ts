@@ -103,6 +103,8 @@ function responsesReply({ tools, input }: ModelRequest) {
  * stub needs no account, so their MCP requests can be observed offline.
  */
 export async function startModel() {
+  const requests: string[] = [];
+
   const server = createServer((request, response) => {
     void (async () => {
       const body = await text(request);
@@ -113,6 +115,7 @@ export async function startModel() {
         return;
       }
 
+      requests.push(body);
       const parsed = requestSchema.parse(JSON.parse(body));
 
       const events: { type: string }[] = request.url?.includes("/messages")
@@ -134,6 +137,8 @@ export async function startModel() {
 
   return {
     url: `http://127.0.0.1:${address.port}`,
+    /** What each client sent its model, including tool results. */
+    requests,
     stop: () => {
       server.closeAllConnections();
       server.close();

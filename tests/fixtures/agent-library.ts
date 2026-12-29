@@ -2,7 +2,7 @@ import type { TestContext } from "node:test";
 
 import { signIn } from "./app-session.ts";
 import { githubResponse } from "./app-worker.ts";
-import type { GithubStar } from "./app-worker.ts";
+import type { AgentOptions, GithubStar } from "./app-worker.ts";
 import {
   firstGithub,
   githubCode,
@@ -45,11 +45,14 @@ export function starred(
  * Start a Worker whose simulated GitHub gives each account its own stars.
  * Changing the stars has no effect in Hoshino until that account syncs.
  */
-export async function startLibraryWorker(t: TestContext) {
+export async function startLibraryWorker(
+  t: TestContext,
+  options?: Omit<AgentOptions, "mcp">
+) {
   const stars = new Map<string, readonly GithubStar[]>();
   const requests: string[] = [];
 
-  const app = await startAgentWorker(t, undefined, async (request) => {
+  const app = await startAgentWorker(t, options, async (request) => {
     requests.push(request.url);
 
     const { login } = githubIdentity(request.headers.get("authorization"), "");
