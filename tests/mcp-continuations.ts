@@ -9,6 +9,7 @@ import {
   changeBatch,
   changeBatchError,
   continuationOf,
+  previewBatch,
   taggedLibrary,
 } from "./fixtures/agent-assignments.ts";
 import { starred } from "./fixtures/agent-library.ts";
@@ -630,4 +631,167 @@ void test("a continuation takes nothing that would change its selection", async 
   // A selection that fits one call has nothing to continue.
   const { progress } = await changeBatch(app, token, "assign_tags", untagged);
   assert.equal(progress, undefined);
+});
+
+void test("a large filter preview checks even the last match and starts progress only on apply", async (t) => {
+  const { app, connect, rpc, page } = await startTagWorker(
+    t,
+    ...repositories(502)
+  );
+
+  const token = await connect(manage);
+  const mine = await rpc.tags.create({ name: "Mine" });
+  const request = { ...untagged, createMissingTags: true };
+  await rpc.tags.assign({ githubRepoId: 502, tagId: mine.id });
+
+  const before = await previewBatch(app, token, "assign_tags", request);
+  assert.equal(before.matched, 500);
+  assert.deepEqual(before.preview.newTags, ["Triage"]);
+  assert.equal(before.progress, undefined);
+  assert.deepEqual(await storedSelections(app), []);
+
+  // Only the last batch differs. The first 500 and the total are identical.
+  await rpc.tags.unassign({ githubRepoId: 502, tagId: mine.id });
+  await rpc.tags.assign({ githubRepoId: 501, tagId: mine.id });
+
+  const refused = await changeBatchError(app, token, "assign_tags", {
+    previewId: before.preview.id,
+  });
+
+  assert.equal(refused.code, "preview_outdated");
+  assert.equal(await page.countChanges(), 0);
+  assert.deepEqual(await rpc.tags.list(), [mine]);
+  assert.deepEqual(await storedSelections(app), []);
+
+  const { preview } = await previewBatch(app, token, "assign_tags", request);
+  const apply = { previewId: preview.id };
+  const key = randomUUID();
+  const first = await changeBatch(app, token, "assign_tags", apply, key);
+  assert.partialDeepStrictEqual(first, {
+    matched: 500,
+    changed: 500,
+    progress: { total: 501, completed: 500, remaining: 1 },
+  });
+  assert.deepEqual(
+    await changeBatch(app, token, "assign_tags", apply, key),
+    first
+  );
+  assert.deepEqual(await storedSelections(app), [{ saved: 1 }]);
+
+  const last = await changeBatch(app, token, "assign_tags", {
+    continuation: continuationOf(first),
+  });
+
+  assert.equal(last.changed, 1);
+  const library = await taggedLibrary(rpc);
+  assert.deepEqual(library["acme/repo-501"], ["Mine"]);
+  assert.deepEqual(library["acme/repo-502"], ["Triage"]);
+  assert.equal(await page.countChanges(), 2);
+});
+
+void test("continuation previews bind exact links and advance a position only once", async (t) => {
+  const { app, connect, rpc, page } = await startTagWorker(
+    t,
+    ...repositories(1001)
+  );
+
+  const token = await connect(manage);
+  const triage = await rpc.tags.create({ name: "Triage" });
+  const first = await changeBatch(app, token, "assign_tags", untagged);
+  const next = { continuation: continuationOf(first) };
+
+  const previewNext = async () =>
+    await previewBatch(app, token, "assign_tags", next);
+
+  // The count remains 499 but a different repository would receive the tag.
+  await rpc.tags.assign({ githubRepoId: 501, tagId: triage.id });
+  const before = await previewNext();
+  assert.equal(before.changed, 499);
+  await rpc.tags.unassign({ githubRepoId: 501, tagId: triage.id });
+  await rpc.tags.assign({ githubRepoId: 502, tagId: triage.id });
+
+  const outdated = await changeBatchError(app, token, "assign_tags", {
+    previewId: before.preview.id,
+  });
+
+  assert.equal(outdated.code, "preview_outdated");
+
+  const renamed = await previewNext();
+  await rpc.tags.rename({ tagId: triage.id, name: "Sorted" });
+
+  const drift = await changeBatchError(app, token, "assign_tags", {
+    previewId: renamed.preview.id,
+  });
+
+  assert.equal(drift.code, "preview_outdated");
+
+  const second = await previewNext();
+  const competing = await previewNext();
+  assert.equal(await page.countChanges(), 1);
+  assert.equal(await countWaiting(rpc), 500);
+  const apply = { previewId: second.preview.id };
+  const key = randomUUID();
+  const result = await changeBatch(app, token, "assign_tags", apply, key);
+  assert.partialDeepStrictEqual(result, {
+    matched: 500,
+    changed: 499,
+    unchanged: 1,
+    progress: { completed: 1000, remaining: 1 },
+  });
+  assert.deepEqual(
+    await changeBatch(app, token, "assign_tags", apply, key),
+    result
+  );
+  const used = await changeBatchError(app, token, "assign_tags", apply);
+  assert.equal(used.code, "preview_not_found");
+
+  const stale = await changeBatchError(app, token, "assign_tags", {
+    previewId: competing.preview.id,
+  });
+
+  assert.equal(stale.code, "preview_outdated");
+  assert.equal(await countWaiting(rpc), 1);
+  const last = await previewNext();
+  assert.equal(last.matched, 1);
+
+  const done = await changeBatch(app, token, "assign_tags", {
+    previewId: last.preview.id,
+  });
+
+  assert.partialDeepStrictEqual(done, {
+    changed: 1,
+    progress: { completed: 1001, continuation: null },
+  });
+  assert.equal(await page.countChanges(), 3);
+  assert.equal(await countWaiting(rpc), 0);
+});
+
+void test("a preview cannot advance a continuation that moved without changing any links", async (t) => {
+  const { app, connect, rpc, page } = await startTagWorker(
+    t,
+    ...repositories(1001)
+  );
+
+  const token = await connect(manage);
+  await rpc.tags.create({ name: "Triage" });
+  const first = await changeBatch(app, token, "unassign_tags", untagged);
+  const next = { continuation: continuationOf(first) };
+  const { preview } = await previewBatch(app, token, "unassign_tags", next);
+  const second = await changeBatch(app, token, "unassign_tags", next);
+  assert.partialDeepStrictEqual(second, {
+    changed: 0,
+    progress: { remaining: 1 },
+  });
+
+  const stale = await changeBatchError(app, token, "unassign_tags", {
+    previewId: preview.id,
+  });
+
+  assert.equal(stale.code, "preview_outdated");
+  const last = await changeBatch(app, token, "unassign_tags", next);
+  assert.partialDeepStrictEqual(last, {
+    matched: 1,
+    progress: { remaining: 0 },
+  });
+  assert.equal(await page.countChanges(), 0);
 });

@@ -207,7 +207,14 @@ export async function resolveUserTags(
       const tag =
         byId.get(reference) ?? byName.get(normalizeUserTagName(reference));
 
-      return tag ? [[reference, toUserTagSummary(tag)] as const] : [];
+      return tag
+        ? [
+            [
+              reference,
+              { id: tag.id, name: tag.name, revision: tag.revision },
+            ] as const,
+          ]
+        : [];
     })
   );
 }

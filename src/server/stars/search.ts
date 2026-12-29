@@ -110,8 +110,8 @@ function selectMatches(
   id: SQLiteColumn | SQL = star.githubRepoId
 ) {
   const matches = db.select({
-    total: count(),
-    ids: sql<string>`json_group_array(${id})`,
+    total: count().as("total"),
+    ids: sql<string>`json_group_array(${id})`.as("ids"),
   });
 
   if (!tagIds?.length || includeUntagged) {
@@ -146,6 +146,30 @@ export async function findMatches(
     .parse(JSON.parse(ids))
     .toSorted(([, a], [, b]) => a - b)
     .map(([starId, githubRepoId]) => ({ starId, githubRepoId }));
+}
+
+/**
+ * Whether a selection matches exactly these repositories when the condition
+ * runs. Put it in the batch that relies on it.
+ */
+export async function matchesExactly(
+  access: LibraryAccess,
+  selection: FilterSelection,
+  expected: { starIds: string[] } | { githubRepoIds: number[] }
+) {
+  const where = await matchesSelection(access, selection);
+  const byGitHubId = "githubRepoIds" in expected;
+  const ids = byGitHubId ? expected.githubRepoIds : expected.starIds;
+
+  const matches = selectMatches(
+    access,
+    selection,
+    where,
+    byGitHubId ? star.githubRepoId : star.id
+  );
+
+  // Neither list repeats an ID, so the same number and none missing is equal.
+  return sql`(select matches.total = ${ids.length} and (select count(*) from json_each(matches.ids) where value in ${valueList(ids)}) = ${ids.length} from ${matches} as matches)`;
 }
 
 /**

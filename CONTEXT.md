@@ -20,7 +20,7 @@ Hoshino is a personal library for organizing GitHub repositories that a user has
 
 **Batch continuation**: An identifier an **agent connection** uses to resume a **batch tag change** on the original repositories with the same tags. Each completed batch has its own result and undo.
 
-**Batch preview**: The exact set of proposed changes to **tag assignments** for a **batch tag change** before the changes take effect.
+**Batch preview**: The exact repositories, **tag assignments** and proposed new **tags** that an **agent connection** can review before applying a **batch tag change**.
 
 ## Agent access
 

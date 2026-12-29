@@ -4,7 +4,7 @@ import { searchStars, starSortSchema } from "#/server/stars/search.ts";
 
 import { agentAccess } from "../access.ts";
 import { readCursor, verifyCursor, writeCursor } from "../cursor.ts";
-import { agentFiltersSchema, toFilterSelection } from "../filters.ts";
+import { agentFiltersSchema, resolveFilters } from "../filters.ts";
 import {
   describeRepository,
   repositorySchema,
@@ -41,7 +41,7 @@ export const searchStarsTool = defineTool({
   }),
   run: async ({ filters, sort, limit, mode, cursor }, connection) => {
     const access = agentAccess(connection);
-    const selection = await toFilterSelection(filters, connection);
+    const { selection } = await resolveFilters(filters, connection);
     const previous = cursor === undefined ? undefined : readCursor(cursor);
 
     const { items, total, next, syncedAt, matches } = await searchStars(

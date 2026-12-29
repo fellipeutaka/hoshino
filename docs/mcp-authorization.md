@@ -55,6 +55,7 @@ Registration requests, token requests and opening Activity trigger cleanup in th
 | Retry data, which contains the next tokens in encrypted form | After the 30-second window |
 | Clients no signed-in user ever answered | After 7 days without an authorization attempt |
 | History of agent changes and results kept for retries | 30 days after the change |
+| Batch previews | On use, changed impact or revocation, or with the next preview or cleanup after five minutes |
 | Saved selections for large changes | At completion, with the connection or during cleanup after 24 hours |
 | Requests to rename or delete a tag | 30 days after the agent asked, or with the connection |
 | The affected repositories stored with such a request | When the user answers, or at the next cleanup after it expires |

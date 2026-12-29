@@ -10,7 +10,7 @@ import { agentAccess } from "./access.ts";
 import type { AgentConnection } from "./access.ts";
 import { batchLimit } from "./assignment-plan.ts";
 import type {
-  AssignmentPlan,
+  ResolvedAssignmentPlan,
   FrozenSelection,
   SelectionBatch,
 } from "./assignment-plan.ts";
@@ -52,7 +52,7 @@ export function progressOf({
   };
 }
 
-const selectionSchema = z.object({
+export const frozenSelectionSchema = z.object({
   githubRepoIds: z.array(z.int()),
   tags: z.array(tagSchema),
 }) satisfies z.ZodType<FrozenSelection>;
@@ -96,7 +96,7 @@ export async function planNextBatch(
   tool: Tool,
   continuation: string,
   connection: AgentConnection
-): Promise<AssignmentPlan> {
+): Promise<ResolvedAssignmentPlan> {
   const [saved] = await db
     .select()
     .from(agentContinuation)
@@ -116,10 +116,10 @@ export async function planNextBatch(
 
   // Finished by an earlier call. Asking again is harmless.
   if (saved.selection === null) {
-    return { targets: [], newTags: [], batch };
+    return { targets: [], newTags: [], names: [], revisions: new Map(), batch };
   }
 
-  const { githubRepoIds, tags } = selectionSchema.parse(
+  const { githubRepoIds, tags } = frozenSelectionSchema.parse(
     JSON.parse(saved.selection)
   );
 
@@ -152,6 +152,10 @@ export async function planNextBatch(
   return {
     targets: starIds.map((starId) => ({ starId, tagIds })),
     newTags: [],
+    names: [],
+    revisions: new Map(
+      [...current.values()].map(({ id, revision }) => [id, revision])
+    ),
     batch,
   };
 }

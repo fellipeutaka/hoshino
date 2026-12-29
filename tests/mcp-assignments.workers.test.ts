@@ -1,9 +1,11 @@
+import { lt } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "#/db/index.ts";
 import {
   agentChange,
   agentContinuation,
+  agentPreview,
   agentWriteReceipt,
   oauthClient,
   oauthConsent,
@@ -326,6 +328,25 @@ describe("a continued batch that lost its access before it committed", () => {
     });
   });
 
+  it("withholds the selection total if only a later batch loses private access", async () => {
+    await db
+      .update(star)
+      .set({ isPrivate: false, visibility: "public" })
+      .where(lt(star.githubRepoId, 501));
+
+    await expect(
+      assignAfter(async () => {
+        await scopes("stars:read", "tags:read", "tags:write");
+      }, everything)
+    ).rejects.toThrow(expect.objectContaining({ code: "not_found" }));
+    await expect(batchState()).resolves.toStrictEqual({
+      links: 0,
+      changes: 0,
+      receipts: 0,
+      progress: [],
+    });
+  });
+
   it("saves nothing when the connection was revoked during the first batch", async () => {
     await expect(
       assignAfter(async () => {
@@ -338,5 +359,204 @@ describe("a continued batch that lost its access before it committed", () => {
       receipts: 0,
       progress: [],
     });
+  });
+});
+
+/** Preview a batch, then let something happen while it is being applied. */
+async function applyAfter(
+  meanwhile: () => Promise<void>,
+  selection: AssignmentsInput
+) {
+  const { preview } = await changeAssignments(
+    "assign_tags",
+    { ...selection, dryRun: true },
+    connection
+  );
+
+  return await assignAfter(meanwhile, { previewId: preview?.id });
+}
+
+async function assignmentState() {
+  return [await db.select().from(starTag), await db.select().from(userTag)];
+}
+
+describe("a preview applied while the library changes", () => {
+  beforeEach(async () => {
+    await connectOwner();
+    await db.insert(star).values({
+      id: "other",
+      userId: "owner",
+      githubRepoId: 2,
+      name: "rocket",
+      fullName: "acme/rocket",
+      ownerLogin: "acme",
+      htmlUrl: "https://github.com/acme/rocket",
+      isPrivate: false,
+      visibility: "public",
+      isFork: false,
+      isArchived: false,
+      stargazersCount: 0,
+      starredAt: now,
+    });
+    await db
+      .insert(starTag)
+      .values({ userId: "owner", starId: "other", tagId: "tag" });
+  });
+
+  const both = {
+    repositories: [{ githubRepoId: 1 }, { githubRepoId: 2 }],
+    tags: ["Reading", "Fresh"],
+    createMissingTags: true,
+  };
+
+  it.each<[string, () => Promise<void>, AssignmentsInput]>([
+    [
+      "another repository needs the tag instead",
+      async () => {
+        await db.update(starTag).set({ starId: "star" });
+      },
+      both,
+    ],
+    [
+      "one more repository needs the tag",
+      async () => {
+        await db.delete(starTag);
+      },
+      both,
+    ],
+    [
+      "the filters match another repository instead",
+      async () => {
+        await db.update(starTag).set({ starId: "star" });
+      },
+      { filters: { untagged: true }, tags: ["Fresh"], createMissingTags: true },
+    ],
+    [
+      "the filters match one more repository",
+      async () => {
+        await db.delete(starTag);
+      },
+      { filters: { untagged: true }, tags: ["Fresh"], createMissingTags: true },
+    ],
+    [
+      "someone takes the name of a new tag",
+      async () => {
+        await db.insert(userTag).values({
+          id: "theirs",
+          userId: "owner",
+          name: "Fresh",
+          normalizedName: "fresh",
+        });
+      },
+      both,
+    ],
+    [
+      "a tag is renamed",
+      async () => {
+        await db
+          .update(userTag)
+          .set({ name: "Read", normalizedName: "read", revision: 2 });
+      },
+      both,
+    ],
+    [
+      "a repository is unstarred",
+      async () => {
+        await db.update(star).set({ isStarred: false });
+      },
+      both,
+    ],
+  ])("changes nothing when %s", async (_, meanwhile, selection) => {
+    const before: unknown[] = [];
+
+    await expect(
+      applyAfter(async () => {
+        await meanwhile();
+        before.push(...(await assignmentState()));
+      }, selection)
+    ).rejects.toThrow(expect.objectContaining({ code: "preview_outdated" }));
+
+    await expect(assignmentState()).resolves.toStrictEqual(before);
+    await expect(db.select().from(agentChange)).resolves.toStrictEqual([]);
+    await expect(db.select().from(agentPreview)).resolves.toStrictEqual([]);
+    await expect(db.select().from(agentWriteReceipt)).resolves.toStrictEqual(
+      []
+    );
+  });
+
+  it("withholds preview counts when private access is withdrawn during planning", async () => {
+    const batch = db.batch.bind(db);
+
+    vi.spyOn(db, "batch").mockImplementationOnce(async (statements) => {
+      await scopes("stars:read", "tags:read", "tags:write");
+
+      return await batch(statements);
+    });
+
+    await expect(
+      changeAssignments(
+        "assign_tags",
+        { filters: { untagged: true }, tags: ["Reading"], dryRun: true },
+        connection
+      )
+    ).rejects.toThrow(expect.objectContaining({ code: "preview_outdated" }));
+
+    await expect(db.select().from(agentPreview)).resolves.toStrictEqual([]);
+  });
+
+  it("keeps the tag revision that the dry run resolved by name", async () => {
+    const batch = db.batch.bind(db);
+
+    vi.spyOn(db, "batch").mockImplementationOnce(async (statements) => {
+      await db
+        .update(userTag)
+        .set({ name: "Read", normalizedName: "read", revision: 2 });
+
+      return await batch(statements);
+    });
+
+    const { preview } = await changeAssignments(
+      "assign_tags",
+      { filters: { untagged: true }, tags: ["Reading"], dryRun: true },
+      connection
+    );
+
+    await expect(
+      changeAssignments(
+        "assign_tags",
+        { previewId: preview?.id, idempotencyKey: "apply" },
+        connection
+      )
+    ).rejects.toThrow(expect.objectContaining({ code: "preview_outdated" }));
+
+    await expect(db.select().from(agentChange)).resolves.toStrictEqual([]);
+  });
+
+  it("does not apply when it expires before it commits", async () => {
+    await expect(
+      applyAfter(async () => {
+        await db
+          .update(agentPreview)
+          .set({ createdAt: new Date(Date.now() - 5 * 60 * 1000) });
+      }, both)
+    ).rejects.toThrow(expect.objectContaining({ code: "preview_not_found" }));
+
+    await expect(db.select().from(agentChange)).resolves.toStrictEqual([]);
+  });
+
+  it("applies despite edits that do not touch it", async () => {
+    const result = await applyAfter(async () => {
+      await db.insert(userTag).values({
+        id: "unrelated",
+        userId: "owner",
+        name: "Unrelated",
+        normalizedName: "unrelated",
+      });
+      await db
+        .insert(starTag)
+        .values({ userId: "owner", starId: "star", tagId: "unrelated" });
+    }, both);
+
+    expect(result).toMatchObject({ matched: 2, changed: 2 });
   });
 });

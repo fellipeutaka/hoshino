@@ -13,6 +13,11 @@ export const retained = (createdAt: SQLiteColumn) => gt(createdAt, cutoff());
 
 export const expired = (createdAt: SQLiteColumn) => lte(createdAt, cutoff());
 
+// The database reads the time as the statement runs, so a batch that waited
+// cannot use a record too late.
+const youngerThan = (lifetime: number, createdAt: SQLiteColumn) =>
+  sql<number>`(${createdAt} > cast(unixepoch('subsec') * 1000000 as integer) - ${lifetime * 1000})`;
+
 /**
  * How long an agent can continue a large selection, counted from its first
  * batch. Long enough to resume the next day after an interruption.
@@ -20,7 +25,7 @@ export const expired = (createdAt: SQLiteColumn) => lte(createdAt, cutoff());
 export const continuationLifetime = 24 * 60 * 60 * 1000;
 
 export const continuable = (createdAt: SQLiteColumn) =>
-  sql<number>`(${createdAt} > cast(unixepoch('subsec') * 1000000 as integer) - ${continuationLifetime * 1000})`;
+  youngerThan(continuationLifetime, createdAt);
 
 export const abandoned = (createdAt: SQLiteColumn) =>
   lte(createdAt, new Date(Date.now() - continuationLifetime));
@@ -28,9 +33,17 @@ export const abandoned = (createdAt: SQLiteColumn) =>
 /** How long the owner can approve a request to change a whole tag. */
 export const confirmationLifetime = 15 * 60 * 1000;
 
-/**
- * Match requests the owner can still answer. The database reads the time as the
- * statement runs, so a batch that waited cannot approve a request too late.
- */
+/** How long an agent can apply a preview. */
+export const previewLifetime = 5 * 60 * 1000;
+
+/** Match requests the owner can still answer. */
 export const answerable = (createdAt: SQLiteColumn) =>
-  sql<number>`(${createdAt} > cast(unixepoch('subsec') * 1000000 as integer) - ${confirmationLifetime * 1000})`;
+  youngerThan(confirmationLifetime, createdAt);
+
+/** Match previews that can still be applied. */
+export const applicable = (createdAt: SQLiteColumn) =>
+  youngerThan(previewLifetime, createdAt);
+
+/** Match previews to erase. */
+export const previewExpired = (createdAt: SQLiteColumn) =>
+  lte(createdAt, new Date(Date.now() - previewLifetime));

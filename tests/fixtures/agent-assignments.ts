@@ -27,6 +27,16 @@ const resultSchema = z.strictObject({
     .optional(),
 });
 
+const previewSchema = resultSchema.extend({
+  createdTags: z.tuple([]),
+  operationId: z.null(),
+  preview: z.strictObject({
+    id: z.string(),
+    expiresAt: z.iso.datetime(),
+    newTags: z.array(z.string()),
+  }),
+});
+
 export type AssignmentTool = "assign_tags" | "unassign_tags";
 
 /** Change a selection of repositories, with a new key unless the test retries. */
@@ -63,6 +73,23 @@ export function continuationOf({
   assert.ok(progress?.continuation, "Expected more batches");
 
   return progress.continuation;
+}
+
+/** Ask what a batch would change, without changing it. */
+export async function previewBatch(
+  app: Miniflare,
+  token: string,
+  tool: AssignmentTool,
+  selection: JsonObject
+) {
+  const { isError, body } = await callTool(app, token, tool, {
+    ...selection,
+    dryRun: true,
+  });
+
+  assert.equal(isError, false, JSON.stringify(body));
+
+  return previewSchema.parse(body);
 }
 
 /** Change the tags of one repository, with a new key unless the test retries. */
