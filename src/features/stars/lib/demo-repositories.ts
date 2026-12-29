@@ -5,8 +5,9 @@ import { repositoryAttributeKeys } from "#/features/stars/schemas.ts";
 import type { StarListFilters } from "./star-list-filters.ts";
 
 // Reviewed against GET https://api.github.com/repos/{fullName}.
-// All nine were public with mirror_url: null. Only the exceptions to fork,
-// archived and is_template being false are marked below. Sponsorship uses
+// All nine had visibility: "public", private: false and mirror_url: null. Only
+// the exceptions to fork, archived and is_template being false are marked
+// below. Sponsorship uses
 // GitHub GraphQL Repository.hasSponsorshipsEnabled. A null value marks a
 // REST-only record demonstrating a partial snapshot. Tags are examples.
 export const demoReviewedOn = "December 28, 2026";
@@ -16,7 +17,9 @@ const reference = { id: "reference", name: "Reference" };
 export const exampleTags = [reference, tryNext];
 
 const publicSource = {
+  isPublic: true,
   isPrivate: false,
+  isInternal: false,
   isFork: false,
   isTemplate: false,
   isArchived: false,

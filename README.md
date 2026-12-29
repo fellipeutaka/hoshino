@@ -29,11 +29,15 @@ The top-level object has `version: 1` and three arrays. An empty library has thr
 
 | Array | Contents |
 | --- | --- |
-| `repositories` | One record per numeric GitHub repository ID (`githubRepoId`), with `name`, `fullName`, `ownerLogin`, `htmlUrl`, `description`, `language`, `stargazersCount`, `isPrivate`, `isFork`, `isTemplate`, `isArchived`, `isMirror`, `isSponsorable`, `githubCreatedAt`, `starredAt`, `syncedAt` and `isStarred`. |
+| `repositories` | One record per numeric GitHub repository ID (`githubRepoId`), with `name`, `fullName`, `ownerLogin`, `htmlUrl`, `description`, `language`, `stargazersCount`, `isPrivate`, `visibility`, `isFork`, `isTemplate`, `isArchived`, `isMirror`, `isSponsorable`, `githubCreatedAt`, `starredAt`, `syncedAt` and `isStarred`. |
 | `tags` | Each tag's string `id` and original `name`, including tags with no assignments. |
 | `assignments` | Each `githubRepoId` and `tagId` pair links a repository to a tag by its `id`. A repository may have multiple tags and a tag may belong to multiple repositories. |
 
 Dates are ISO 8601 strings in UTC. Unavailable metadata appears as `null`. An inactive record has `isStarred: false`. Hoshino retains its last known details and tag assignments in case you star it again.
+
+`visibility` is `"public"`, `"private"` or `"internal"` as GitHub explicitly reported it during the last sync that included the repository. It is `null` when the evidence was missing or contradictory, or when no sync has checked it yet. Visibility can change on GitHub between syncs.
+
+`visibility` was added to version 1 without changing the existing fields. Readers should ignore fields they don't recognize and treat a missing `visibility` in older downloads as `null`. `isPrivate` keeps its original meaning, GitHub's private flag, which is also `true` for internal repositories. If you used `isPrivate: false` to find public repositories, switch to `visibility: "public"`.
 
 </details>
 

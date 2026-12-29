@@ -10,6 +10,7 @@ import {
   inArray,
   isNull,
   max,
+  ne,
   notExists,
   or,
   sql,
@@ -19,6 +20,7 @@ import { z } from "zod";
 
 import { db } from "#/db/index.ts";
 import { star, starTag } from "#/db/schema.ts";
+import type { RepositoryVisibility } from "#/db/schema.ts";
 import { authorized } from "#/server/middleware/auth.ts";
 import { GithubRateLimitError } from "#/server/stars/github-rate-limit-error.ts";
 import { manualStarSync as productionManualStarSync } from "#/server/stars/manual-sync-adapters.ts";
@@ -168,7 +170,10 @@ const starsListInputSchema = z.object({
     .optional(),
   includeUntagged: z.boolean().optional(),
   // FR-006: filter by repository attributes. Undefined leaves a filter inactive.
+  // The visibility filters read the classification, not the isPrivate flag.
+  isPublic: z.boolean().optional(),
   isPrivate: z.boolean().optional(),
+  isInternal: z.boolean().optional(),
   isFork: z.boolean().optional(),
   isSource: z.boolean().optional(),
   isTemplate: z.boolean().optional(),
@@ -247,6 +252,14 @@ async function searchFilter(userId: string, search: string) {
   );
 }
 
+// SQL comparisons with null never match, so unknown visibility satisfies
+// neither a required nor an excluded value.
+function visibilityFilter(value: RepositoryVisibility, selected?: boolean) {
+  const compare = selected ? eq : ne;
+
+  return selected === undefined ? undefined : compare(star.visibility, value);
+}
+
 const listStarsFromDatabase: ListStars = async ({
   page = 1,
   sort = "starred",
@@ -256,7 +269,9 @@ const listStarsFromDatabase: ListStars = async ({
   languages,
   tagIds,
   includeUntagged,
+  isPublic,
   isPrivate,
+  isInternal,
   isFork,
   isSource,
   isTemplate,
@@ -302,7 +317,9 @@ const listStarsFromDatabase: ListStars = async ({
       ? inArray(star.language, selectedValues(languages))
       : undefined,
     tagFilter,
-    isPrivate === undefined ? undefined : eq(star.isPrivate, isPrivate),
+    visibilityFilter("public", isPublic),
+    visibilityFilter("private", isPrivate),
+    visibilityFilter("internal", isInternal),
     isFork === undefined ? undefined : eq(star.isFork, isFork),
     isSource === undefined ? undefined : eq(star.isFork, !isSource),
     isTemplate === undefined ? undefined : eq(star.isTemplate, isTemplate),

@@ -17,6 +17,7 @@ import {
   starsFacetsQueryOptions,
   starsListQueryOptions,
 } from "#/features/stars/queries.ts";
+import { visibilityFilterKeys } from "#/features/stars/schemas.ts";
 import type { StarSortValue } from "#/features/stars/schemas.ts";
 import { TagManagementContainer } from "#/features/tags/components/tag-management-container.tsx";
 import { userTagsQueryOptions } from "#/features/tags/queries.ts";
@@ -54,6 +55,12 @@ function hasActiveFilters(filters: StarListFilters) {
     hasAttributeFilters ||
     filters.tagFilter.tagIds.length > 0 ||
     filters.tagFilter.includeUntagged
+  );
+}
+
+function hasVisibilityFilter({ attributeFilters }: StarListFilters) {
+  return visibilityFilterKeys.some(
+    (key) => attributeFilters[key] !== undefined
   );
 }
 
@@ -261,6 +268,13 @@ export function StarList() {
           value={sort}
         />
       </ResultsBar>
+
+      {hasVisibilityFilter(filters) && (
+        <p className="text-muted-foreground text-sm">
+          Visibility filters leave out repositories with unknown visibility.
+          Sync starred repos to check them with GitHub.
+        </p>
+      )}
 
       {missingCreationDates && (
         <p className="text-muted-foreground text-sm">

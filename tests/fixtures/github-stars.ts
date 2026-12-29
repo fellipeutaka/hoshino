@@ -15,6 +15,7 @@ export const githubStarredRepo = {
     html_url: "https://github.com/fellipeutaka/hoshino",
     language: "TypeScript",
     private: false,
+    visibility: "public",
     fork: false,
     is_template: false,
     archived: false,

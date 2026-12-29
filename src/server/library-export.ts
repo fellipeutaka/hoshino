@@ -30,6 +30,7 @@ export async function downloadLibrary({ request }: { request: Request }) {
         description: star.description,
         language: star.language,
         isPrivate: star.isPrivate,
+        visibility: star.visibility,
         isFork: star.isFork,
         isTemplate: star.isTemplate,
         isArchived: star.isArchived,

@@ -44,13 +44,13 @@ Hoshino is a personal library for organizing GitHub repositories that a user has
 
 **Complete sync**: A manual sync that refreshes the starred repository list and finishes the required enrichment. Repositories missing from the refreshed list become inactive.
 
-**Partial sync**: A manual sync that updates the available facts while leaving some attributes unknown because enrichment failed. Previously active repositories missing from the refreshed list remain active.
+**Partial sync**: A manual sync that updates the available facts while leaving some attributes unknown because enrichment failed. Unknown **repository visibility** alone does not make a sync partial. Previously active repositories missing from the refreshed list remain active.
 
 ## Repository attributes
 
 **Repository attribute**: A GitHub-provided fact about a starred repository used to narrow the library: visibility, fork status, template status, archival status, source or mirror classification, or sponsorship eligibility.
 
-**Repository visibility**: GitHub's classification of a **starred repository** as public, private or internal in the **sync snapshot**. Visibility is unknown when the available information cannot establish a classification.
+**Repository visibility**: GitHub's classification of a **starred repository** as public, private or internal in the **sync snapshot**. Visibility can change on GitHub between syncs. It is unknown when GitHub's explicit value is missing, unsupported or contradicts its private flag, or when no **manual sync** has checked it yet. _Avoid_: inferring public or private from the private flag alone
 
 **Fork repository**: A starred repository GitHub identifies as a fork of another repository.
 

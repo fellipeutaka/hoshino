@@ -30,19 +30,25 @@ const config = z
   })
   .parse(JSON.parse(readFileSync(`${output}/worker.config.json`, "utf-8")));
 
+type GithubStar = typeof githubStarredRepo;
+
 function githubResponse(
   request: WorkerRequest,
-  star: typeof githubStarredRepo
+  star: GithubStar | readonly GithubStar[]
 ) {
+  const stars = [star].flat();
   const { origin, pathname } = new URL(request.url);
 
   switch (origin + pathname) {
     case "https://api.github.com/user/starred": {
-      return WorkerResponse.json([star]);
+      return WorkerResponse.json(stars);
     }
 
     case "https://api.github.com/graphql": {
-      const nodes = [{ id: star.repo.node_id, hasSponsorshipsEnabled: false }];
+      const nodes = stars.map(({ repo }) => ({
+        id: repo.node_id,
+        hasSponsorshipsEnabled: false,
+      }));
 
       return WorkerResponse.json({ data: { nodes } });
     }
@@ -55,7 +61,7 @@ function githubResponse(
 
 export function workerOptions(
   origin: string,
-  star = githubStarredRepo
+  star: GithubStar | readonly GithubStar[] = githubStarredRepo
 ): MiniflareOptions {
   const { mainModule } = config.manifest;
 
@@ -117,7 +123,7 @@ const migrationQueries = migrations.flatMap(({ queries }) => queries);
 export async function startWorker(
   origin: string,
   context: TestContext | typeof test = test,
-  star?: typeof githubStarredRepo
+  star?: GithubStar | readonly GithubStar[]
 ) {
   const app = new Miniflare(workerOptions(origin, star));
   context.after(async () => {

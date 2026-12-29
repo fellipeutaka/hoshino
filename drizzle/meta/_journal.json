@@ -22,6 +22,13 @@
       "when": 1798461694593,
       "tag": "0002_star_sort_search",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798569446234,
+      "tag": "0003_star_visibility",
+      "breakpoints": true
     }
   ]
 }

@@ -45,3 +45,10 @@ The sync button suggests the later of the two known deadlines, even if a second 
 - **When**: User selects more than one language filter (e.g. TypeScript + Python).
 - **Then**: Results include repos matching ANY of the selected languages, not just the last one selected.
 - **Rationale**: This is the exact gap in GitHub's native star filter — selecting a second language currently replaces the first instead of combining.
+
+### BR-005: Visibility requires explicit evidence
+
+- **Issue**: [#102](https://github.com/fellipeutaka/hoshino/issues/102)
+- **When**: A manual sync reads a repository, or a user filters by Public, Private or Internal.
+- **Then**: Classify visibility only when GitHub's explicit value agrees with its private flag. Otherwise keep the repository in the library with unknown visibility. Unknown visibility matches neither Only nor Exclude. Repositories imported before this rule stay unknown until the user syncs.
+- **Rationale**: GitHub sets the same private flag on private and internal repositories, and its absence is not proof of public access. The classification describes the last sync and can change on GitHub at any time. See the [filtering semantics](adr/0001-repository-attribute-filtering.md#repository-visibility).
