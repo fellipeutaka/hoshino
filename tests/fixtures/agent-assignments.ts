@@ -15,6 +15,16 @@ const resultSchema = z.strictObject({
   unchanged: z.int(),
   createdTags: z.array(z.strictObject({ id: z.string(), name: z.string() })),
   operationId: z.string().nullable(),
+  // Only for a selection that takes several batches.
+  progress: z
+    .strictObject({
+      total: z.int(),
+      completed: z.int(),
+      remaining: z.int(),
+      continuation: z.string().nullable(),
+      expiresAt: z.iso.datetime(),
+    })
+    .optional(),
 });
 
 export type AssignmentTool = "assign_tags" | "unassign_tags";
@@ -44,6 +54,15 @@ export async function changeBatchError(
   assert.equal(isError, true, JSON.stringify(body));
 
   return errorSchema.parse(body).error;
+}
+
+/** The identifier for the next batch of a selection that is not finished. */
+export function continuationOf({
+  progress,
+}: Awaited<ReturnType<typeof changeBatch>>) {
+  assert.ok(progress?.continuation, "Expected more batches");
+
+  return progress.continuation;
 }
 
 /** Change the tags of one repository, with a new key unless the test retries. */

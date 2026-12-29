@@ -22,6 +22,7 @@ import {
   agentChangeAssignment,
   agentChangeTag,
   agentConfirmation,
+  agentContinuation,
   agentWriteReceipt,
   oauthConsent,
   starTag,
@@ -29,7 +30,7 @@ import {
 } from "#/db/schema.ts";
 
 import type { AgentConnection } from "./access.ts";
-import { answerable, expired, retained } from "./retention.ts";
+import { abandoned, answerable, expired, retained } from "./retention.ts";
 import { undoAssignments } from "./undo-assignments.ts";
 
 type Change = Pick<typeof agentChange.$inferInsert, "id" | "operation"> & {
@@ -387,6 +388,7 @@ export function removeExpiredHistory() {
           not(answerable(agentConfirmation.createdAt))
         )
       ),
+    db.delete(agentContinuation).where(abandoned(agentContinuation.createdAt)),
     db.delete(agentChange).where(expired(agentChange.createdAt)),
     db.delete(agentWriteReceipt).where(expired(agentWriteReceipt.createdAt)),
   ] as const;

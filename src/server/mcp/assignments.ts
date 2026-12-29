@@ -17,8 +17,15 @@ import { insertUserTags, isTagNameConflict } from "#/server/tags/user-tag.ts";
 
 import { starsReadableNow } from "./access.ts";
 import type { AgentConnection } from "./access.ts";
-import { planAssignments } from "./assignment-plan.ts";
+import { planAssignments, selectRepositories } from "./assignment-plan.ts";
 import type { AssignmentPlan, AssignmentsInput } from "./assignment-plan.ts";
+import {
+  planNextBatch,
+  progressOf,
+  progressSchema,
+  saveProgress,
+  unavailableRepositories,
+} from "./continuations.ts";
 import { recordChange } from "./history.ts";
 import { repositoryNotFound } from "./repositories.ts";
 import { tagSchema } from "./tags.ts";
@@ -39,6 +46,9 @@ export const assignmentsOutputSchema = z.object({
     .describe(
       "Identifies this change in the user's Hoshino activity. Null when nothing changed."
     ),
+  progress: progressSchema
+    .optional()
+    .describe("Only when the filters matched more than one call can change"),
 });
 
 type Tool = "assign_tags" | "unassign_tags";
@@ -204,12 +214,21 @@ function applyPlan(
   const changeId = crypto.randomUUID();
   const matched = plan.targets.length;
   const change = sql`from ${agentChange} where ${eq(agentChange.id, changeId)}`;
+  const progress = plan.batch && saveProgress(tool, plan.batch, connection);
+
+  const reported = plan.batch
+    ? sql`, 'progress', json(${JSON.stringify(progressOf(plan.batch))})`
+    : sql``;
+
   const changed = sql`coalesce((select ${agentChange.repositoryCount} ${change}), 0)`;
 
   return {
-    guard: planHolds(connection, plan),
-    statements: changeLinks(connection, changeId, tool, plan),
-    result: sql`json_object('matched', ${matched}, 'changed', ${changed}, 'unchanged', ${matched} - ${changed}, 'createdTags', json(${JSON.stringify(plan.newTags)}), 'operationId', (select ${agentChange.id} ${change}))`,
+    guard: and(planHolds(connection, plan), progress?.guard),
+    statements: [
+      ...changeLinks(connection, changeId, tool, plan),
+      ...(progress ? [progress.statement] : []),
+    ],
+    result: sql`json_object('matched', ${matched}, 'changed', ${changed}, 'unchanged', ${matched} - ${changed}, 'createdTags', json(${JSON.stringify(plan.newTags)}), 'operationId', (select ${agentChange.id} ${change})${reported})`,
   };
 }
 
@@ -228,26 +247,58 @@ export async function changeAssignments(
   input: AssignmentsInput,
   connection: AgentConnection
 ) {
+  const { continuation } = input;
+  let planned = 0;
+  let selection: Awaited<ReturnType<typeof selectRepositories>> | undefined;
+
+  async function planBatch() {
+    if (continuation !== undefined) {
+      return await planNextBatch(tool, continuation, connection);
+    }
+
+    // A tag race can require another plan. Never select replacement targets.
+    selection ??= await selectRepositories(input, connection);
+
+    return await planAssignments(input, connection, selection);
+  }
+
   async function attempt(retries: number) {
+    const previous = planned;
+
     try {
       return await writeOnce(
         connection,
         { tool, input, output: assignmentsOutputSchema },
-        async () =>
-          applyPlan(tool, await planAssignments(input, connection), connection)
+        async () => {
+          const plan = await planBatch();
+          planned = plan.batch?.from ?? 0;
+
+          return applyPlan(tool, plan, connection);
+        }
       );
     } catch (error) {
       if (!(error instanceof Error && isOutdated(error))) {
         throw error;
       }
 
+      // Nothing was written. Planning again either works or says what is gone.
+      // Losing a batch to another call is progress and ends with the selection.
+      if (planned > previous) {
+        return await attempt(retries);
+      }
+
       if (retries > 0) {
-        // Nothing was written. Planning again either works or says what is gone.
         return await attempt(retries - 1);
       }
 
-      // Lookups still find everything, so only a permission changed.
-      throw error instanceof StaleTargetsError ? repositoryNotFound() : error;
+      if (!(error instanceof StaleTargetsError)) {
+        throw error;
+      }
+
+      // A selected repository or its permission is no longer available.
+      throw continuation === undefined
+        ? repositoryNotFound()
+        : unavailableRepositories();
     }
   }
 

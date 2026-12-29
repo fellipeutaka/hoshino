@@ -105,6 +105,13 @@ export function PrivacyPolicy() {
           while longer.
         </p>
         <p>
+          For a tag change that takes several batches, D1 saves the selected
+          GitHub repository IDs, tag IDs and names, and the agent’s progress.
+          Only that connection can resume the change, for 24 hours. Hoshino
+          erases the selection when the last batch finishes or during cleanup
+          after expiry. Revoking access erases it immediately.
+        </p>
+        <p>
           When an agent asks to rename a tag, D1 keeps the request with the
           current and proposed names and your answer. Until you answer, it also
           keeps which repositories had the tag, and a cleanup erases that list
@@ -146,8 +153,8 @@ export function PrivacyPolicy() {
           in. If prompted, sign in again and confirm. Successful deletion ends
           all sessions and removes your profile, stored credentials, active and
           inactive repositories, tags and assignments from D1. It also removes
-          agent connections and every record of agent changes immediately.
-          Signing in again starts an empty library.
+          agent connections, saved selections and every record of agent changes
+          immediately. Signing in again starts an empty library.
         </p>
         <p>
           If Hoshino can’t confirm deletion, your data may remain. You may need

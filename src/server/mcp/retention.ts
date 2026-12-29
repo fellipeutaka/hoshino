@@ -13,6 +13,18 @@ export const retained = (createdAt: SQLiteColumn) => gt(createdAt, cutoff());
 
 export const expired = (createdAt: SQLiteColumn) => lte(createdAt, cutoff());
 
+/**
+ * How long an agent can continue a large selection, counted from its first
+ * batch. Long enough to resume the next day after an interruption.
+ */
+export const continuationLifetime = 24 * 60 * 60 * 1000;
+
+export const continuable = (createdAt: SQLiteColumn) =>
+  sql<number>`(${createdAt} > cast(unixepoch('subsec') * 1000000 as integer) - ${continuationLifetime * 1000})`;
+
+export const abandoned = (createdAt: SQLiteColumn) =>
+  lte(createdAt, new Date(Date.now() - continuationLifetime));
+
 /** How long the owner can approve a request to change a whole tag. */
 export const confirmationLifetime = 15 * 60 * 1000;
 

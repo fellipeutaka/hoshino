@@ -6,7 +6,7 @@ export const unassignTags = defineTool({
   name: "unassign_tags",
   title: "Remove tags from repositories",
   description:
-    "Remove tags from up to 500 starred repositories. Select them with assignments (own tags for each), repositories or filters (same tags for all). All or nothing: one repository or tag that does not resolve changes nothing. Their other tags and the tags themselves stay. Removing a tag a repository does not have changes nothing. The user can undo this in Hoshino for 30 days.",
+    "Remove tags from up to 500 starred repositories. Select them with assignments (own tags for each), repositories or filters (same tags for all). For larger filters, use progress.continuation with a new key for each next batch. All or nothing per batch: one repository or tag that does not resolve changes nothing. Their other tags and the tags themselves stay. Removing a tag a repository does not have changes nothing. The user can undo this in Hoshino for 30 days.",
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,

@@ -10,9 +10,11 @@ status: accepted
 
 A batch selects repositories by explicit IDs or a filter selection. Hoshino fixes the targets before writing because adding a tag to the first page of untagged repositories changes which repositories appear on the next page. The initial limit is 500 repositories per batch, pending performance testing on Workers Free and D1.
 
-A filter selection for a write needs at least one filter and no blank ones. A search treats an empty selection as the whole library, but a write is more often a mistake there: an agent that drops or misreads a filter would change everything without an error. An agent that does mean everything can filter by visibility. Until continuations exist, a filter that matches more than 500 repositories is refused with the number of matches. Changing only the first 500 would leave the user with a partial result nobody asked for.
+A filter selection for a write needs at least one filter and no blank ones. A search treats an empty selection as the whole library, but a write is more often a mistake there: an agent that drops or misreads a filter would change everything without an error. An agent that does mean everything can filter by visibility.
 
-For larger selections, a continuation identifier lets the agent resume work on the original IDs. Each batch rechecks permissions and commits independently. A later failure leaves earlier committed batches intact.
+For larger filter selections, the first batch saves the ordered GitHub repository IDs, tag IDs and original tag names in D1. Its continuation belongs to the initiating connection and tool. Each batch rechecks access and commits its position, assignments, history and retry result together. Concurrent calls must still be at the position they planned. A retry with the same key recovers the recorded result. Each new key requests another batch.
+
+The first batch starts a 24-hour window to resume interrupted work. Each later batch uses the original tag IDs, so renames are safe and deleted tags stop the operation. A failed batch leaves earlier work intact and its position unchanged. The last batch erases the saved selection. Cleanup removes expired records. Revocation and account deletion cascade immediately through the connection.
 
 An optional `dryRun` returns the affected count and a preview ID valid for five minutes. When given a preview ID, Hoshino rechecks permissions and the exact proposed changes. A different target set requires a new preview even if the count is unchanged.
 
@@ -35,7 +37,7 @@ Undo preserves later edits from the user or other agents. If someone removes and
 
 An agent write commits its change, its history and the result for retries in one D1 batch. The batch fails as a whole if the connection was revoked or lost `tags:write` in the meantime.
 
-- **Planning:** Names, filters and tags to create are resolved once into exact repository IDs, links and new tags. The batch then writes that plan and checks that every repository and existing tag in it is still available. If not, nothing is written and the request is planned again.
+- **Planning:** Names, filters and tags to create are resolved once into exact repository IDs, links and new tags. The batch then writes that plan and checks that every repository and existing tag in it is still available. If the check fails, nothing is written. Retrying tag resolution preserves the original repository selection.
 - **Created tags:** At most 100 per batch, created before the links that use them. This keeps a misread request from flooding the catalog. A reference shaped like an ID is never turned into a name.
 - **Retries:** A receipt per connection and key holds a hash of the exact request and its result. Copies that arrive together compete for one receipt, so only one commits. Receipts disappear with the connection.
 - **History:** Each change describes the connection itself and names tags by ID without a foreign key, so it outlives both.

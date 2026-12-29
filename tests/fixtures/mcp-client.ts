@@ -358,6 +358,7 @@ const agentTimes = {
   ],
   agent_write_receipt: ["created_at"],
   agent_confirmation: ["created_at", "decided_at"],
+  agent_continuation: ["created_at"],
   agent_change: ["created_at", "connected_at", "undone_at"],
 };
 

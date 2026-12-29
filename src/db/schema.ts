@@ -511,6 +511,33 @@ export const agentConfirmation = sqliteTable(
   ]
 );
 
+// Selections an agent is still changing, a batch at a time. One row holds the
+// whole selection, so moving on writes one row whatever its size.
+export const agentContinuation = sqliteTable(
+  "agent_continuation",
+  {
+    id: text("id").primaryKey(),
+    // Gone with the connection, because only that connection can continue.
+    connectionId: text("connection_id")
+      .notNull()
+      .references(() => oauthConsent.id, { onDelete: "cascade" }),
+    operation: text("operation", {
+      enum: ["assign_tags", "unassign_tags"],
+    }).notNull(),
+    // JSON with the GitHub IDs and the tags, as they were at the first batch.
+    // Erased by the last batch.
+    selection: text("selection"),
+    total: integer("total").notNull(),
+    // Number of repositories processed in committed batches.
+    position: integer("position").notNull(),
+    createdAt: timestamp("created_at").notNull(),
+  },
+  (table) => [
+    index("agent_continuation_connectionId_idx").on(table.connectionId),
+    index("agent_continuation_createdAt_idx").on(table.createdAt),
+  ]
+);
+
 // What agents changed, for the owner to review and undo. Each row describes the
 // connection itself, because history outlives it.
 export const agentChange = sqliteTable(
