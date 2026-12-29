@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { failedConstraint } from "#/db/failed-constraint.ts";
@@ -91,6 +92,23 @@ export function insertUserTags(userId: string, tags: UserTagSummary[]) {
   );
 }
 
+/** Rename a tag as one more edit. Can run in a D1 batch, like the above. */
+export function updateUserTagName(
+  userId: string,
+  { id, name }: UserTagSummary,
+  condition?: SQL
+) {
+  return db
+    .update(userTag)
+    .set({
+      name,
+      normalizedName: normalizeUserTagName(name),
+      revision: sql`${userTag.revision} + 1`,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(userTag.id, id), eq(userTag.userId, userId), condition));
+}
+
 /** Find the user's tag with this name, whatever its capitalization. */
 export async function findUserTag(userId: string, name: string) {
   return await db.query.userTag.findFirst({
@@ -131,16 +149,10 @@ export const databaseUserTagStore: UserTagStore = {
 
   rename: async (userId, tagId, name) => {
     try {
-      const [tag] = await db
-        .update(userTag)
-        .set({
-          name,
-          normalizedName: normalizeUserTagName(name),
-          revision: sql`${userTag.revision} + 1`,
-          updatedAt: new Date(),
-        })
-        .where(and(eq(userTag.id, tagId), eq(userTag.userId, userId)))
-        .returning();
+      const [tag] = await updateUserTagName(userId, {
+        id: tagId,
+        name,
+      }).returning();
 
       return tag;
     } catch (error) {

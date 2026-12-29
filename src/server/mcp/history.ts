@@ -7,6 +7,7 @@ import {
   isNotNull,
   isNull,
   lt,
+  not,
   notExists,
   or,
   sql,
@@ -20,6 +21,7 @@ import {
   agentChange,
   agentChangeAssignment,
   agentChangeTag,
+  agentConfirmation,
   agentWriteReceipt,
   oauthConsent,
   starTag,
@@ -27,22 +29,31 @@ import {
 } from "#/db/schema.ts";
 
 import type { AgentConnection } from "./access.ts";
-import { expired, retained } from "./retention.ts";
+import { answerable, expired, retained } from "./retention.ts";
 import { undoAssignments } from "./undo-assignments.ts";
 
 type Change = Pick<typeof agentChange.$inferInsert, "id" | "operation"> & {
-  tags: (Pick<typeof agentChangeTag.$inferInsert, "name" | "effect"> & {
+  tags: (Pick<
+    typeof agentChangeTag.$inferInsert,
+    "name" | "previousName" | "effect"
+  > & {
     id: string;
   })[];
 };
 
 /**
  * Describe an agent's change for its owner. Put these after the statements that
- * make the change, in the same batch.
+ * make the change, in the same batch. The batch fails if the connection is gone
+ * or the condition does not hold.
  */
 export function recordChange(
-  { connectionId, clientName, userId }: AgentConnection,
-  { id, operation, tags }: Change
+  {
+    connectionId,
+    clientName,
+    userId,
+  }: Pick<AgentConnection, "connectionId" | "clientName" | "userId">,
+  { id, operation, tags }: Change,
+  condition?: SQL
 ): BatchItem<"sqlite">[] {
   return [
     db.insert(agentChange).values({
@@ -52,15 +63,16 @@ export function recordChange(
       connectedAt: sql`${db
         .select({ createdAt: oauthConsent.createdAt })
         .from(oauthConsent)
-        .where(eq(oauthConsent.id, connectionId))}`,
+        .where(and(eq(oauthConsent.id, connectionId), condition))}`,
       operation,
       createdAt: new Date(),
     }),
-    ...tags.map(({ id: tagId, name, effect }) =>
+    ...tags.map(({ id: tagId, name, previousName, effect }) =>
       db.insert(agentChangeTag).values({
         changeId: id,
         tagId,
         name,
+        previousName,
         effect,
         revision: sql`${db
           .select({ revision: userTag.revision })
@@ -151,7 +163,11 @@ export async function listChanges(
           count: repositoryCount,
           example: assignments.at(0)?.star.fullName ?? null,
         },
-        tags: tags.map(({ tagId, name }) => ({ id: tagId, name })),
+        tags: tags.map(({ tagId, name, previousName }) => ({
+          id: tagId,
+          name,
+          ...(previousName !== null && { previousName }),
+        })),
         /** Names of tags the change created. */
         createdTags: createdNames(tags),
         /** Those that undo kept, because they were edited or are in use. */
@@ -178,7 +194,9 @@ export type UndoResult =
   /** About the tag a change created. */
   | { status: "conflict"; reason: "changed" | "deleted" }
   /** Counts every repository, including private and inactive ones. */
-  | { status: "conflict"; reason: "in_use"; repositories: number };
+  | { status: "conflict"; reason: "in_use"; repositories: number }
+  /** Another tag now has the previous name of a renamed one. */
+  | { status: "conflict"; reason: "name_taken" };
 
 /** Delete the tags a change created if they are unchanged and unused. */
 function undoCreatedTags(
@@ -358,6 +376,17 @@ export async function undoChange(
 /** Erase what no read returns anymore. */
 export function removeExpiredHistory() {
   return [
+    db.delete(agentConfirmation).where(expired(agentConfirmation.createdAt)),
+    // An unanswered request needs its list of repositories only while it is open.
+    db
+      .update(agentConfirmation)
+      .set({ assignedStars: null })
+      .where(
+        and(
+          isNotNull(agentConfirmation.assignedStars),
+          not(answerable(agentConfirmation.createdAt))
+        )
+      ),
     db.delete(agentChange).where(expired(agentChange.createdAt)),
     db.delete(agentWriteReceipt).where(expired(agentWriteReceipt.createdAt)),
   ] as const;

@@ -43,5 +43,17 @@ An agent write commits its change, its history and the result for retries in one
 - **Assignments:** History lists every link that really changed and none that were already as requested. Links carry the ID of the agent change that added them, and undo removes only links that still have its ID. A removed link leaves nothing to compare, so whoever adds it again marks the earlier removal as superseded in the same batch, on the web too. Undo restores only removals without that mark.
 - **Undoing several changes:** A restored link gets back the change ID it had, and undoing an addition clears the marks it had set. Changes to the same link can therefore all be undone from newest to oldest.
 - **Expiry:** Reads ignore records older than 30 days. [Cleanup](../mcp-authorization.md#expiry-and-cleanup) erases them later, without a scheduled job.
+- **Confirmations:** A rename waits in a table of its own and enters the history only when the owner approves it. The next section explains how.
 
 Undo decides and acts in one batch, so no edit can slip between. If nothing can be reversed, nothing changes and the user can resolve the conflict and try again. Once anything is reversed, the undo is final and its counts of reversed and skipped assignments stay in Activity. We considered database triggers for detecting edits and chose explicit revisions, because nothing else in the schema relies on triggers.
+
+## How confirmation works
+
+A request stores the tag's `revision` and the exact set of repositories it was on. The link shows the owner every one of them, including private and inactive ones. Opening it changes nothing.
+
+Approving runs one D1 batch. It requires the owner, a live connection with `tags:write`, an age under 15 minutes by the database's clock, no earlier answer, the same revision and the same set of repositories. The unique index on tag names rejects a name that was taken. If anything differs, the whole batch fails and the page explains why. Browser sessions live in AuthStorage, not in D1, so the session is checked just before the batch.
+
+- **Comparing sets:** The sorted list of star IDs is compared, not a count. Swapping one repository for another needs a new request. The list is erased with the answer, or by cleanup after the request expires.
+- **What the agent learns:** Only pending, approved, declined or expired. When a request cannot be approved as things are, it stays pending until it expires. We rejected a separate status such as "impact changed", because an agent that sees no change itself would conclude that a hidden repository gained or lost the tag.
+- **Blocked is not final:** A blocked request can still be approved within its 15 minutes if the owner frees the name or restores the same assignments. An edit of the tag itself always needs a new request.
+- **Withdrawal:** Requests disappear with their connection, so revoking it or deleting the account removes them. Turning writes off blocks approval and keeps the requests.

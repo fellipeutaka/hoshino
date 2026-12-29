@@ -100,11 +100,21 @@ D1 rows on a library of 5,000 repositories, half of them tagged. Search pages ha
 | `search_stars` by one tag with 250 repositories, any page | 5,500 | 900 |
 | `search_stars` for untagged repositories, any page | 7,900 | 630 |
 | `search_stars` by tag or untagged together, any page | 13,000 | 380 |
+| `get_library_summary` | 5,000 | 1,000 |
+| `get_library_summary` with `tags:read` | 7,519: 5,000 repositories, 2,500 tag assignments and 19 to list 10 tags | 660 |
 | `list_filters` | 5,000, plus one per tag with `tags:read` | 1,000 |
 | Web app, first page | 5,100 | 980 |
 | Web app, page 100 | 7,500 | 667 |
 
 **D1 rows run out first.** A user at the daily limit uses 1% of the 100,000 daily Worker and Durable Object requests. With 5,000 repositories they could still read all of D1's daily rows. Most of these queries scan the library, so cost should shrink in proportion to its size.
+
+Agents usually call `get_library_summary` first, so it reads each repository and each tag assignment once and counts them in the Worker. With 7,500 assignments instead of 2,500, it reads 12,519 rows. These alternatives read more on the same library:
+
+| Alternative for the summary with tags | D1 rows read |
+| --- | --- |
+| Group the repositories in SQLite, which reads its sorted copy again | 5,000 more |
+| Look up the tags of each repository | 9,999 |
+| Check in SQLite that each assignment belongs to a readable repository | 10,019 |
 
 Three changes in #109 brought these numbers down:
 

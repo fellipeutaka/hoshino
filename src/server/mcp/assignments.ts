@@ -163,6 +163,7 @@ function changeLinks(
           changeId: sql<string>`${changeId}`.as("change_id"),
           tagId: sql<string>`${userTag.id}`.as("tag_id"),
           name: userTag.name,
+          previousName: sql<null>`null`.as("previous_name"),
           effect: sql<
             "created" | "none"
           >`case when ${inArray(userTag.id, valueList(newTags.map(({ id }) => id)))} then 'created' else 'none' end`.as(

@@ -228,7 +228,7 @@ function ActivityItem({
           ref={outcome}
           tabIndex={-1}
         >
-          {undo.data && describeOutcome(undo.data)}
+          {undo.data && describeOutcome(change, undo.data)}
         </output>
         {undo.error && (
           <p className="text-destructive text-sm" role="alert">

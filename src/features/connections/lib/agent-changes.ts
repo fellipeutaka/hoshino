@@ -1,5 +1,4 @@
-import { ORPCError } from "@orpc/client";
-
+import { isNotFound } from "#/features/connections/queries.ts";
 import type { AgentChange } from "#/features/connections/queries.ts";
 import type { client } from "#/lib/orpc.ts";
 
@@ -48,6 +47,15 @@ export function describeChange({
       return `Removed ${names} from ${where}`;
     }
 
+    case "rename_tag": {
+      return tags
+        .map(
+          ({ name, previousName }) =>
+            `Renamed tag “${previousName}” to “${name}”`
+        )
+        .join(", ");
+    }
+
     default: {
       return operation satisfies never;
     }
@@ -58,12 +66,19 @@ const editedSince = (count: number) =>
   `${count === 1 ? "was" : "were"} edited after the agent’s change.`;
 
 /** Say what undo did, or which later work it kept and what to do instead. */
-export function describeOutcome(result: UndoResult) {
+export function describeOutcome(
+  { operation, tags: [tag] }: AgentChange,
+  result: UndoResult
+) {
+  const isRename = operation === "rename_tag";
+
   if (result.status === "undone") {
     const { reversed, skipped } = result;
 
     if (reversed + skipped === 0) {
-      return "Undone. The tag is no longer in your library.";
+      return isRename
+        ? `Undone. The tag is called “${tag.previousName}” again.`
+        : "Undone. The tag is no longer in your library.";
     }
 
     const kept = skipped
@@ -83,11 +98,17 @@ export function describeOutcome(result: UndoResult) {
     }
 
     case "changed": {
-      return "Not undone, because this tag was edited after the agent created it. You can still delete it in your library.";
+      return isRename
+        ? "Not undone, because this tag was edited after this rename. You can still rename it in your library."
+        : "Not undone, because this tag was edited after the agent created it. You can still delete it in your library.";
     }
 
     case "deleted": {
       return "Nothing to undo, because this tag was already deleted.";
+    }
+
+    case "name_taken": {
+      return `Not undone, because another tag is now called “${tag.previousName}”. Rename or delete that tag in your library, then undo this again.`;
     }
 
     default: {
@@ -97,7 +118,7 @@ export function describeOutcome(result: UndoResult) {
 }
 
 export function describeUndoError(error: Error) {
-  return error instanceof ORPCError && error.status === 404
+  return isNotFound(error)
     ? "This change can no longer be undone. Hoshino keeps changes for 30 days."
     : "Could not undo this change. Try again.";
 }
