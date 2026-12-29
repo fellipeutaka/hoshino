@@ -457,6 +457,16 @@ describe("a preview applied while the library changes", () => {
       both,
     ],
     [
+      // It still needs the other one, so as many repositories would change.
+      "a repository gets one of its two tags",
+      async () => {
+        await db
+          .insert(starTag)
+          .values({ userId: "owner", starId: "star", tagId: "tag" });
+      },
+      both,
+    ],
+    [
       "the filters match another repository instead",
       async () => {
         await db.update(starTag).set({ starId: "star" });
