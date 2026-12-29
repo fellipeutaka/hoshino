@@ -2,29 +2,7 @@ import { useId } from "react";
 
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import type { Permission } from "#/features/connections/lib/connection-request.ts";
-
-const descriptions: Record<Permission, { label: string; details: string }> = {
-  "stars:read": {
-    label: "Public repositories",
-    details:
-      "See the public repositories you starred, with their descriptions and other details. Every connection includes this.",
-  },
-  "stars:read:private": {
-    label: "Private repositories",
-    details:
-      "See the private repositories you starred, with the same details. Internal repositories are never shared.",
-  },
-  "tags:read": {
-    label: "Read tags",
-    details:
-      "See every tag in your library, including unused tags and tags used only on repositories the agent cannot see. A tag name can reveal personal information.",
-  },
-  "tags:write": {
-    label: "Manage tags",
-    details:
-      "Create tags and change which repositories have them. This turns on Read tags, because the agent has to know the tags it manages. Renaming or deleting a tag still needs your confirmation in Hoshino.",
-  },
-};
+import { permissionDescriptions } from "#/features/connections/lib/permission-descriptions.ts";
 
 interface PermissionFieldsProps {
   offered: Permission[];
@@ -48,7 +26,7 @@ export function PermissionFields({
         What the agent can access
       </legend>
       {offered.map((permission) => {
-        const { label, details } = descriptions[permission];
+        const { label, details } = permissionDescriptions[permission];
         const field = `${id}-${permission}`;
 
         return (

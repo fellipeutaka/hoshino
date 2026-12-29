@@ -9,7 +9,8 @@ import { oauthAccessToken, oauthClient, oauthConsent } from "#/db/schema.ts";
 import { permissions, usablePermissions } from "./scopes.ts";
 import { accessTokenPrefix, hashToken, mcpResource } from "./tokens.ts";
 
-const list = z.string().transform((value, ctx) => {
+/** Read a list of scopes or resources as Better Auth stores it. */
+export const scopeListSchema = z.string().transform((value, ctx) => {
   try {
     return z.array(z.string()).parse(JSON.parse(value));
   } catch {
@@ -35,6 +36,7 @@ export const connectionSchema = z.object({
   userId: z.string(),
   clientName: z.string(),
   permissions: z.array(z.enum(permissions)),
+  lastUsedAt: z.date().nullable(),
 });
 
 /**
@@ -56,6 +58,7 @@ export async function verifyAccessToken(token: string): Promise<AuthInfo> {
       issued: oauthAccessToken.scopes,
       resources: oauthAccessToken.resources,
       expiresAt: oauthAccessToken.expiresAt,
+      lastUsedAt: oauthConsent.lastUsedAt,
     })
     .from(oauthAccessToken)
     .innerJoin(
@@ -83,13 +86,13 @@ export async function verifyAccessToken(token: string): Promise<AuthInfo> {
     invalidToken();
   }
 
-  const granted = new Set(list.parse(access.granted));
-  const resources = list.nullable().parse(access.resources) ?? [];
+  const granted = new Set(scopeListSchema.parse(access.granted));
+  const resources = scopeListSchema.nullable().parse(access.resources) ?? [];
 
   // Computed on every request, so a narrower approval or a disabled feature
   // also applies to tokens issued before the change.
   const usable = usablePermissions(
-    list.parse(access.issued).filter((scope) => granted.has(scope))
+    scopeListSchema.parse(access.issued).filter((scope) => granted.has(scope))
   );
 
   return {
@@ -103,6 +106,7 @@ export async function verifyAccessToken(token: string): Promise<AuthInfo> {
       userId: access.userId,
       clientName: access.clientName ?? "Unnamed client",
       permissions: usable,
+      lastUsedAt: access.lastUsedAt,
     } satisfies z.infer<typeof connectionSchema>,
   };
 }

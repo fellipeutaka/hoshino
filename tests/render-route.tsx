@@ -4,14 +4,14 @@ import {
   createRouter,
   RouterContextProvider,
 } from "@tanstack/react-router";
-import type { AnyRoute } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
 import type { RenderOptions } from "@testing-library/react";
 import { createElement } from "react";
+import type { ComponentType } from "react";
 
 export function renderRoute(
   path: string,
-  route: AnyRoute,
+  route: { options: { component?: ComponentType } },
   options?: RenderOptions
 ) {
   if (!route.options.component) {

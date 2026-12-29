@@ -1,0 +1,468 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { TestContext } from "node:test";
+import { setTimeout } from "node:timers/promises";
+
+import { ORPCError, safe } from "@orpc/client";
+import { Response as WorkerResponse } from "miniflare";
+import type { Miniflare, Request as WorkerRequest } from "miniflare";
+import { chromium } from "playwright-core";
+import type { Page as BrowserPage } from "playwright-core";
+
+import { signIn } from "./fixtures/app-session.ts";
+import { startWorker, workerOptions } from "./fixtures/app-worker.ts";
+import {
+  githubCode,
+  githubOAuthPayload,
+  secondGithub,
+} from "./fixtures/github-oauth.ts";
+import {
+  approve,
+  callMcp,
+  canonical,
+  connect,
+  days,
+  passTime,
+  post,
+  registerClient,
+  renew,
+  resultOf,
+  sessionOf,
+  setAgentOptions,
+  startAgentWorker,
+  tokensOf,
+} from "./fixtures/mcp-client.ts";
+
+async function openPage(app: Miniflare, code?: string) {
+  const { cookie, rpc } = await signIn(app, canonical, code);
+  const sessionId = await sessionOf(app, cookie);
+  assert.ok(sessionId);
+
+  return {
+    cookie,
+    sessionId,
+    rpc: rpc.connections,
+    list: async () => await rpc.connections.list({ sessionId }),
+  };
+}
+
+type Page = Awaited<ReturnType<typeof openPage>>;
+
+async function find(page: Page, clientName: string) {
+  const connections = await page.list();
+
+  const connection = connections.find(
+    (candidate) => candidate.clientName === clientName
+  );
+
+  assert.ok(connection, `Expected ${clientName} to be connected`);
+
+  return connection;
+}
+
+async function lastUse(page: Page, clientName: string) {
+  const { lastUsedAt } = await find(page, clientName);
+
+  return lastUsedAt?.getTime() ?? null;
+}
+
+/** Wait until the Worker has recorded a use after the given time. */
+async function usedAfter(page: Page, clientName: string, earlier: number) {
+  const deadline = Date.now() + 5000;
+
+  for (;;) {
+    // oxlint-disable-next-line no-await-in-loop -- Each attempt follows the last.
+    const recorded = await lastUse(page, clientName);
+
+    if (recorded !== null && recorded > earlier) {
+      return recorded;
+    }
+
+    assert.ok(Date.now() < deadline, "Expected a recorded use");
+    // oxlint-disable-next-line no-await-in-loop -- Pause between attempts.
+    await setTimeout(50);
+  }
+}
+
+async function assertRefused(app: Miniflare, token: string) {
+  const response = await callMcp(app, token);
+  await response.text();
+  assert.equal(response.status, 401);
+}
+
+async function assertNotRenewed(
+  app: Miniflare,
+  clientId: string,
+  token: string
+) {
+  const response = await renew(app, clientId, token);
+  await response.text();
+  assert.equal(response.status, 400);
+}
+
+async function errorStatus(call: Promise<unknown>) {
+  const { error } = await safe(call);
+  assert.ok(error instanceof ORPCError, "Expected the call to fail");
+
+  return error.status;
+}
+
+async function start(t: TestContext) {
+  const app = await startAgentWorker(t);
+
+  return { app, page: await openPage(app) };
+}
+
+void test("the owner sees each connection with its approved permissions", async (t) => {
+  const { app, page } = await start(t);
+
+  assert.deepEqual(await page.list(), []);
+
+  const before = Date.now();
+  await connect(app, page.cookie, "Laptop");
+  // Connection dates are stored in seconds.
+  await passTime(app, 5);
+  const desk = await registerClient(app, "Desk");
+  await approve(app, desk, page.cookie, "stars:read tags:read");
+
+  const connections = await page.list();
+
+  // Most recent first.
+  assert.deepEqual(
+    connections.map(({ clientName, permissions, lastUsedAt }) => ({
+      clientName,
+      permissions,
+      lastUsedAt,
+    })),
+    [
+      {
+        clientName: "Desk",
+        permissions: ["stars:read", "tags:read"],
+        lastUsedAt: null,
+      },
+      { clientName: "Laptop", permissions: ["stars:read"], lastUsedAt: null },
+    ]
+  );
+
+  for (const { connectedAt } of connections) {
+    assert.ok(connectedAt.getTime() >= before - 10_000);
+    assert.ok(connectedAt.getTime() <= Date.now());
+  }
+});
+
+void test("a page never shows or changes another account's connections", async (t) => {
+  const { app, page: personal } = await start(t);
+  const work = await openPage(app, githubCode(secondGithub));
+  const { tokens } = await connect(app, personal.cookie, "Personal agent");
+  const { id } = await find(personal, "Personal agent");
+
+  assert.deepEqual(await work.list(), []);
+
+  // The page still shows the first account, but the browser changed since.
+  const { sessionId } = personal;
+  assert.equal(await errorStatus(work.rpc.list({ sessionId })), 403);
+  assert.equal(
+    await errorStatus(work.rpc.revoke({ sessionId, connectionId: id })),
+    403
+  );
+
+  // Another account's connection looks the same as one that is already gone.
+  await work.rpc.revoke({ sessionId: work.sessionId, connectionId: id });
+  await resultOf(await callMcp(app, tokens.access_token));
+
+  // Signing in again starts another session of the same account.
+  const again = await openPage(app);
+  assert.equal(await errorStatus(again.rpc.list({ sessionId })), 403);
+  await find(again, "Personal agent");
+});
+
+void test("signing out hides connections without ending them", async (t) => {
+  const { app, page } = await start(t);
+  const { tokens } = await connect(app, page.cookie, "Laptop");
+  const { id } = await find(page, "Laptop");
+  const { cookie, sessionId } = page;
+
+  const signedOut = await post(app, "/sign-out", {}, cookie);
+  assert.equal(signedOut.status, 200);
+
+  assert.equal(await errorStatus(page.list()), 401);
+  assert.equal(
+    await errorStatus(page.rpc.revoke({ sessionId, connectionId: id })),
+    401
+  );
+  await resultOf(await callMcp(app, tokens.access_token));
+});
+
+void test("revoking one connection leaves the others working", async (t) => {
+  const { app, page } = await start(t);
+  const { sessionId } = page;
+  const lost = await connect(app, page.cookie, "Lost laptop");
+  const kept = await connect(app, page.cookie, "Desk");
+  const { id } = await find(page, "Lost laptop");
+
+  await page.rpc.revoke({ sessionId, connectionId: id });
+
+  await assertRefused(app, lost.tokens.access_token);
+  await assertNotRenewed(app, lost.clientId, lost.tokens.refresh_token);
+
+  const remaining = await page.list();
+  assert.deepEqual(
+    remaining.map(({ clientName }) => clientName),
+    ["Desk"]
+  );
+  await resultOf(await callMcp(app, kept.tokens.access_token));
+  await tokensOf(await renew(app, kept.clientId, kept.tokens.refresh_token));
+
+  // Another tab may have revoked it first.
+  await page.rpc.revoke({ sessionId, connectionId: id });
+
+  // Claude Code connects again with the client ID it already has.
+  const returned = await approve(app, lost.clientId, page.cookie);
+  await resultOf(await callMcp(app, returned.access_token));
+  await assertRefused(app, lost.tokens.access_token);
+});
+
+void test("connections that ended are not listed", async (t) => {
+  const { app, page } = await start(t);
+  await connect(app, page.cookie, "Forgotten");
+  const used = await connect(app, page.cookie, "Used");
+
+  await passTime(app, days(60));
+  await tokensOf(await renew(app, used.clientId, used.tokens.refresh_token));
+  await passTime(app, days(31));
+
+  const connections = await page.list();
+  assert.deepEqual(
+    connections.map(({ clientName }) => clientName),
+    ["Used"]
+  );
+});
+
+void test("only permissions this release honors are shown", async (t) => {
+  const app = await startAgentWorker(t, { writes: true });
+  const page = await openPage(app);
+  const clientId = await registerClient(app, "Organizer");
+  const scope = "stars:read tags:read tags:write";
+  await approve(app, clientId, page.cookie, scope);
+
+  const writer = await find(page, "Organizer");
+  assert.deepEqual(writer.permissions, scope.split(" "));
+
+  await setAgentOptions(app);
+
+  const reader = await find(page, "Organizer");
+  assert.deepEqual(reader.permissions, ["stars:read", "tags:read"]);
+});
+
+void test("last use follows accepted requests, at most every 15 minutes", async (t) => {
+  const { app, page } = await start(t);
+  const laptop = await connect(app, page.cookie, "Laptop");
+  await connect(app, page.cookie, "Desk");
+  const token = laptop.tokens.access_token;
+  const before = Date.now();
+
+  assert.equal(await lastUse(page, "Laptop"), null);
+
+  await resultOf(await callMcp(app, token));
+  const first = await usedAfter(page, "Laptop", before - 1);
+  assert.equal(await lastUse(page, "Desk"), null);
+
+  await passTime(app, 10 * 60);
+  const aged = await lastUse(page, "Laptop");
+  assert.equal(aged, first - 10 * 60 * 1000);
+
+  // Later requests do not write again until the record is 15 minutes old.
+  await Promise.all(
+    Array.from({ length: 5 }, async () => {
+      await resultOf(await callMcp(app, token));
+    })
+  );
+  await setTimeout(200);
+  assert.equal(await lastUse(page, "Laptop"), aged);
+
+  // The access token expired by now, so this request is refused.
+  await passTime(app, 6 * 60);
+  const stale = await lastUse(page, "Laptop");
+  await assertRefused(app, token);
+  await setTimeout(200);
+  assert.equal(await lastUse(page, "Laptop"), stale);
+
+  const renewed = await tokensOf(
+    await renew(app, laptop.clientId, laptop.tokens.refresh_token)
+  );
+
+  await resultOf(await callMcp(app, renewed.access_token));
+  const latest = await usedAfter(page, "Laptop", stale ?? 0);
+  assert.ok(latest >= first);
+
+  // Approving again changes the same connection, so its last use stays.
+  await approve(app, laptop.clientId, page.cookie);
+  assert.equal(await lastUse(page, "Laptop"), latest);
+});
+
+void test("connections cannot be reached while the feature is off", async (t) => {
+  const app = await startWorker(canonical, t);
+  const { rpc, sessionId } = await openPage(app);
+
+  assert.equal(await errorStatus(rpc.list({ sessionId })), 404);
+  assert.equal(
+    await errorStatus(rpc.revoke({ sessionId, connectionId: "synthetic" })),
+    404
+  );
+});
+
+void test("the page is private and carries no connection details", async (t) => {
+  const { app, page } = await start(t);
+  await connect(app, page.cookie, "Synthetic laptop");
+
+  const document = await app.dispatchFetch(
+    `${canonical}/settings/connections`,
+    { headers: { cookie: page.cookie } }
+  );
+
+  const html = await document.text();
+
+  assert.equal(document.status, 200);
+  assert.match(document.headers.get("cache-control") ?? "", /no-store/u);
+  assert.equal(document.headers.get("x-robots-tag"), "noindex");
+  assert.match(html, /<h1[^>]*>Connected apps/u);
+  assert.doesNotMatch(html, /Synthetic laptop|alice/u);
+});
+
+// Nothing listens here. The browser only ever talks to the Worker below.
+const local = "http://localhost:43117";
+
+async function openBrowser(t: TestContext, app: Miniflare, cookie: string) {
+  const browser = await chromium.launch({
+    args: ["--host-resolver-rules=MAP * ~NOTFOUND"],
+  });
+
+  t.after(async () => {
+    await browser.close();
+  });
+
+  const context = await browser.newContext({
+    hasTouch: true,
+    isMobile: true,
+    serviceWorkers: "block",
+    viewport: { width: 360, height: 740 },
+  });
+
+  await context.addCookies(
+    cookie.split("; ").map((pair) => {
+      const [name, ...value] = pair.split("=");
+
+      return { name, value: value.join("="), url: local };
+    })
+  );
+  await context.route("**/*", async (route) => {
+    const request = route.request();
+
+    if (new URL(request.url()).origin !== local) {
+      await route.abort();
+
+      return;
+    }
+
+    const response = await app.dispatchFetch(request.url(), {
+      method: request.method(),
+      headers: await request.allHeaders(),
+      body: request.postDataBuffer(),
+      redirect: "manual",
+    });
+
+    await route.fulfill({
+      status: response.status,
+      headers: Object.fromEntries(response.headers),
+      body: Buffer.from(await response.arrayBuffer()),
+    });
+  });
+
+  const page = await context.newPage();
+  page.setDefaultTimeout(10_000);
+
+  return page;
+}
+
+async function assertFits(page: BrowserPage) {
+  const { content, viewport } = await page.evaluate(() => ({
+    content: document.documentElement.scrollWidth,
+    viewport: window.innerWidth,
+  }));
+
+  assert.ok(content <= viewport, `${content}px is wider than ${viewport}px`);
+}
+
+void test("a phone and keyboard can do everything without contacting GitHub", async (t) => {
+  const contacted: string[] = [];
+
+  const github = async (request: WorkerRequest) => {
+    contacted.push(request.url);
+    await request.text();
+
+    return WorkerResponse.json(githubOAuthPayload(request.url));
+  };
+
+  const options = { mcp: true };
+  const app = await startWorker(canonical, t, undefined, github, options);
+  const { cookie: agentCookie } = await openPage(app);
+  const longName = `Agent${"-with-an-unbroken-name".repeat(6)}`;
+  await connect(app, agentCookie, "Laptop");
+  await connect(app, agentCookie, longName);
+
+  await app.setOptions(workerOptions(local, undefined, github, options));
+  const { cookie } = await signIn(app, local);
+  const page = await openBrowser(t, app, cookie);
+  const problems: string[] = [];
+  page.on("pageerror", ({ message }) => problems.push(message));
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      problems.push(message.text());
+    }
+  });
+  contacted.length = 0;
+
+  await page.goto(local);
+  await page.getByRole("link", { name: "Connected apps" }).press("Enter");
+  await page.waitForURL(`${local}/settings/connections`);
+  await page.getByRole("heading", { name: longName }).waitFor();
+  await assertFits(page);
+
+  await page.getByText(`${local}/mcp`, { exact: true }).waitFor();
+  await page.getByRole("tab", { name: "Codex" }).press("ArrowRight");
+  await page.getByText("claude mcp login hoshino").waitFor();
+  await assertFits(page);
+  await page.getByRole("tab", { name: "Claude Code" }).press("ArrowRight");
+  await page.getByText(/dynamic client registration/u).waitFor();
+
+  const revoke = page.getByRole("button", { name: `Revoke ${longName}` });
+  const box = await revoke.boundingBox();
+  assert.ok(box && box.height >= 44, "Expected a comfortable touch target");
+  await revoke.press("Enter");
+
+  const dialog = page.getByRole("alertdialog");
+  await dialog.waitFor();
+  await assertFits(page);
+  const focused = page.locator(":focus");
+  const cancelFocused = page.locator(":focus", { hasText: "Cancel" });
+  await cancelFocused.waitFor();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  assert.equal(await focused.getAttribute("aria-label"), `Revoke ${longName}`);
+
+  await page.keyboard.press("Enter");
+  await cancelFocused.waitFor();
+  await page.keyboard.press("Tab");
+  assert.equal(await focused.textContent(), "Revoke access");
+  await page.keyboard.press("Enter");
+  await page.getByText(/can no longer access your library/u).waitFor();
+  await dialog.waitFor({ state: "detached" });
+  assert.match((await focused.textContent()) ?? "", /can no longer access/u);
+
+  await page.reload();
+  await page.getByRole("heading", { name: "Laptop" }).waitFor();
+  assert.equal(await page.getByRole("heading", { name: longName }).count(), 0);
+
+  assert.deepEqual(problems, []);
+  assert.deepEqual(contacted, []);
+});

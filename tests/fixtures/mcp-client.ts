@@ -312,7 +312,7 @@ export const days = (count: number) => count * day;
 const agentTimes = {
   oauth_client: ["created_at", "updated_at", "last_connected_at"],
   oauth_approval: ["created_at", "expires_at"],
-  oauth_consent: ["created_at", "updated_at"],
+  oauth_consent: ["created_at", "updated_at", "last_used_at"],
   oauth_access_token: ["created_at", "expires_at"],
   oauth_refresh_token: [
     "created_at",

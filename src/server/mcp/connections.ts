@@ -1,5 +1,15 @@
 import { waitUntil } from "cloudflare:workers";
-import { and, eq, gt, isNotNull, isNull, lt, notExists, or } from "drizzle-orm";
+import {
+  and,
+  eq,
+  gt,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  notExists,
+  or,
+} from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { db } from "#/db/index.ts";
@@ -11,7 +21,8 @@ import {
   oauthRefreshToken,
 } from "#/db/schema.ts";
 
-const hour = 60 * 60 * 1000;
+const minute = 60 * 1000;
+const hour = 60 * minute;
 const day = 24 * hour;
 
 /** Anyone can register a client, so unanswered ones do not stay long. */
@@ -22,6 +33,12 @@ const unansweredClientLifetime = 7 * day;
  * the ID is gone, so clients a user has answered stay much longer.
  */
 const knownClientLifetime = 365 * day;
+
+/**
+ * How far behind the recorded last use can be. An active connection already
+ * writes its renewal this often, so recording use adds at most one more write.
+ */
+const lastUsePrecision = 15 * minute;
 
 const ago = (duration: number) => new Date(Date.now() - duration);
 
@@ -172,4 +189,35 @@ export async function markClientConnected(clientId: string) {
         )
       )
     );
+}
+
+/** Record that an agent used its connection, without delaying the response. */
+export function recordUse({
+  connectionId,
+  lastUsedAt,
+}: {
+  connectionId: string;
+  lastUsedAt: Date | null;
+}) {
+  const due = ago(lastUsePrecision);
+
+  if (lastUsedAt && lastUsedAt > due) {
+    return;
+  }
+
+  waitUntil(
+    db
+      .update(oauthConsent)
+      .set({ lastUsedAt: new Date() })
+      .where(
+        and(
+          eq(oauthConsent.id, connectionId),
+          // Requests that arrive together write once.
+          or(isNull(oauthConsent.lastUsedAt), lte(oauthConsent.lastUsedAt, due))
+        )
+      )
+      .catch(() => {
+        console.error("[Agent authorization] Recording last use failed");
+      })
+  );
 }
