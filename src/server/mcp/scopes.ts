@@ -1,26 +1,15 @@
 import { env } from "#/config/env.ts";
+import {
+  basePermission,
+  needs,
+  permissions,
+  requiredPermissions,
+} from "#/config/mcp-permissions.ts";
+import type { Permission } from "#/config/mcp-permissions.ts";
 
-/**
- * Permissions a user can grant to an agent connection. Each one comes after
- * the permission it needs.
- */
-export const permissions = [
-  "stars:read",
-  "stars:read:private",
-  "tags:read",
-  "tags:write",
-] as const;
+export { basePermission, permissions } from "#/config/mcp-permissions.ts";
 
-export type Permission = (typeof permissions)[number];
-
-/** The permission every connection has. Without it an agent gets nothing. */
-export const basePermission = "stars:read" satisfies Permission;
-
-const needs: Partial<Record<Permission, Permission>> = {
-  "stars:read:private": "stars:read",
-  "tags:read": "stars:read",
-  "tags:write": "tags:read",
-};
+export type { Permission } from "#/config/mcp-permissions.ts";
 
 /** Lets a connection renew its access after the browser session ends. */
 export const renewalScope = "offline_access";
@@ -53,14 +42,16 @@ export function usablePermissions(scopes: Iterable<string>) {
 export function requestedScopes(scope: string | null) {
   const asked = new Set<string>(scope?.split(" ") ?? enabledPermissions);
 
+  const enabled = new Set(enabledPermissions);
+
   for (const permission of permissions) {
-    if (!enabledPermissions.includes(permission)) {
+    if (!enabled.has(permission)) {
       asked.delete(permission);
     }
   }
 
-  if (asked.has("tags:write")) {
-    asked.add("tags:read");
+  for (const dependency of requiredPermissions(asked)) {
+    asked.add(dependency);
   }
 
   asked.add(renewalScope);

@@ -15,7 +15,7 @@ Hoshino limits reads and writes independently for each agent connection and for 
 - **JSON-RPC arrays are refused** with HTTP 400. Older protocol revisions allow up to 100 calls in one request, which would count as one.
 - **The web app and manual sync** use none of these budgets.
 
-To change the limits, export `HOSHINO_MCP_READ_LIMITS` before starting development or building. This replaces both lists. Keep both units in each list to retain both protections. Windows can last up to 86,400 seconds. An invalid value fails the build.
+To change the limits, export `HOSHINO_MCP_READ_LIMITS` before starting development or building. This replaces both lists. Keep both units in each list to retain both protections. Each unit and time window can appear only once per list. Requests and rows may share a window. Windows can last up to 86,400 seconds. An invalid value fails the build.
 
 ```sh
 export HOSHINO_MCP_READ_LIMITS='{

@@ -24,7 +24,7 @@ The feature defaults to off. Production builds accept `HOSHINO_MCP_RELEASE=off`,
 
 ## Permission rules
 
-`src/server/mcp/scopes.ts` defines these rules. The server applies them when the user approves and again on every request.
+`src/config/mcp-permissions.ts` defines dependencies shared by consent and `src/server/mcp/scopes.ts`. The server applies them when the user approves and again on every request.
 
 | Permission           | Also needs                        |
 | -------------------- | --------------------------------- |

@@ -2,6 +2,8 @@ import { readRequestBody } from "@modelcontextprotocol/server";
 import { env, exports } from "cloudflare:workers";
 import { z } from "zod";
 
+import { counterWindow, normalizeReadBudget } from "#/config/mcp-limits.ts";
+
 import type { AgentConnection } from "./access.ts";
 import type { AssignmentsInput } from "./assignment-plan.ts";
 import {
@@ -198,21 +200,14 @@ async function spend(
           seconds,
           amount: writes[unit],
         }))
-      : env.HOSHINO_MCP_READ_LIMITS[scope].map((budget) =>
-          "rows" in budget
-            ? {
-                unit: "rows",
-                limit: budget.rows,
-                seconds: budget.seconds,
-                amount: Math.min(rows, budget.rows),
-              }
-            : {
-                unit: "requests",
-                limit: budget.requests,
-                seconds: budget.seconds,
-                amount: 1,
-              }
-        );
+      : env.HOSHINO_MCP_READ_LIMITS[scope].map((entry) => {
+          const budget = normalizeReadBudget(entry);
+
+          return {
+            ...budget,
+            amount: budget.unit === "rows" ? Math.min(rows, budget.limit) : 1,
+          };
+        });
 
     const budgetsForScope = [];
 
@@ -225,8 +220,7 @@ async function spend(
         kind,
         scope,
         ...(scope === "connection" ? [connectionId] : []),
-        ...(counter.unit === "requests" ? [] : [counter.unit]),
-        counter.seconds,
+        counterWindow(counter),
       ].join(":");
 
       budgetsForScope.push({ ...counter, scope, name });

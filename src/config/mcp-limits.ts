@@ -2,14 +2,45 @@ import { z } from "zod";
 
 const seconds = z.int().positive().max(86_400);
 
+const readBudget = z.union([
+  z.strictObject({ requests: z.int().positive(), seconds }),
+  z.strictObject({ rows: z.int().positive(), seconds }),
+]);
+
+/** Preserve the operator format and use the same units as write counters. */
+export function normalizeReadBudget(entry: z.infer<typeof readBudget>) {
+  return "rows" in entry
+    ? { unit: "rows" as const, limit: entry.rows, seconds: entry.seconds }
+    : {
+        unit: "requests" as const,
+        limit: entry.requests,
+        seconds: entry.seconds,
+      };
+}
+
+interface CounterWindow {
+  unit: string;
+  seconds: number;
+}
+
+/** Request counters predate the other units and have no unit prefix. */
+export function counterWindow({ unit, seconds: duration }: CounterWindow) {
+  return unit === "requests" ? String(duration) : `${unit}:${duration}`;
+}
+
+function uniqueWindows(entries: CounterWindow[]) {
+  return new Set(entries.map(counterWindow)).size === entries.length;
+}
+
+const duplicateWindow = "Use each unit and window only once per scope.";
+
 const budgets = z
-  .array(
-    z.union([
-      z.strictObject({ requests: z.int().positive(), seconds }),
-      z.strictObject({ rows: z.int().positive(), seconds }),
-    ])
-  )
-  .nonempty();
+  .array(readBudget)
+  .nonempty()
+  .refine(
+    (entries) => uniqueWindows(entries.map(normalizeReadBudget)),
+    duplicateWindow
+  );
 
 /**
  * What one connection may use, and what all of a user's connections share.
@@ -54,13 +85,7 @@ const writeBudgets = z
     })
   )
   .nonempty()
-  .refine(
-    (entries) =>
-      new Set(
-        entries.map(({ unit, seconds: duration }) => `${unit}:${duration}`)
-      ).size === entries.length,
-    "Use each unit and window only once per scope."
-  );
+  .refine(uniqueWindows, duplicateWindow);
 
 export const writeLimitsSchema = z.strictObject({
   connection: writeBudgets,

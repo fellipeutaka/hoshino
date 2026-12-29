@@ -1,27 +1,27 @@
+import {
+  basePermission,
+  requiredPermissions,
+} from "#/config/mcp-permissions.ts";
+import type { Permission } from "#/config/mcp-permissions.ts";
 import { authClient } from "#/lib/auth-client.ts";
-import type { client } from "#/lib/orpc.ts";
 
-export type Permission = Awaited<
-  ReturnType<typeof client.connections.describeRequest>
->["permissions"][number];
+export { basePermission } from "#/config/mcp-permissions.ts";
 
-/** The permission every connection includes. */
-export const basePermission = "stars:read" satisfies Permission;
+export type { Permission } from "#/config/mcp-permissions.ts";
 
-/**
- * Turn the user's choices into the permissions to approve. The server refuses
- * a combination that does not hold together.
- */
+/** Show mandatory and implied permissions as checked and locked. */
 export function permissionsToGrant(
   offered: Permission[],
   chosen: ReadonlySet<Permission>
 ) {
-  return offered.filter(
-    (permission) =>
-      permission === basePermission ||
-      chosen.has(permission) ||
-      (permission === "tags:read" && chosen.has("tags:write"))
+  const fixed = requiredPermissions(chosen);
+  fixed.add(basePermission);
+
+  const granted = offered.filter(
+    (permission) => fixed.has(permission) || chosen.has(permission)
   );
+
+  return { fixed, granted };
 }
 
 /** The signed request in the address bar, exactly as the server sent it. */
