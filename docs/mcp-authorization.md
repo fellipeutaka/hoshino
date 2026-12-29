@@ -1,12 +1,12 @@
 # MCP authorization
 
-Hoshino authorizes agents with Better Auth's OAuth provider, running as a second Better Auth instance that serves only the OAuth endpoints. Browser sign-in keeps its own instance and configuration. This document records why, what was verified and what is still missing. It covers tickets [#105](https://github.com/fellipeutaka/hoshino/issues/105) and [#106](https://github.com/fellipeutaka/hoshino/issues/106). The [authorization ADR](adr/0003-agent-authorization.md) defines the permissions.
+Hoshino authorizes agents with Better Auth's OAuth provider, running as a second Better Auth instance that serves only the OAuth endpoints. Browser sign-in keeps its own instance and configuration. This document records why, what was verified and what is still missing. It covers tickets [#105](https://github.com/fellipeutaka/hoshino/issues/105), [#106](https://github.com/fellipeutaka/hoshino/issues/106) and [#107](https://github.com/fellipeutaka/hoshino/issues/107). The [authorization ADR](adr/0003-agent-authorization.md) defines the permissions.
 
 The feature is off. `cloudflare.config.ts` never binds these variables in a production build.
 
 | Variable | Effect of `1` |
 | --- | --- |
-| `HOSHINO_MCP` | Serves the agent endpoints and the approval page. |
+| `HOSHINO_MCP` | Serves the agent endpoints, the approval page and Connected apps. |
 | `HOSHINO_MCP_WRITES` | Also lets users grant `tags:write` and lets agents use it. |
 
 ## Decision
@@ -60,6 +60,24 @@ The last rule is long because Claude Code keeps its client ID after losing acces
 
 Account deletion removes grants, tokens and approval records in D1 and unredeemed codes in AuthStorage.
 
+## Connected apps
+
+Users set up, inspect and revoke connections at `/settings/connections`. The library links to it while the feature is on.
+
+- **Session binding:** The page sends the ID of the session it shows with every request. The server answers 403 if the browser has changed session since, so one account never sees or revokes another's connections.
+- **Revocation** deletes the grant and keeps the client, because Claude Code reconnects with its earlier ID. Revoking a connection that is already gone succeeds.
+- **Last use** is the time of the last request `/mcp` accepted. It is written in the background, at most every 15 minutes per connection, so it can be that far behind. An active client already writes a renewal that often. Renewing alone does not count as use, and neither does a refused request.
+- **No GitHub requests:** The page reads only Hoshino's own data and never starts a sync.
+
+These are the setup commands the page shows:
+
+| Client | Add the server | Sign in |
+| --- | --- | --- |
+| Codex | `codex mcp add hoshino --url <MCP URL>` | Starts on its own after adding. Later, `codex mcp login hoshino`. |
+| Claude Code | `claude mcp add --transport http --scope user hoshino <MCP URL>` | `claude mcp login hoshino`, from a terminal |
+
+The rehearsal below runs these commands except `codex mcp add`, which opens the default browser. It writes the same entry to Codex's configuration instead.
+
 ## Why not the documented setup
 
 The provider refuses to start with secondary storage unless `session.storeSessionInDatabase` is on. We ran Hoshino's existing sign-in, storage and account deletion suites with that option on the existing auth instance. The numbers are D1 queries per request.
@@ -86,7 +104,7 @@ Better Auth meets the guarantees this way, so we did not evaluate another provid
 
 ## What was verified
 
-`pnpm run test:mcp` runs the built Worker in Miniflare with migrated, isolated D1, SQLite-backed AuthStorage and a simulated GitHub.
+`pnpm run test:mcp` and `pnpm run test:connections` run the built Worker in Miniflare with migrated, isolated D1, SQLite-backed AuthStorage and a simulated GitHub.
 
 | Guarantee | Result |
 | --- | --- |
@@ -103,6 +121,9 @@ Better Auth meets the guarantees this way, so we did not evaluate another provid
 | Agent tokens do not open the web API | Pass |
 | Access and renewal continue after browser sign-out | Pass |
 | Revocation blocks the next request and renewal without affecting another client, including when they race | Pass |
+| Connected apps lists and revokes only the connections of the session it shows | Pass |
+| Connected apps works by keyboard at phone width and sends nothing to GitHub | Pass |
+| Last use follows accepted requests and is written at most every 15 minutes | Pass |
 | Account deletion blocks access, renewal and unredeemed codes. Signing in again restores nothing. | Pass |
 | Responses are `no-store` and `noindex`. The retired host answers 410. | Pass |
 | With the flag off, every agent path returns 404 | Pass |
@@ -161,4 +182,4 @@ Codex renews the same way:
 - **Forgotten client IDs.** Claude Code cannot reconnect with an ID that cleanup removed. The user has to clear its Hoshino sign-in first.
 - **Extra metadata.** Discovery names an introspection endpoint that Hoshino does not serve.
 - **Failed account deletion** signs out browsers but keeps agent connections, because the account still exists.
-- **Provisional surface.** `get_connection` is a placeholder outside the planned tools, and users cannot see or end connections in Hoshino yet.
+- **Provisional surface.** `get_connection` is a placeholder outside the planned tools.

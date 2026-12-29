@@ -12,6 +12,7 @@ import { DemoLibrary } from "#/features/stars/components/demo-library.tsx";
 import { StarList } from "#/features/stars/components/star-list.tsx";
 import { SyncButton } from "#/features/stars/components/sync-button.tsx";
 import { starsSyncMutationOptions } from "#/features/stars/queries.ts";
+import { documentHasAgentAccess } from "#/lib/agent-access.ts";
 import { pageMetadata, publicOrigin } from "#/lib/page-metadata.ts";
 
 export const Route = createFileRoute("/")({
@@ -73,6 +74,17 @@ function Home() {
           >
             Privacy policy
           </Link>
+          {verifiedUser && documentHasAgentAccess() && (
+            <Link
+              className={buttonVariants({
+                className: "min-h-11",
+                variant: "link",
+              })}
+              to="/settings/connections"
+            >
+              Connected apps
+            </Link>
+          )}
           {isPending && (
             <output className="text-muted-foreground py-3 text-sm">
               Checking your session…

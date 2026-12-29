@@ -29,13 +29,6 @@ export function currentRequest() {
   return window.location.search.slice(1);
 }
 
-export function signInToReview() {
-  void authClient.signIn.social({
-    provider: "github",
-    callbackURL: window.location.href,
-  });
-}
-
 /** Answer the request. Better Auth's client then returns to the agent. */
 export async function answerConnectionRequest(answer: {
   /** The approved permissions, or null to decline. */

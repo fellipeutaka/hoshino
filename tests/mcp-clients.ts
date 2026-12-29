@@ -259,13 +259,21 @@ url = "${origin}/mcp"
     command: "claude",
     // Claude Code only signs in from a terminal.
     terminal: ["python3", path.resolve("tests/fixtures/terminal.py"), "claude"],
+    // The command Connected apps shows.
     prepare({ home, origin }) {
-      writeFileSync(
-        path.join(home, "claude", ".claude.json"),
-        JSON.stringify({
-          mcpServers: { hoshino: { type: "http", url: `${origin}/mcp` } },
-        })
-      );
+      const command = `mcp add --transport http --scope user hoshino ${origin}/mcp`;
+
+      const added = spawnSync("claude", command.split(" "), {
+        cwd: path.join(home, "work"),
+        encoding: "utf-8",
+        env: {
+          PATH: `${path.join(home, "bin")}:${process.env.PATH}`,
+          HOME: home,
+          CLAUDE_CONFIG_DIR: path.join(home, "claude"),
+        },
+      });
+
+      assert.equal(added.status, 0, added.stderr);
     },
     call: [
       "-p",
@@ -442,26 +450,16 @@ for (const { command, terminal, prepare, call } of clients) {
       await page.getByRole("button", { name: "Sign in with GitHub" }).click();
       await page.getByRole("button", { name: /Sign out/u }).waitFor();
 
-      const revoked = await page.evaluate(async () => {
-        const list = await fetch("/api/auth/oauth2/get-consents");
-        const connections: { id: string }[] = await list.json();
-
-        const statuses = await Promise.all(
-          connections.map(async ({ id }) => {
-            const response = await fetch("/api/auth/oauth2/delete-consent", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ id }),
-            });
-
-            return response.status;
-          })
-        );
-
-        return statuses;
-      });
-
-      assert.deepEqual(revoked, [200]);
+      // Revoke as the owner does. The page also shows that the agent was used.
+      await page.goto(`${origin}/settings/connections`);
+      const revoke = page.getByRole("button", { name: /^Revoke /u });
+      await revoke.waitFor();
+      t.diagnostic(`  ${await revoke.getAttribute("aria-label")}`);
+      assert.equal(await page.getByText("Not used yet").count(), 0);
+      await revoke.click();
+      await page.getByRole("button", { name: "Revoke access" }).click();
+      await page.getByText(/can no longer access your library/u).waitFor();
+      await page.getByText("No agents connected").waitFor();
 
       const blocked = await traced(
         "tool call after revocation",

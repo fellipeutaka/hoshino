@@ -355,6 +355,9 @@ export const oauthConsent = sqliteTable(
     scopes: text("scopes").notNull(),
     createdAt: timestamp("created_at").notNull(),
     updatedAt: timestamp("updated_at").notNull(),
+    // Hoshino's own column: when the agent last used the connection, up to 15
+    // minutes behind. Null until its first request.
+    lastUsedAt: timestamp("last_used_at"),
   },
   (table) => [
     // The parent key of every token. Deleting the grant deletes its tokens, and

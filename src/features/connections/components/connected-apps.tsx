@@ -1,0 +1,89 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowLeftIcon, LogInIcon } from "lucide-react";
+
+import { Button, buttonVariants } from "#/components/ui/button.tsx";
+import { SessionCheckError } from "#/features/auth/components/session-check-error.tsx";
+import { useSession } from "#/features/auth/hooks/use-session.ts";
+import { signInAndReturn } from "#/features/auth/lib/session.ts";
+
+import { ConnectionList } from "./connection-list.tsx";
+import { SetupInstructions } from "./setup-instructions.tsx";
+
+export function ConnectedApps({ endpoint }: { endpoint: string }) {
+  const { user, retainedUserId, sessionId, isPending, retry } = useSession();
+
+  const checking = isPending && (
+    <output className="text-muted-foreground">Checking your session…</output>
+  );
+
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-10 px-4 py-6 sm:px-6 lg:py-10">
+      <header className="flex flex-col items-start gap-3 border-b pb-6">
+        <Link
+          className={buttonVariants({
+            className: "-ml-2.5 min-h-11",
+            variant: "link",
+          })}
+          to="/"
+        >
+          <ArrowLeftIcon aria-hidden="true" data-icon="inline-start" />
+          Back to your library
+        </Link>
+        <h1 className="text-3xl font-semibold tracking-tight">
+          Connected apps
+        </h1>
+        <p className="max-w-prose">
+          Let an agent search the repositories you starred, and choose what each
+          one can access.
+        </p>
+      </header>
+      {!isPending && retry && <SessionCheckError retry={retry} />}
+      {!retainedUserId && checking}
+      {!isPending && !retry && !user && (
+        <div className="flex flex-col items-start gap-4">
+          <p>Sign in to connect an agent or manage your connections.</p>
+          <Button
+            className="min-h-11"
+            onClick={signInAndReturn}
+            size="lg"
+            type="button"
+          >
+            <LogInIcon aria-hidden="true" data-icon="inline-start" />
+            Sign in with GitHub
+          </Button>
+        </div>
+      )}
+      {/* Setup shows nothing private, so it stays while the session is checked. */}
+      {retainedUserId && (
+        <>
+          <section className="space-y-4">
+            <h2 className="text-xl font-semibold tracking-tight">
+              Connect an agent
+            </h2>
+            <SetupInstructions endpoint={endpoint} />
+          </section>
+          <section className="space-y-4">
+            <h2 className="text-xl font-semibold tracking-tight">
+              Your connections
+            </h2>
+            <div className="max-w-prose space-y-2">
+              <p>
+                Signing out of Hoshino does not disconnect an agent. Revoke its
+                access here instead. An agent also loses access after 90 days
+                without use.
+              </p>
+              <p className="text-muted-foreground text-sm">
+                Clients choose their own names. Last use can be up to 15 minutes
+                behind.
+              </p>
+            </div>
+            {checking}
+            {!isPending && user && sessionId && (
+              <ConnectionList key={sessionId} sessionId={sessionId} />
+            )}
+          </section>
+        </>
+      )}
+    </main>
+  );
+}

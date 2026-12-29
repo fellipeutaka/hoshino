@@ -1,12 +1,14 @@
 import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { ORPCError } from "@orpc/server";
-import { eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { env } from "#/config/env.ts";
 import { db } from "#/db/index.ts";
-import { oauthClient } from "#/db/schema.ts";
-import { enabledPermissions } from "#/server/mcp/scopes.ts";
+import { oauthClient, oauthConsent } from "#/db/schema.ts";
+import { scopeListSchema } from "#/server/mcp/access.ts";
+import { connectionEnded } from "#/server/mcp/connections.ts";
+import { enabledPermissions, usablePermissions } from "#/server/mcp/scopes.ts";
 import { authorized } from "#/server/middleware/auth.ts";
 
 /** Describe a signed connection request for the user who will answer it. */
@@ -45,4 +47,72 @@ export const describeRequest = authorized
     };
   });
 
-export default { describeRequest };
+const pageSchema = z.object({
+  /** The session whose connections the page shows. */
+  sessionId: z.string(),
+});
+
+/** Refuse a page left open while another tab changed the session. */
+function assertCurrentPage(
+  { sessionId }: z.infer<typeof pageSchema>,
+  session: { id: string }
+) {
+  if (env.HOSHINO_MCP !== "1") {
+    throw new ORPCError("NOT_FOUND");
+  }
+
+  if (sessionId !== session.id) {
+    throw new ORPCError("FORBIDDEN");
+  }
+}
+
+/** List the user's live connections, most recent first. */
+export const list = authorized
+  .input(pageSchema)
+  .handler(async ({ context, input }) => {
+    assertCurrentPage(input, context.session);
+
+    const connections = await db
+      .select({
+        id: oauthConsent.id,
+        clientName: oauthClient.name,
+        granted: oauthConsent.scopes,
+        connectedAt: oauthConsent.createdAt,
+        lastUsedAt: oauthConsent.lastUsedAt,
+      })
+      .from(oauthConsent)
+      .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId))
+      .where(
+        // Ended connections stay stored until the next cleanup.
+        and(
+          eq(oauthConsent.userId, context.user.id),
+          sql`not ${connectionEnded()}`
+        )
+      )
+      .orderBy(desc(oauthConsent.createdAt), desc(oauthConsent.id));
+
+    return connections.map(({ granted, clientName, ...connection }) => ({
+      ...connection,
+      clientName: clientName ?? "Unnamed client",
+      permissions: usablePermissions(scopeListSchema.parse(granted)),
+    }));
+  });
+
+/** End a connection, unless it is already gone. Its tokens go with it. */
+export const revoke = authorized
+  .input(pageSchema.extend({ connectionId: z.string() }))
+  .handler(async ({ context, input }) => {
+    assertCurrentPage(input, context.session);
+
+    // Keep the client: Claude Code reconnects with the ID it already has.
+    await db
+      .delete(oauthConsent)
+      .where(
+        and(
+          eq(oauthConsent.id, input.connectionId),
+          eq(oauthConsent.userId, context.user.id)
+        )
+      );
+  });
+
+export default { describeRequest, list, revoke };

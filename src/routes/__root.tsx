@@ -9,6 +9,7 @@ import {
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 
 import { Toaster } from "#/components/ui/toast.tsx";
+import { agentAccessEnabled } from "#/lib/agent-access.ts";
 
 import appCss from "../styles.css?url";
 
@@ -60,7 +61,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html data-agent-access={agentAccessEnabled() ? "1" : undefined} lang="en">
       <head>
         <HeadContent />
       </head>

@@ -7,6 +7,7 @@ import {
 } from "@modelcontextprotocol/server";
 
 import { connectionSchema, verifyAccessToken } from "./access.ts";
+import { recordUse } from "./connections.ts";
 import { basePermission } from "./scopes.ts";
 import { mcpResource } from "./tokens.ts";
 import { tools } from "./tools/index.ts";
@@ -41,7 +42,11 @@ export async function mcpResponse(request: Request) {
 
   const authInfo = await authenticate(request);
 
-  return authInfo instanceof Response
-    ? authInfo
-    : await handler.fetch(request, { authInfo });
+  if (authInfo instanceof Response) {
+    return authInfo;
+  }
+
+  recordUse(connectionSchema.parse(authInfo.extra));
+
+  return await handler.fetch(request, { authInfo });
 }
