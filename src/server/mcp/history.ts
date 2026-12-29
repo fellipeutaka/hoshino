@@ -71,6 +71,18 @@ export function recordChange(
   ];
 }
 
+type ChangedTag = Pick<
+  typeof agentChangeTag.$inferSelect,
+  "name" | "effect" | "undone"
+>;
+
+/** Names of the tags a change created, or of those that undo left. */
+function createdNames(tags: ChangedTag[], leftOnly = false) {
+  return tags.flatMap(({ name, effect, undone }) =>
+    effect === "created" && !(leftOnly && undone) ? [name] : []
+  );
+}
+
 const pageSize = 50;
 
 /** Where the next page starts. Several changes can share a time. */
@@ -140,6 +152,10 @@ export async function listChanges(
           example: assignments.at(0)?.star.fullName ?? null,
         },
         tags: tags.map(({ tagId, name }) => ({ id: tagId, name })),
+        /** Names of tags the change created. */
+        createdTags: createdNames(tags),
+        /** Those that undo kept, because they were edited or are in use. */
+        keptTags: undoneAt ? createdNames(tags, true) : [],
       })
     );
 

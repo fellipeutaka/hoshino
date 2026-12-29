@@ -100,3 +100,40 @@ export async function findStars(
 
   return rows.map(toStarListItem);
 }
+
+/**
+ * Find the internal IDs behind many references, in the same order. Each has as
+ * many as `findStars` would return. Takes one parameter per kind of reference.
+ */
+export async function findStarIds(
+  access: LibraryAccess,
+  references: RepositoryReference[]
+) {
+  const requested = sql`json_each(${JSON.stringify(references)}) as requested`;
+
+  // A cross join keeps this order, so each reference is one index lookup.
+  const matching = (match: SQL) =>
+    db
+      .select({
+        index: sql<number>`requested.key`.as("requested_index"),
+        starId: star.id,
+      })
+      .from(requested)
+      .crossJoin(star)
+      .where(and(match, readableStars(access)));
+
+  const matches = await db.batch([
+    matching(sql`${star.githubRepoId} = requested.value ->> 'githubRepoId'`),
+    matching(
+      sql`${star.fullName} = requested.value ->> 'fullName' collate nocase`
+    ),
+  ]);
+
+  const found = references.map((): string[] => []);
+
+  for (const { index, starId } of matches.flat()) {
+    found[index].push(starId);
+  }
+
+  return found;
+}

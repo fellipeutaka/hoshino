@@ -7,15 +7,44 @@ import { z } from "zod";
 import { errorSchema } from "./agent-tags.ts";
 import type { startTagWorker } from "./agent-tags.ts";
 import { callTool } from "./mcp-client.ts";
+import type { JsonObject } from "./mcp-client.ts";
 
 const resultSchema = z.strictObject({
   matched: z.int(),
   changed: z.int(),
   unchanged: z.int(),
+  createdTags: z.array(z.strictObject({ id: z.string(), name: z.string() })),
   operationId: z.string().nullable(),
 });
 
 export type AssignmentTool = "assign_tags" | "unassign_tags";
+
+/** Change a selection of repositories, with a new key unless the test retries. */
+export async function requestBatch(
+  app: Miniflare,
+  token: string,
+  tool: AssignmentTool,
+  selection: JsonObject,
+  idempotencyKey: string = randomUUID()
+) {
+  return await callTool(app, token, tool, { ...selection, idempotencyKey });
+}
+
+export async function changeBatch(...request: Parameters<typeof requestBatch>) {
+  const { isError, body } = await requestBatch(...request);
+  assert.equal(isError, false, JSON.stringify(body));
+
+  return resultSchema.parse(body);
+}
+
+export async function changeBatchError(
+  ...request: Parameters<typeof requestBatch>
+) {
+  const { isError, body } = await requestBatch(...request);
+  assert.equal(isError, true, JSON.stringify(body));
+
+  return errorSchema.parse(body).error;
+}
 
 /** Change the tags of one repository, with a new key unless the test retries. */
 export async function requestAssignment(
@@ -26,10 +55,13 @@ export async function requestAssignment(
   tags: string[],
   idempotencyKey: string = randomUUID()
 ) {
-  return await callTool(app, token, tool, {
-    assignments: [{ repository, tags }],
-    idempotencyKey,
-  });
+  return await requestBatch(
+    app,
+    token,
+    tool,
+    { assignments: [{ repository, tags }] },
+    idempotencyKey
+  );
 }
 
 export async function changeTags(
@@ -71,4 +103,25 @@ export async function tagsOn(
   assert.ok(item, `Expected repository ${githubRepoId} in the library`);
 
   return item.tags.map(({ name }) => name).toSorted();
+}
+
+/** Every repository in the web library with the names of its tags. */
+export async function taggedLibrary(
+  rpc: Awaited<ReturnType<typeof startTagWorker>>["rpc"]
+) {
+  const { items, total } = await rpc.stars.list({});
+
+  for (let page = 2; items.length < total; page += 1) {
+    // oxlint-disable-next-line no-await-in-loop
+    const next = await rpc.stars.list({ page });
+    assert.ok(next.items.length, "Expected another page of the library");
+    items.push(...next.items);
+  }
+
+  return Object.fromEntries(
+    items.map(({ fullName, tags }) => [
+      fullName,
+      tags.map(({ name }) => name).toSorted(),
+    ])
+  );
 }

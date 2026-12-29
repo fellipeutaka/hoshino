@@ -12,6 +12,7 @@ import {
   userTag,
 } from "#/db/schema.ts";
 import type { AgentConnection } from "#/server/mcp/access.ts";
+import type { AssignmentsInput } from "#/server/mcp/assignment-plan.ts";
 import { changeAssignments } from "#/server/mcp/assignments.ts";
 
 import { resetDatabase } from "./fixtures/d1.ts";
@@ -67,8 +68,15 @@ async function connectOwner() {
   });
 }
 
+const assignReading = {
+  assignments: [{ repository: { githubRepoId: 1 }, tags: ["Reading"] }],
+};
+
 /** Let something happen after the request was checked, before it commits. */
-async function assignAfter(meanwhile: () => Promise<void>) {
+async function assignAfter(
+  meanwhile: () => Promise<void>,
+  selection: Partial<AssignmentsInput> = assignReading
+) {
   const batch = db.batch.bind(db);
 
   vi.spyOn(db, "batch").mockImplementationOnce(async (statements) => {
@@ -79,10 +87,7 @@ async function assignAfter(meanwhile: () => Promise<void>) {
 
   return await changeAssignments(
     "assign_tags",
-    {
-      assignments: [{ repository: { githubRepoId: 1 }, tags: ["Reading"] }],
-      idempotencyKey: "key",
-    },
+    { ...selection, idempotencyKey: "key" },
     connection
   );
 }
@@ -159,8 +164,78 @@ describe("a change that lost its access before it committed", () => {
       matched: 1,
       changed: 0,
       unchanged: 1,
+      createdTags: [],
       operationId: null,
     });
     await expect(db.select().from(agentChange)).resolves.toStrictEqual([]);
+  });
+});
+
+const creating = (...tags: string[]) => ({
+  repositories: [{ githubRepoId: 1 }],
+  tags,
+  createMissingTags: true,
+});
+
+const tagsInCatalog = async () =>
+  await db.select({ id: userTag.id, name: userTag.name }).from(userTag);
+
+describe("a batch planned on a library that changed before it committed", () => {
+  beforeEach(connectOwner);
+
+  it("reuses a tag that someone else created meanwhile", async () => {
+    const result = await assignAfter(async () => {
+      await db.insert(userTag).values({
+        id: "theirs",
+        userId: "owner",
+        name: "Frontend",
+        normalizedName: "frontend",
+      });
+    }, creating("FRONTEND"));
+
+    expect(result).toMatchObject({ changed: 1, createdTags: [] });
+    await expect(
+      db.select({ tagId: starTag.tagId }).from(starTag)
+    ).resolves.toStrictEqual([{ tagId: "theirs" }]);
+  });
+
+  it("creates a requested tag that was deleted meanwhile", async () => {
+    const result = await assignAfter(async () => {
+      await db.delete(userTag);
+    }, creating("Reading"));
+
+    expect(result).toMatchObject({
+      changed: 1,
+      createdTags: [{ name: "Reading" }],
+    });
+    await expect(tagsInCatalog()).resolves.toStrictEqual(result.createdTags);
+  });
+
+  it("leaves no new tag behind when a repository is gone", async () => {
+    await expect(
+      assignAfter(
+        async () => {
+          await db.update(star).set({ isStarred: false });
+        },
+        creating("Reading", "Fresh")
+      )
+    ).rejects.toThrow(expect.objectContaining({ code: "not_found" }));
+
+    await expect(tagsInCatalog()).resolves.toStrictEqual([
+      { id: "tag", name: "Reading" },
+    ]);
+    await expect(db.select().from(agentChange)).resolves.toStrictEqual([]);
+  });
+
+  it("selects by filter again when a match was hidden", async () => {
+    const result = await assignAfter(
+      async () => {
+        await db.update(star).set({ visibility: "internal" });
+      },
+      { filters: { untagged: true }, tags: ["Reading"] }
+    );
+
+    expect(result).toMatchObject({ matched: 0, operationId: null });
+    await expect(db.select().from(starTag)).resolves.toStrictEqual([]);
   });
 });

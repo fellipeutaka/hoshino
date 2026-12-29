@@ -20,6 +20,7 @@ import {
   describeChange,
   describeOutcome,
   describeUndoError,
+  nameTags,
 } from "#/features/connections/lib/agent-changes.ts";
 import {
   activityQueryOptions,
@@ -184,6 +185,15 @@ function ActivityItem({
           <dd>
             <UtcTime value={change.changedAt} />
           </dd>
+          {change.operation === "assign_tags" &&
+            change.createdTags.length > 0 && (
+              <>
+                <dt>New tags</dt>
+                <dd className="wrap-anywhere">
+                  {nameTags(change.createdTags)}
+                </dd>
+              </>
+            )}
           {change.undoneAt && (
             <>
               <dt>Undone</dt>
@@ -202,6 +212,14 @@ function ActivityItem({
             <>
               <dt>Skipped</dt>
               <dd>{assignments(change.skipped)}, edited later</dd>
+            </>
+          )}
+          {change.keptTags.length > 0 && (
+            <>
+              <dt>Kept</dt>
+              <dd className="wrap-anywhere">
+                {nameTags(change.keptTags)}, edited or still in use
+              </dd>
             </>
           )}
         </dl>

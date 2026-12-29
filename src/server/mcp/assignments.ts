@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, notExists, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { z } from "zod";
 
@@ -11,44 +11,28 @@ import {
   starTag,
   userTag,
 } from "#/db/schema.ts";
+import { valueList } from "#/db/value-list.ts";
 import { supersedeRemovals } from "#/server/tags/star-tag.ts";
+import { insertUserTags, isTagNameConflict } from "#/server/tags/user-tag.ts";
 
 import { starsReadableNow } from "./access.ts";
 import type { AgentConnection } from "./access.ts";
+import { planAssignments } from "./assignment-plan.ts";
+import type { AssignmentPlan, AssignmentsInput } from "./assignment-plan.ts";
 import { recordChange } from "./history.ts";
-import {
-  findRepository,
-  repositoryNotFound,
-  repositoryReferenceSchema,
-} from "./repositories.ts";
-import { findTags, tagReferenceSchema } from "./tags.ts";
-import {
-  idempotencyKeySchema,
-  StaleTargetsError,
-  writeOnce,
-} from "./writes.ts";
-
-export const assignmentsInputSchema = z.strictObject({
-  assignments: z
-    .array(
-      z.strictObject({
-        repository: repositoryReferenceSchema,
-        tags: z
-          .array(tagReferenceSchema)
-          .min(1)
-          .max(20)
-          .describe("1 to 20 tags for this repository, by ID or name"),
-      })
-    )
-    .length(1, "Change one repository per call.")
-    .describe("The repository to change and its tags. One per call."),
-  idempotencyKey: idempotencyKeySchema,
-});
+import { repositoryNotFound } from "./repositories.ts";
+import { tagSchema } from "./tags.ts";
+import { StaleTargetsError, writeOnce } from "./writes.ts";
 
 export const assignmentsOutputSchema = z.object({
   matched: z.int().describe("Repositories the request selected"),
   changed: z.int().describe("Repositories that gained or lost a tag"),
   unchanged: z.int().describe("Repositories that were already as requested"),
+  createdTags: z
+    .array(tagSchema)
+    // Results stored before batches do not have it.
+    .default([])
+    .describe("Tags created because of createMissingTags"),
   operationId: z
     .string()
     .nullable()
@@ -59,13 +43,10 @@ export const assignmentsOutputSchema = z.object({
 
 type Tool = "assign_tags" | "unassign_tags";
 
-interface Target {
-  starId: string;
-  tagIds: string[];
-}
+type Targets = AssignmentPlan["targets"];
 
 /** One row per repository and tag. Takes one parameter, whatever the length. */
-function requestedLinks(targets: Target[]) {
+function requestedLinks(targets: Targets) {
   return {
     rows: sql`json_each(${JSON.stringify(targets)}) as target, json_each(target.value, '$.tagIds') as wanted`,
     starId: sql<string>`target.value ->> 'starId'`,
@@ -74,36 +55,60 @@ function requestedLinks(targets: Target[]) {
 }
 
 /** Whether the connection can still change every target when this runs. */
-function targetsAvailable(connection: AgentConnection, targets: Target[]) {
-  const { rows, starId, tagId } = requestedLinks(targets);
+function planHolds(
+  connection: AgentConnection,
+  { targets, newTags }: AssignmentPlan
+) {
+  const starId = sql<string>`target.value ->> 'starId'`;
+  const planned = new Set(newTags.map(({ id }) => id));
 
-  return notExists(
-    db
-      .select({ starId })
-      .from(rows)
-      .leftJoin(star, and(eq(star.id, starId), starsReadableNow(connection)))
-      .leftJoin(
-        userTag,
-        and(eq(userTag.id, tagId), eq(userTag.userId, connection.userId))
-      )
-      .where(or(isNull(star.id), isNull(userTag.id)))
+  // This runs before the new tags exist.
+  const tagIds = new Set(
+    targets.flatMap((target) => target.tagIds.filter((id) => !planned.has(id)))
+  );
+
+  return and(
+    notExists(
+      db
+        .select({ starId })
+        .from(sql`json_each(${JSON.stringify(targets)}) as target`)
+        .leftJoin(star, and(eq(star.id, starId), starsReadableNow(connection)))
+        .where(isNull(star.id))
+    ),
+    sql`(select count(*) from ${userTag} where ${userTag.userId} = ${connection.userId} and ${inArray(userTag.id, valueList([...tagIds]))}) = ${tagIds.size}`
   );
 }
 
 /**
- * Record the links that really change and then change exactly those. Links that
- * are already as requested leave no trace.
+ * Create the new tags, record the links that really change and then change
+ * exactly those. Links that are already as requested leave no trace.
  */
 function changeLinks(
   connection: AgentConnection,
   changeId: string,
   tool: Tool,
-  targets: Target[]
+  { targets, newTags }: AssignmentPlan
 ): BatchItem<"sqlite">[] {
   const { userId } = connection;
   const { rows, starId, tagId } = requestedLinks(targets);
   const adds = tool === "assign_tags";
   const inChange = eq(agentChangeAssignment.changeId, changeId);
+
+  const isLinked = and(eq(starTag.starId, starId), eq(starTag.tagId, tagId));
+
+  const requested = db
+    .select({
+      changeId: sql<string>`${changeId}`.as("change_id"),
+      starId: starId.as("star_id"),
+      tagId: tagId.as("tag_id"),
+      effect: sql<"added" | "removed">`${adds ? "added" : "removed"}`.as(
+        "effect"
+      ),
+      linkedBy: sql<string | null>`${starTag.changeId}`.as("linked_by"),
+      supersededBy: sql<null>`null`.as("superseded_by"),
+      undone: sql<boolean>`0`.as("undone"),
+    })
+    .from(rows);
 
   const changedLinks = db
     .select({
@@ -114,27 +119,17 @@ function changeLinks(
     .where(inChange);
 
   return [
+    ...(newTags.length ? [insertUserTags(userId, newTags)] : []),
     ...recordChange(connection, { id: changeId, operation: tool, tags: [] }),
-    db.insert(agentChangeAssignment).select(
-      db
-        .select({
-          changeId: sql<string>`${changeId}`.as("change_id"),
-          starId: starId.as("star_id"),
-          tagId: tagId.as("tag_id"),
-          effect: sql<"added" | "removed">`${adds ? "added" : "removed"}`.as(
-            "effect"
-          ),
-          linkedBy: sql<string | null>`${starTag.changeId}`.as("linked_by"),
-          supersededBy: sql<null>`null`.as("superseded_by"),
-          undone: sql<boolean>`0`.as("undone"),
-        })
-        .from(rows)
-        .leftJoin(
-          starTag,
-          and(eq(starTag.starId, starId), eq(starTag.tagId, tagId))
-        )
-        .where(adds ? isNull(starTag.tagId) : isNotNull(starTag.tagId))
-    ),
+    // The cross join keeps its order. SQLite would otherwise compare every tag of
+    // a repository with every requested one.
+    db
+      .insert(agentChangeAssignment)
+      .select(
+        adds
+          ? requested.leftJoin(starTag, isLinked).where(isNull(starTag.tagId))
+          : requested.crossJoin(starTag).where(isLinked)
+      ),
     ...(adds
       ? [
           supersedeRemovals(changedLinks, changeId),
@@ -168,7 +163,11 @@ function changeLinks(
           changeId: sql<string>`${changeId}`.as("change_id"),
           tagId: sql<string>`${userTag.id}`.as("tag_id"),
           name: userTag.name,
-          effect: sql<"none">`'none'`.as("effect"),
+          effect: sql<
+            "created" | "none"
+          >`case when ${inArray(userTag.id, valueList(newTags.map(({ id }) => id)))} then 'created' else 'none' end`.as(
+            "effect"
+          ),
           revision: userTag.revision,
           undone: sql<boolean>`0`.as("undone"),
         })
@@ -195,49 +194,61 @@ function changeLinks(
   ];
 }
 
+/** Commit a plan as it is, or nothing if any of it is no longer possible. */
+function applyPlan(
+  tool: Tool,
+  plan: AssignmentPlan,
+  connection: AgentConnection
+) {
+  const changeId = crypto.randomUUID();
+  const matched = plan.targets.length;
+  const change = sql`from ${agentChange} where ${eq(agentChange.id, changeId)}`;
+  const changed = sql`coalesce((select ${agentChange.repositoryCount} ${change}), 0)`;
+
+  return {
+    guard: planHolds(connection, plan),
+    statements: changeLinks(connection, changeId, tool, plan),
+    result: sql`json_object('matched', ${matched}, 'changed', ${changed}, 'unchanged', ${matched} - ${changed}, 'createdTags', json(${JSON.stringify(plan.newTags)}), 'operationId', (select ${agentChange.id} ${change}))`,
+  };
+}
+
+/** Whether the library changed between planning and committing. */
+function isOutdated(error: Error) {
+  return (
+    error instanceof StaleTargetsError ||
+    // Someone else has just created one of the new tags.
+    isTagNameConflict(error)
+  );
+}
+
 /** Add or remove tags on repositories, all of them or none. */
 export async function changeAssignments(
   tool: Tool,
-  input: z.output<typeof assignmentsInputSchema>,
+  input: AssignmentsInput,
   connection: AgentConnection
 ) {
-  const findTargets = async () =>
-    await Promise.all(
-      input.assignments.map(async ({ repository, tags }): Promise<Target> => {
-        const { id } = await findRepository(repository, connection);
-        // oxlint-disable-next-line react-doctor/server-sequential-independent-await -- A repository out of reach gives one answer, whichever tags exist.
-        const found = await findTags(tags, connection);
-
-        return { starId: id, tagIds: found.map((tag) => tag.id) };
-      })
-    );
-
-  try {
-    return await writeOnce(
-      connection,
-      { tool, input, output: assignmentsOutputSchema },
-      async () => {
-        const targets = await findTargets();
-        const changeId = crypto.randomUUID();
-        const matched = targets.length;
-        const change = sql`from ${agentChange} where ${eq(agentChange.id, changeId)}`;
-        const changed = sql`coalesce((select ${agentChange.repositoryCount} ${change}), 0)`;
-
-        return {
-          guard: targetsAvailable(connection, targets),
-          statements: changeLinks(connection, changeId, tool, targets),
-          result: sql`json_object('matched', ${matched}, 'changed', ${changed}, 'unchanged', ${matched} - ${changed}, 'operationId', (select ${agentChange.id} ${change}))`,
-        };
+  async function attempt(retries: number) {
+    try {
+      return await writeOnce(
+        connection,
+        { tool, input, output: assignmentsOutputSchema },
+        async () =>
+          applyPlan(tool, await planAssignments(input, connection), connection)
+      );
+    } catch (error) {
+      if (!(error instanceof Error && isOutdated(error))) {
+        throw error;
       }
-    );
-  } catch (error) {
-    if (!(error instanceof StaleTargetsError)) {
-      throw error;
+
+      if (retries > 0) {
+        // Nothing was written. Planning again either works or says what is gone.
+        return await attempt(retries - 1);
+      }
+
+      // Lookups still find everything, so only a permission changed.
+      throw error instanceof StaleTargetsError ? repositoryNotFound() : error;
     }
-
-    // Says which target is gone, unless only a permission changed since.
-    await findTargets();
-
-    throw repositoryNotFound();
   }
+
+  return await attempt(2);
 }

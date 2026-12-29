@@ -65,7 +65,14 @@ void test("a request that changes nothing succeeds without history", async (t) =
 
   const token = await connect(manage);
   const reading = await rpc.tags.create({ name: "Reading" });
-  const unchanged = { matched: 1, changed: 0, unchanged: 1, operationId: null };
+
+  const unchanged = {
+    matched: 1,
+    changed: 0,
+    unchanged: 1,
+    createdTags: [],
+    operationId: null,
+  };
 
   assert.deepEqual(
     await changeTags(app, token, "unassign_tags", 1, ["Reading"]),
@@ -196,11 +203,16 @@ void test("repositories out of reach fail like missing ones", async (t) => {
 
   const token = await connect(manage);
 
-  const missing = await changeTagsError(app, token, "assign_tags", 99, [
-    "Reading",
-  ]);
+  const { unknownRepositories, ...missing } = await changeTagsError(
+    app,
+    token,
+    "assign_tags",
+    99,
+    ["Reading"]
+  );
 
   assert.equal(missing.code, "not_found");
+  assert.deepEqual(unknownRepositories, [99]);
 
   const hidden = [2, "vault/plans", 3, "vault/internal", 4, "acme/unknown"];
 
@@ -215,7 +227,8 @@ void test("repositories out of reach fail like missing ones", async (t) => {
       assert.deepEqual(
         // oxlint-disable-next-line no-await-in-loop
         await changeTagsError(app, token, tool, repository, [tag]),
-        missing,
+        // Nothing but the agent's own reference tells the answers apart.
+        { ...missing, unknownRepositories: [repository] },
         `${tool} ${repository} ${tag}`
       );
     }
@@ -236,7 +249,7 @@ void test("repositories out of reach fail like missing ones", async (t) => {
   assert.deepEqual(await tagsOn(rpc, 2), ["Reading", "Used"]);
   assert.deepEqual(
     await changeTagsError(app, trusted, "assign_tags", 3, ["Reading"]),
-    missing
+    { ...missing, unknownRepositories: [3] }
   );
 });
 
@@ -327,10 +340,8 @@ void test("a request has to be complete and permitted", async (t) => {
     { assignments: [target] },
     { idempotencyKey },
     { assignments: [], idempotencyKey },
-    { assignments: [target, { ...target, repository: 2 }], idempotencyKey },
     { assignments: [{ ...target, tags: [] }], idempotencyKey },
     { assignments: [{ ...target, tags: [" "] }], idempotencyKey },
-    { assignments: [target], idempotencyKey, createMissingTags: true },
     {
       assignments: [
         { repository: 1, tags: Array.from({ length: 21 }, () => "Reading") },
