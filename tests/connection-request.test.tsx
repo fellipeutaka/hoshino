@@ -12,6 +12,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import { authClient } from "#/lib/auth-client.ts";
 import { Route } from "#/routes/connect.tsx";
@@ -66,7 +67,15 @@ vi.mock(import("#/lib/orpc.ts"), () => {
 });
 
 const query = "client_id=synthetic&scope=stars%3Aread+tags%3Awrite&sig=valid";
-const ada = { id: "ada", name: "Ada" };
+const ada = { id: "ada", name: "Ada", email: "ada@example.com" };
+const work = { id: "ada-work", name: "Ada", email: "ada@work.example" };
+
+const everything = [
+  "stars:read",
+  "stars:read:private",
+  "tags:read",
+  "tags:write",
+];
 
 function requested(permissions: string[]) {
   describeRequest.mockReturnValue({
@@ -80,11 +89,15 @@ function requested(permissions: string[]) {
   });
 }
 
-function open(user: typeof ada | null) {
-  window.history.replaceState(null, "", `/connect?${query}`);
+function signedInAs(user: typeof ada | null) {
   session.mockReturnValue({
     body: user && { user, session: { id: `${user.id}-session` } },
   });
+}
+
+function open(user: typeof ada | null) {
+  window.history.replaceState(null, "", `/connect?${query}`);
+  signedInAs(user);
   renderRoute("/connect", Route, {
     wrapper: ({ children }) => (
       <QueryClientProvider client={new QueryClient()}>
@@ -108,6 +121,26 @@ async function sentAnswer() {
   return { path, answer };
 }
 
+async function option(name: string) {
+  return await screen.findByRole("checkbox", { name });
+}
+
+const isChecked = (element: HTMLElement) =>
+  element.getAttribute("aria-checked") === "true";
+
+function accepts() {
+  answers.mockReturnValue({
+    body: { redirect: true, url: `${window.location.origin}/connect#done` },
+  });
+}
+
+async function approvedScope() {
+  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  const { answer } = await sentAnswer();
+
+  return z.object({ scope: z.string() }).parse(answer).scope;
+}
+
 describe("connection request", () => {
   afterEach(() => {
     cleanup();
@@ -116,11 +149,9 @@ describe("connection request", () => {
     describeRequest.mockReset();
   });
 
-  it("grants only public repositories even when the agent asks for more", async () => {
-    requested(["stars:read", "tags:write"]);
-    answers.mockReturnValue({
-      body: { redirect: true, url: `${window.location.origin}/connect#done` },
-    });
+  it("grants only public repositories unless the user chooses more", async () => {
+    requested(everything);
+    accepts();
     open(ada);
 
     fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
@@ -138,6 +169,121 @@ describe("connection request", () => {
     await expect(
       screen.findByText("Returning to your agent…")
     ).resolves.toBeTruthy();
+  });
+
+  it("grants private repositories and tags separately", async () => {
+    requested(everything);
+    accepts();
+    open(ada);
+
+    fireEvent.click(await option("Private repositories"));
+
+    expect(isChecked(await option("Read tags"))).toBeFalsy();
+    await expect(approvedScope()).resolves.toBe(
+      "stars:read stars:read:private offline_access"
+    );
+  });
+
+  it("turns on reading tags while managing them", async () => {
+    requested(everything);
+    accepts();
+    open(ada);
+
+    const manage = await option("Manage tags");
+    const read = await option("Read tags");
+    fireEvent.click(manage);
+
+    expect(isChecked(read)).toBeTruthy();
+    expect(read.getAttribute("aria-disabled")).toBe("true");
+
+    fireEvent.click(manage);
+
+    expect(isChecked(read)).toBeFalsy();
+
+    fireEvent.click(manage);
+
+    await expect(approvedScope()).resolves.toBe(
+      "stars:read tags:read tags:write offline_access"
+    );
+  });
+
+  it("offers only what the agent asked for", async () => {
+    requested(["stars:read", "tags:read"]);
+    open(ada);
+
+    await option("Read tags");
+
+    expect(screen.queryByRole("checkbox", { name: /Private/u })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /Manage/u })).toBeNull();
+
+    // Every connection includes it, so it is not a choice.
+    const base = await option("Public repositories");
+
+    expect(isChecked(base)).toBeTruthy();
+    expect(base.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("explains what tags reveal and how fresh visibility is", async () => {
+    requested(everything);
+    open(ada);
+
+    const read = await option("Read tags");
+
+    const description = document.querySelector(
+      `[id="${read.getAttribute("aria-describedby")}"]`
+    );
+
+    expect(description?.textContent).toMatch(
+      /unused.*repositories the agent cannot see/u
+    );
+    expect(screen.getByText(/last sync/u)).toBeTruthy();
+    expect(screen.getByText(/90 days/u)).toBeTruthy();
+  });
+
+  it("asks again for the account that is active now", async () => {
+    requested(everything);
+    accepts();
+    open(ada);
+    fireEvent.click(await option("Private repositories"));
+
+    expect(screen.getByText(/ada@example\.com/u)).toBeTruthy();
+
+    signedInAs(work);
+    act(() => {
+      authClient.$store.notify("$sessionSignal");
+    });
+
+    // Choices made for one account never carry over to another.
+    await screen.findByText(/ada@work\.example/u);
+
+    expect(isChecked(await option("Private repositories"))).toBeFalsy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+
+    await expect(sentAnswer()).resolves.toMatchObject({
+      answer: {
+        scope: "stars:read offline_access",
+        sessionId: "ada-work-session",
+      },
+    });
+  });
+
+  it("keeps the request when the user switches accounts", async () => {
+    requested(["stars:read"]);
+    answers.mockImplementation(() => {
+      signedInAs(null);
+
+      return { body: { success: true } };
+    });
+    open(ada);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Use another account" })
+    );
+    await screen.findByRole("button", { name: "Sign in with GitHub" });
+
+    expect(answers.mock.calls[0][0]).toBe("/api/auth/sign-out");
+    expect(window.location.search).toBe(`?${query}`);
   });
 
   it("names the client, the account and where the answer goes, and can decline", async () => {

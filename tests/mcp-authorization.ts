@@ -1,25 +1,32 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setTimeout } from "node:timers/promises";
 
 import type { Miniflare, Response as WorkerResponse } from "miniflare";
 import { z } from "zod";
 
 import { startWorker } from "./fixtures/app-worker.ts";
+import { secondGithub } from "./fixtures/github-oauth.ts";
 import {
   answer,
+  approve,
   authorize,
   callbackOf,
   callMcp,
   canonical,
   connect,
+  days,
   exchange,
+  passTime,
   post,
   redeem,
   registerClient,
   renew,
   resource,
+  permissionsOf,
   resultOf,
   sessionOf,
+  setAgentOptions,
   signInBrowser,
   startAgentWorker,
   tokensOf,
@@ -82,7 +89,7 @@ async function connections(app: Miniflare, cookie: string) {
     .parse(await response.json());
 }
 
-async function revoke(app: Miniflare, cookie: string, clientId: string) {
+async function connectionOf(app: Miniflare, cookie: string, clientId: string) {
   const current = await connections(app, cookie);
 
   const connection = current.find(
@@ -91,14 +98,53 @@ async function revoke(app: Miniflare, cookie: string, clientId: string) {
 
   assert.ok(connection);
 
-  const response = await post(
-    app,
-    "/oauth2/delete-consent",
-    { id: connection.id },
-    cookie
-  );
+  return connection.id;
+}
+
+async function revoke(app: Miniflare, cookie: string, clientId: string) {
+  const id = await connectionOf(app, cookie, clientId);
+  const response = await post(app, "/oauth2/delete-consent", { id }, cookie);
 
   assert.equal(response.status, 200, await response.text());
+}
+
+async function advertisedPermissions(app: Miniflare) {
+  const response = await app.dispatchFetch(metadataUrl);
+
+  return z
+    .object({ scopes_supported: z.array(z.string()) })
+    .parse(await response.json()).scopes_supported;
+}
+
+/** Wait for work the Worker finishes after responding. */
+async function eventually(check: () => Promise<void>) {
+  const deadline = Date.now() + 5000;
+
+  for (;;) {
+    try {
+      // oxlint-disable-next-line no-await-in-loop -- Each attempt follows the last.
+      await check();
+
+      return;
+    } catch (error) {
+      if (Date.now() > deadline) {
+        throw error;
+      }
+    }
+
+    // oxlint-disable-next-line no-await-in-loop -- Pause between attempts.
+    await setTimeout(50);
+  }
+}
+
+async function assertUnknownClient(
+  app: Miniflare,
+  clientId: string,
+  cookie: string
+) {
+  const { page } = await authorize(app, clientId, cookie);
+
+  assert.equal(page.searchParams.get("error"), "invalid_client");
 }
 
 void test("a client discovers how to authorize from an unauthenticated request", async (t) => {
@@ -116,13 +162,12 @@ void test("a client discovers how to authorize from an unauthenticated request",
   assert.partialDeepStrictEqual(await protectedResource.json(), {
     resource,
     authorization_servers: [`${canonical}/api/auth`],
-    scopes_supported: [
-      "stars:read",
-      "stars:read:private",
-      "tags:read",
-      "tags:write",
-    ],
   });
+  assert.deepEqual(await advertisedPermissions(app), [
+    "stars:read",
+    "stars:read:private",
+    "tags:read",
+  ]);
 
   const server = await app.dispatchFetch(
     `${canonical}/.well-known/oauth-authorization-server/api/auth`
@@ -218,7 +263,7 @@ void test("the user can approve fewer permissions than the client requested", as
 
   const tooMuch = await answer(app, page, cookie, {
     accept: true,
-    scope: "stars:read openid",
+    scope: "stars:read openid offline_access",
   });
 
   assert.equal(tooMuch.status, 400);
@@ -245,6 +290,158 @@ void test("the user can approve fewer permissions than the client requested", as
 
   assert.equal(wider.status, 400);
   assert.partialDeepStrictEqual(await wider.json(), { error: "invalid_scope" });
+});
+
+void test("an approval must hold together and stay within the request", async (t) => {
+  const app = await startAgentWorker(t, { writes: true });
+  const cookie = await signInBrowser(app);
+
+  const { page } = await authorize(app, await registerClient(app), cookie, {
+    scope: "stars:read tags:read tags:write",
+  });
+
+  async function assertRejected(scope: string | undefined) {
+    const response = await answer(app, page, cookie, { accept: true, scope });
+
+    assert.equal(response.status, 400, scope);
+    await response.text();
+  }
+
+  await Promise.all(
+    [
+      // Leaving the scope out must not approve everything requested.
+      undefined,
+      "offline_access",
+      "tags:read offline_access",
+      "stars:read tags:write offline_access",
+      "stars:read stars:read:private offline_access",
+      "stars:read",
+    ].map(assertRejected)
+  );
+  assert.deepEqual(await connections(app, cookie), []);
+});
+
+void test("asking to manage tags also asks to read them", async (t) => {
+  const app = await startAgentWorker(t, { writes: true });
+  const cookie = await signInBrowser(app);
+
+  const { page } = await authorize(app, await registerClient(app), cookie, {
+    scope: "stars:read tags:write",
+  });
+
+  assert.deepEqual(page.searchParams.get("scope")?.split(" ").toSorted(), [
+    "offline_access",
+    "stars:read",
+    "tags:read",
+    "tags:write",
+  ]);
+});
+
+void test("access without public repositories is refused", async (t) => {
+  const app = await startAgentWorker(t);
+  const cookie = await signInBrowser(app);
+  const clientId = await registerClient(app);
+  const tokens = await approve(app, clientId, cookie, "stars:read tags:read");
+
+  const narrowed = await tokensOf(
+    await exchange(app, {
+      grant_type: "refresh_token",
+      client_id: clientId,
+      refresh_token: tokens.refresh_token,
+      scope: "tags:read offline_access",
+    })
+  );
+
+  const response = await callMcp(app, narrowed.access_token);
+
+  assert.equal(response.status, 403);
+  assertPrivate(response);
+  assert.match(
+    response.headers.get("www-authenticate") ?? "",
+    /error="insufficient_scope"/u
+  );
+  await response.text();
+});
+
+void test("approving fewer permissions narrows access already issued", async (t) => {
+  const app = await startAgentWorker(t);
+  const cookie = await signInBrowser(app);
+  const clientId = await registerClient(app);
+  const wide = await approve(app, clientId, cookie, "stars:read tags:read");
+
+  assert.deepEqual(await permissionsOf(app, wide.access_token), [
+    "stars:read",
+    "tags:read",
+  ]);
+
+  await approve(app, clientId, cookie, "stars:read");
+
+  assert.deepEqual(await permissionsOf(app, wide.access_token), ["stars:read"]);
+
+  const renewed = await tokensOf(
+    await renew(app, clientId, wide.refresh_token)
+  );
+
+  assert.deepEqual(await permissionsOf(app, renewed.access_token), [
+    "stars:read",
+  ]);
+});
+
+void test("managing tags follows the write switch on existing connections", async (t) => {
+  const app = await startAgentWorker(t, { writes: true });
+  const cookie = await signInBrowser(app);
+  const clientId = await registerClient(app);
+  const scope = "stars:read tags:read tags:write";
+  const all = ["stars:read", "tags:read", "tags:write"];
+  const writer = await approve(app, clientId, cookie, scope);
+  const reader = await connect(app, cookie);
+  const pending = await authorize(app, clientId, cookie, { scope });
+
+  assert.deepEqual(await permissionsOf(app, writer.access_token), all);
+
+  await setAgentOptions(app, { writes: false });
+
+  assert.deepEqual(await permissionsOf(app, writer.access_token), [
+    "stars:read",
+    "tags:read",
+  ]);
+
+  const renewed = await tokensOf(
+    await renew(app, clientId, writer.refresh_token)
+  );
+
+  assert.deepEqual(await permissionsOf(app, renewed.access_token), [
+    "stars:read",
+    "tags:read",
+  ]);
+
+  // Neither a request signed before the switch nor a new one can grant it.
+  const late = await answer(app, pending.page, cookie, {
+    accept: true,
+    scope: `${scope} offline_access`,
+  });
+
+  assert.equal(late.status, 400);
+  await late.text();
+
+  const { page } = await authorize(app, clientId, cookie, { scope });
+
+  assert.equal(
+    page.searchParams.get("scope"),
+    "stars:read tags:read offline_access"
+  );
+
+  const advertised = await advertisedPermissions(app);
+
+  assert.ok(!advertised.includes("tags:write"));
+
+  await setAgentOptions(app, { writes: true });
+
+  // Only the user who approved it gets it back, without approving again.
+  assert.deepEqual(await permissionsOf(app, renewed.access_token), all);
+  assert.deepEqual(await permissionsOf(app, reader.tokens.access_token), [
+    "stars:read",
+  ]);
 });
 
 void test("a known client still needs approval each time it connects", async (t) => {
@@ -279,6 +476,80 @@ void test("approval fails after another tab changes the session", async (t) => {
 
   assert.equal(response.status, 403);
   assert.deepEqual(await connections(app, current), []);
+});
+
+void test("a request resumed under another account never connects the first one", async (t) => {
+  const app = await startAgentWorker(t);
+  const personal = await signInBrowser(app);
+  const clientId = await registerClient(app);
+  const { verifier, page } = await authorize(app, clientId, personal);
+  const work = await signInBrowser(app, secondGithub);
+
+  // The page still shows the first account, but the browser changed since.
+  const stale = await answer(app, page, work, {
+    accept: true,
+    sessionId: await sessionOf(app, personal),
+  });
+
+  assert.equal(stale.status, 403);
+  assert.deepEqual(await connections(app, personal), []);
+  assert.deepEqual(await connections(app, work), []);
+
+  // Once the page shows the second account, that account can approve.
+  const callback = await callbackOf(
+    await answer(app, page, work, { accept: true })
+  );
+
+  const tokens = await tokensOf(
+    await redeem(app, clientId, verifier, callback.get("code") ?? "")
+  );
+
+  await assertConnected(app, tokens.access_token);
+  assert.deepEqual(await connections(app, personal), []);
+  await connectionOf(app, work, clientId);
+});
+
+void test("two owners using the same two clients stay independent", async (t) => {
+  const app = await startAgentWorker(t);
+
+  const [laptop, desk, alice, bob] = await Promise.all([
+    registerClient(app, "Laptop"),
+    registerClient(app, "Desk"),
+    signInBrowser(app),
+    signInBrowser(app, secondGithub),
+  ]);
+
+  const aliceLaptop = await approve(app, laptop, alice);
+  const aliceDesk = await approve(app, desk, alice);
+  const bobLaptop = await approve(app, laptop, bob);
+  const bobDesk = await approve(app, desk, bob);
+  const [{ id }] = await connections(app, bob);
+
+  const foreign = await post(app, "/oauth2/delete-consent", { id }, alice);
+
+  assert.equal(foreign.status, 401);
+  await foreign.text();
+  await revoke(app, alice, laptop);
+  await assertRefused(await callMcp(app, aliceLaptop.access_token));
+  await assertNotRenewed(await renew(app, laptop, aliceLaptop.refresh_token));
+  await assertConnected(app, aliceDesk.access_token);
+  await assertConnected(app, bobLaptop.access_token);
+
+  const removed = await post(
+    app,
+    "/delete-account",
+    { sessionId: await sessionOf(app, alice) },
+    alice
+  );
+
+  assert.equal(removed.status, 200);
+  await assertRefused(await callMcp(app, aliceDesk.access_token));
+  await assertConnected(app, bobDesk.access_token);
+  await tokensOf(await renew(app, laptop, bobLaptop.refresh_token));
+
+  const remaining = await connections(app, bob);
+
+  assert.equal(remaining.length, 2);
 });
 
 void test("codes need the original verifier and work once", async (t) => {
@@ -444,9 +715,179 @@ void test("expired access is refused until the client renews it", async (t) => {
   await assertConnected(app, renewed.access_token);
 });
 
+void test("only 90 days without use end a connection", async (t) => {
+  const app = await startAgentWorker(t);
+  const cookie = await signInBrowser(app);
+  const forgotten = await connect(app, cookie, "Forgotten");
+  const used = await connect(app, cookie, "Used");
+
+  await passTime(app, days(89));
+
+  const renewed = await tokensOf(
+    await renew(app, used.clientId, used.tokens.refresh_token)
+  );
+
+  await assertConnected(app, renewed.access_token);
+  await passTime(app, days(2));
+  await assertRefused(await callMcp(app, forgotten.tokens.access_token));
+  await assertNotRenewed(
+    await renew(app, forgotten.clientId, forgotten.tokens.refresh_token)
+  );
+
+  const again = await tokensOf(
+    await renew(app, used.clientId, renewed.refresh_token)
+  );
+
+  await assertConnected(app, again.access_token);
+
+  // Approving the same client again starts a new connection.
+  const ended = await connectionOf(app, cookie, forgotten.clientId);
+  await approve(app, forgotten.clientId, cookie);
+  const started = await connectionOf(app, cookie, forgotten.clientId);
+
+  assert.notEqual(started, ended);
+
+  const kept = await connectionOf(app, cookie, used.clientId);
+  await approve(app, used.clientId, cookie);
+  assert.equal(await connectionOf(app, cookie, used.clientId), kept);
+});
+
+void test("a lost renewal can be retried, but later reuse ends the connection", async (t) => {
+  const app = await startAgentWorker(t);
+  const cookie = await signInBrowser(app);
+  const { clientId, tokens } = await connect(app, cookie);
+  const kept = await connect(app, cookie, "Desk");
+
+  const first = await tokensOf(
+    await renew(app, clientId, tokens.refresh_token)
+  );
+
+  const retry = await tokensOf(
+    await renew(app, clientId, tokens.refresh_token)
+  );
+
+  assert.equal(retry.access_token, first.access_token);
+  assert.equal(retry.refresh_token, first.refresh_token);
+
+  await passTime(app, 31);
+  await assertNotRenewed(await renew(app, clientId, tokens.refresh_token));
+  await assertRefused(await callMcp(app, first.access_token));
+  await assertNotRenewed(await renew(app, clientId, first.refresh_token));
+  await assertConnected(app, kept.tokens.access_token);
+});
+
+void test("ended connections, expired tokens and unused clients are removed", async (t) => {
+  const app = await startAgentWorker(t);
+  const cookie = await signInBrowser(app);
+  const forgotten = await connect(app, cookie, "Forgotten");
+  const used = await connect(app, cookie, "Used");
+
+  await passTime(app, days(60));
+
+  const renewed = await tokensOf(
+    await renew(app, used.clientId, used.tokens.refresh_token)
+  );
+
+  await passTime(app, days(31));
+
+  const unused = await registerClient(app, "Never approved");
+
+  // Cleanup runs at most hourly in one Worker instance. Start a new one.
+  await setAgentOptions(app);
+  await registerClient(app, "Newcomer");
+
+  await eventually(async () => {
+    const current = await connections(app, cookie);
+    assert.deepEqual(
+      current.map(({ clientId }) => clientId),
+      [used.clientId]
+    );
+  });
+
+  // The renewed connection still works and still detects a reused token.
+  const again = await tokensOf(
+    await renew(app, used.clientId, renewed.refresh_token)
+  );
+
+  await assertConnected(app, again.access_token);
+
+  // Agents keep their client ID after losing access, so it must still work.
+  async function assertKnownClient(clientId: string) {
+    const { page } = await authorize(app, clientId, cookie);
+    assert.equal(page.pathname, "/connect");
+
+    return page;
+  }
+
+  await assertKnownClient(forgotten.clientId);
+
+  const declined = await registerClient(app, "Declined");
+  const page = await assertKnownClient(declined);
+
+  await callbackOf(await answer(app, page, cookie, { accept: false }));
+  await passTime(app, days(8));
+  await setAgentOptions(app);
+  await tokensOf(await renew(app, used.clientId, again.refresh_token));
+  await eventually(async () => {
+    await assertUnknownClient(app, unused, cookie);
+  });
+  await assertKnownClient(declined);
+  await assertKnownClient(forgotten.clientId);
+
+  // Only the live access token and the renewals that detect reuse remain.
+  const db = await app.getD1Database("DB");
+
+  const stored = await db
+    .prepare(
+      `SELECT (SELECT count(*) FROM oauth_access_token) AS access,
+              (SELECT count(*) FROM oauth_approval) AS approvals`
+    )
+    .first();
+
+  assert.deepEqual(stored, { access: 1, approvals: 0 });
+
+  await passTime(app, days(366));
+  await setAgentOptions(app);
+  await registerClient(app);
+  await eventually(async () => {
+    await assertUnknownClient(app, forgotten.clientId, cookie);
+  });
+});
+
+void test("cleanup keeps detecting reuse of old renewals", async (t) => {
+  const app = await startAgentWorker(t);
+  const cookie = await signInBrowser(app);
+  const { clientId, tokens } = await connect(app, cookie);
+
+  const renewed = await tokensOf(
+    await renew(app, clientId, tokens.refresh_token)
+  );
+
+  await passTime(app, days(80));
+  await setAgentOptions(app);
+  await registerClient(app);
+  await eventually(async () => {
+    const db = await app.getD1Database("DB");
+
+    // The retry copy of a renewal holds the next token, so it must not stay.
+    const row = await db
+      .prepare(
+        `SELECT count(*) AS copies FROM oauth_refresh_token
+         WHERE rotation_replay_response IS NOT NULL`
+      )
+      .first();
+
+    assert.deepEqual(row, { copies: 0 });
+  });
+
+  await assertNotRenewed(await renew(app, clientId, tokens.refresh_token));
+  await assertNotRenewed(await renew(app, clientId, renewed.refresh_token));
+});
+
 void test("a client can end its own connection", async (t) => {
   const app = await startAgentWorker(t);
-  const { clientId, tokens } = await connect(app, await signInBrowser(app));
+  const cookie = await signInBrowser(app);
+  const { clientId, tokens } = await connect(app, cookie);
 
   const response = await app.dispatchFetch(
     `${canonical}/api/auth/oauth2/revoke`,
@@ -463,6 +904,49 @@ void test("a client can end its own connection", async (t) => {
   assert.equal(response.status, 200);
   await assertRefused(await callMcp(app, tokens.access_token));
   await assertNotRenewed(await renew(app, clientId, tokens.refresh_token));
+
+  // Nothing can use it anymore, so it does not stay for 90 days.
+  await passTime(app, days(1));
+  await setAgentOptions(app);
+  await registerClient(app);
+  await eventually(async () => {
+    assert.deepEqual(await connections(app, cookie), []);
+  });
+});
+
+void test("cleanup spares a renewal that has not finished", async (t) => {
+  const app = await startAgentWorker(t);
+  const cookie = await signInBrowser(app);
+  const { clientId } = await connect(app, cookie);
+  const gone = await connect(app, cookie, "Forgotten");
+
+  await passTime(app, days(1));
+
+  // A renewal retires the old token before it stores the next one.
+  const db = await app.getD1Database("DB");
+  const now = Date.now() * 1000;
+
+  await db.batch([
+    db
+      .prepare(
+        "UPDATE oauth_refresh_token SET revoked = ?1, rotated_at = ?1 WHERE client_id = ?2"
+      )
+      .bind(now, clientId),
+    db
+      .prepare(
+        "UPDATE oauth_refresh_token SET expires_at = 1 WHERE client_id = ?"
+      )
+      .bind(gone.clientId),
+  ]);
+  await setAgentOptions(app);
+  await registerClient(app);
+  await eventually(async () => {
+    const current = await connections(app, cookie);
+    assert.deepEqual(
+      current.map((connection) => connection.clientId),
+      [clientId]
+    );
+  });
 });
 
 void test("account deletion ends access and a later sign-in does not restore it", async (t) => {

@@ -470,6 +470,21 @@ for (const { command, terminal, prepare, call } of clients) {
 
       assert.ok(renewed(blocked.steps, 400), blocked.output);
       assert.ok(!calledTool(blocked.steps));
+
+      // Claude Code reuses its client ID here, so revocation must keep it.
+      const returned = await traced(
+        "approved again after revocation",
+        async () => await login("Approve")
+      );
+
+      assert.match(returned.output, /Successfully|Authenticated with/u);
+
+      const last = await traced(
+        "tool call on the new connection",
+        async () => await run(call)
+      );
+
+      assert.ok(calledTool(last.steps), last.output);
       assert.ok(
         !existsSync(path.join(home, "Library", "Keychains")),
         "The client must not create a keychain"

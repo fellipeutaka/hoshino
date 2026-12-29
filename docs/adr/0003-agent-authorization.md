@@ -17,6 +17,8 @@ The **Connected apps** settings will show each client's name, permissions, conne
 | `tags:read` | The full tag catalog and assignments on accessible repositories | Off |
 | `tags:write` | Manage tags and assignments, with tag reading enabled automatically | Off |
 
+Every connection includes `stars:read`. The other permissions build on it, so a request without it cannot be approved.
+
 Access requires an explicit public or private classification from the [shared library visibility model](https://github.com/fellipeutaka/hoshino/issues/102) and the corresponding permission. Internal repositories have a different audience from private repositories, so the private grant excludes them. The first version has no internal repository permission. Unknown visibility is also excluded. Legacy rows without evidence need a manual sync before they can qualify. Consent must explain that visibility reflects the stored snapshot and may have changed on GitHub.
 
 The consent screen must also explain that a tag name can reveal personal information even when its only assignments are on private or inactive repositories. Repository results, filter options, counts and assignments respect repository access. Without `tags:read`, agents cannot see tags or filter by tag or by the absence of tags.

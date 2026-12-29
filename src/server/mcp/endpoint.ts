@@ -8,11 +8,13 @@ import {
 import { z } from "zod";
 
 import { connectionSchema, verifyAccessToken } from "./access.ts";
+import { basePermission } from "./scopes.ts";
 import { mcpResource } from "./tokens.ts";
 
 const authenticate = requireBearerAuth({
   verifier: { verifyAccessToken },
   expectedResource: mcpResource,
+  requiredScopes: [basePermission],
   resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(mcpResource),
 });
 
@@ -36,7 +38,7 @@ const handler = createMcpHandler(({ authInfo }) => {
     () => {
       const structuredContent = {
         client: connection.clientName,
-        permissions: authInfo?.scopes ?? [],
+        permissions: connection.permissions,
       };
 
       return {

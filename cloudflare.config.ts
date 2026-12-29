@@ -52,6 +52,10 @@ export default defineConfig(({ mode }) => ({
         mode !== "production" &&
         process.env.HOSHINO_MCP === "1" &&
         bindings.text("1"),
+      HOSHINO_MCP_WRITES:
+        mode !== "production" &&
+        process.env.HOSHINO_MCP_WRITES === "1" &&
+        bindings.text("1"),
       BETTER_AUTH_URL: bindings.secret(),
       BETTER_AUTH_SECRET: bindings.secret(),
       GITHUB_CLIENT_ID: !maintenanceMode && bindings.secret(),

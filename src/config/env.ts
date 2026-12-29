@@ -13,6 +13,8 @@ const server = {
 
   // Agent access over MCP is in development. Production builds never bind it.
   HOSHINO_MCP: z.enum(["0", "1"]).default("0"),
+  // Lets agents manage tags. Turning it off also stops existing connections.
+  HOSHINO_MCP_WRITES: z.enum(["0", "1"]).default("0"),
 
   NODE_ENV: z
     .enum(["development", "test", "production"])

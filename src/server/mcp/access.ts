@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "#/db/index.ts";
 import { oauthAccessToken, oauthClient, oauthConsent } from "#/db/schema.ts";
 
-import { permissions } from "./scopes.ts";
+import { permissions, usablePermissions } from "./scopes.ts";
 import { accessTokenPrefix, hashToken, mcpResource } from "./tokens.ts";
 
 const list = z.string().transform((value, ctx) => {
@@ -26,11 +26,15 @@ function invalidToken(): never {
   );
 }
 
-/** Verified identity of the agent connection behind a request. */
+/**
+ * The verified agent connection behind a request: who it acts for and what it
+ * may do right now. Every tool decides access from this and nothing else.
+ */
 export const connectionSchema = z.object({
   connectionId: z.string(),
   userId: z.string(),
   clientName: z.string(),
+  permissions: z.array(z.enum(permissions)),
 });
 
 /**
@@ -79,23 +83,26 @@ export async function verifyAccessToken(token: string): Promise<AuthInfo> {
     invalidToken();
   }
 
-  const issued = new Set(list.parse(access.issued));
   const granted = new Set(list.parse(access.granted));
   const resources = list.nullable().parse(access.resources) ?? [];
+
+  // Computed on every request, so a narrower approval or a disabled feature
+  // also applies to tokens issued before the change.
+  const usable = usablePermissions(
+    list.parse(access.issued).filter((scope) => granted.has(scope))
+  );
 
   return {
     token,
     clientId: access.clientId,
-    // A narrowed grant applies to tokens issued before the change.
-    scopes: permissions.filter(
-      (permission) => issued.has(permission) && granted.has(permission)
-    ),
+    scopes: usable,
     expiresAt: Math.floor(access.expiresAt.getTime() / 1000),
     resource: resources.includes(mcpResource.href) ? mcpResource : undefined,
     extra: {
       connectionId: access.connectionId,
       userId: access.userId,
       clientName: access.clientName ?? "Unnamed client",
+      permissions: usable,
     } satisfies z.infer<typeof connectionSchema>,
   };
 }

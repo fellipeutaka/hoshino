@@ -7,7 +7,7 @@ import { Miniflare, Response as WorkerResponse } from "miniflare";
 import type { MiniflareOptions, Request as WorkerRequest } from "miniflare";
 import { z } from "zod";
 
-import { githubOAuthPayload } from "./github-oauth.ts";
+import { githubIdentity, githubOAuthPayload } from "./github-oauth.ts";
 import { githubStarredRepo } from "./github-stars.ts";
 
 const output = ".cloudflare/output/v1/workers/default";
@@ -32,7 +32,7 @@ const config = z
 
 type GithubStar = typeof githubStarredRepo;
 
-function githubResponse(
+async function githubResponse(
   request: WorkerRequest,
   star: GithubStar | readonly GithubStar[]
 ) {
@@ -54,7 +54,18 @@ function githubResponse(
     }
 
     default: {
-      return WorkerResponse.json(githubOAuthPayload(request.url));
+      const identity = githubIdentity(
+        request.headers.get("authorization"),
+        await request.text()
+      );
+
+      return WorkerResponse.json(
+        githubOAuthPayload(
+          request.url,
+          identity,
+          `${identity.login}@example.com`
+        )
+      );
     }
   }
 }
@@ -63,11 +74,18 @@ type GithubHandler = (
   request: WorkerRequest
 ) => WorkerResponse | Promise<WorkerResponse>;
 
+export interface AgentOptions {
+  mcp?: boolean;
+  /** Let agents manage tags. */
+  writes?: boolean;
+}
+
 export function workerOptions(
   origin: string,
   star: GithubStar | readonly GithubStar[] = githubStarredRepo,
-  github: GithubHandler = (request) => githubResponse(request, star),
-  { mcp = false }: { mcp?: boolean } = {}
+  github: GithubHandler = async (request) =>
+    await githubResponse(request, star),
+  { mcp = false, writes = false }: AgentOptions = {}
 ): MiniflareOptions {
   const { mainModule } = config.manifest;
 
@@ -109,6 +127,7 @@ export function workerOptions(
               value: "synthetic-secret-used-only-for-domain-tests",
             },
             HOSHINO_MCP: { type: "text", value: mcp ? "1" : "0" },
+            HOSHINO_MCP_WRITES: { type: "text", value: writes ? "1" : "0" },
             GITHUB_CLIENT_ID: { type: "text", value: "test-client" },
             GITHUB_CLIENT_SECRET: { type: "text", value: "test-secret" },
           },
@@ -132,7 +151,7 @@ export async function startWorker(
   context: TestContext | typeof test = test,
   star?: GithubStar | readonly GithubStar[],
   github?: GithubHandler,
-  options?: { mcp?: boolean }
+  options?: AgentOptions
 ) {
   const app = new Miniflare(workerOptions(origin, star, github, options));
   context.after(async () => {

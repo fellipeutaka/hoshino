@@ -1,8 +1,9 @@
 import { env } from "#/config/env.ts";
 
 import { authorizationResponse } from "./authorization-server.ts";
+import { scheduleCleanup } from "./connections.ts";
 import { mcpResponse } from "./endpoint.ts";
-import { renewalScope } from "./scopes.ts";
+import { requestedScopes } from "./scopes.ts";
 import { mcpResource } from "./tokens.ts";
 
 const metadataPaths = new Set([
@@ -28,7 +29,6 @@ const oauthEndpoints = new Set([
 function authorizeRequest(request: Request) {
   const url = new URL(request.url);
   const { searchParams } = url;
-  const scope = searchParams.get("scope");
 
   // Always ask. A stored grant must not silently approve another program that
   // presents the same public client ID.
@@ -36,13 +36,11 @@ function authorizeRequest(request: Request) {
   // The page already shows who is signed in and cannot satisfy a session age.
   searchParams.delete("max_age");
 
-  // Clients that omit these would get access they cannot use or renew.
+  searchParams.set("scope", requestedScopes(searchParams.get("scope")));
+
+  // Clients that omit it would get access they cannot use.
   if (!searchParams.has("resource")) {
     searchParams.set("resource", mcpResource.href);
-  }
-
-  if (scope && !scope.split(" ").includes(renewalScope)) {
-    searchParams.set("scope", `${scope} ${renewalScope}`);
   }
 
   return new Request(url, request);
@@ -80,5 +78,11 @@ export async function agentAccessResponse(request: Request) {
       : new Response(null, { status: 405, headers: { Allow: "GET" } });
   }
 
-  return await authorizationResponse(request);
+  const response = await authorizationResponse(request);
+
+  if (endpoint === "register" || endpoint === "token") {
+    scheduleCleanup();
+  }
+
+  return response;
 }

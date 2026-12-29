@@ -1,8 +1,13 @@
 # MCP authorization
 
-Hoshino authorizes agents with Better Auth's OAuth provider, running as a second Better Auth instance that serves only the OAuth endpoints. Browser sign-in keeps its own instance and configuration. This document records why, what was verified and what is still missing. It covers [ticket #105](https://github.com/fellipeutaka/hoshino/issues/105). The [authorization ADR](adr/0003-agent-authorization.md) defines the permissions.
+Hoshino authorizes agents with Better Auth's OAuth provider, running as a second Better Auth instance that serves only the OAuth endpoints. Browser sign-in keeps its own instance and configuration. This document records why, what was verified and what is still missing. It covers tickets [#105](https://github.com/fellipeutaka/hoshino/issues/105) and [#106](https://github.com/fellipeutaka/hoshino/issues/106). The [authorization ADR](adr/0003-agent-authorization.md) defines the permissions.
 
-The feature is off. It runs only when the Worker has `HOSHINO_MCP=1`, and `cloudflare.config.ts` never binds that variable in a production build.
+The feature is off. `cloudflare.config.ts` never binds these variables in a production build.
+
+| Variable | Effect of `1` |
+| --- | --- |
+| `HOSHINO_MCP` | Serves the agent endpoints and the approval page. |
+| `HOSHINO_MCP_WRITES` | Also lets users grant `tags:write` and lets agents use it. |
 
 ## Decision
 
@@ -16,6 +21,44 @@ The feature is off. It runs only when the Worker has `HOSHINO_MCP=1`, and `cloud
 | Live grant | One `oauth_consent` row per client and user. Every token references it with `ON DELETE CASCADE`. |
 
 `/mcp` reads the token, its grant and its client from D1 in one query per request. Deleting the grant deletes its tokens. A renewal that races the deletion fails on the foreign key.
+
+## Permission rules
+
+`src/server/mcp/scopes.ts` defines these rules. The server applies them when the user approves and again on every request.
+
+| Permission           | Also needs                        |
+| -------------------- | --------------------------------- |
+| `stars:read`         | Nothing. Every connection has it. |
+| `stars:read:private` | `stars:read`                      |
+| `tags:read`          | `stars:read`                      |
+| `tags:write`         | `tags:read`                       |
+
+- **Approval:** The server refuses an approval that omits its scopes, misses a needed permission or includes one that is unknown, disabled or not requested. The provider alone would read missing scopes as approval of everything.
+- **Without `stars:read` there is no connection.** The server refuses the approval. A client that drops it while renewing gets 403 `insufficient_scope` from `/mcp`. Every tool can therefore rely on it.
+- **Requests for `tags:write`** also ask for `tags:read`, so the approval page can show both.
+- **Current access** is what the token was issued with, limited to what the user last approved and this release enables. Approving fewer permissions also narrows tokens issued earlier.
+- **Turning writes off** removes `tags:write` from discovery, new requests and existing connections. The stored approval stays, so turning writes on again restores it only where the user had granted it. The `scope` in a token response can still name it meanwhile.
+
+## Expiry and cleanup
+
+A connection expires 90 days after its last renewal. Access tokens last 15 minutes, so the last request can be up to 15 minutes later than that renewal. Approving the same client after expiry creates a connection with a new ID.
+
+**We keep the 30-second retry window for renewals.** Without it, a lost response or two processes sharing one credential would look like theft and end the connection. Within the window, the old token only returns the response already issued. After it, reusing the token ends the connection. A thief gains the same tokens the client has, and the next reuse exposes the copy. Revocation still applies at once because the retry data is deleted with the grant.
+
+Registration and token requests trigger cleanup in the background, at most hourly per Worker isolate. There is no scheduled job. Access checks never depend on cleanup.
+
+| Data | Removed |
+| --- | --- |
+| Connections nothing can renew | At the next cleanup, once an hour has passed since approval or renewal |
+| Access tokens and approval records | After they expire |
+| Rotated refresh tokens | After their own 90 days, because recognizing one again is what detects a copy |
+| Retry data, which contains the next tokens in encrypted form | After the 30-second window |
+| Clients no signed-in user ever answered | After 7 days without an authorization attempt |
+| Other clients without a connection | A year after a user last answered them or they last received tokens |
+
+The last rule is long because Claude Code keeps its client ID after losing access. In a rehearsal it could not reconnect once that ID was gone. Codex registers again each time.
+
+Account deletion removes grants, tokens and approval records in D1 and unredeemed codes in AuthStorage.
 
 ## Why not the documented setup
 
@@ -49,6 +92,13 @@ Better Auth meets the guarantees this way, so we did not evaluate another provid
 | --- | --- |
 | Discovery from a 401, registration, PKCE, approval, denial and a tool call | Pass |
 | Sign-in resumes the same request. Approval fails if the session changed or ended. | Pass |
+| A request resumed under another account connects only the account that approves it | Pass |
+| Two owners with the same two clients keep separate access through revocation and account deletion | Pass |
+| The permission rules hold on approval, renewal and every request | Pass |
+| Turning writes off and on applies to existing connections and pending requests | Pass |
+| Connections end after 90 days without renewal, and use restarts the window | Pass |
+| A renewal can be retried for 30 seconds. Later reuse ends the connection. | Pass |
+| Cleanup removes only unusable data and spares a renewal in progress | Pass |
 | Tokens are bound to `/mcp`. Session cookies, GitHub tokens and refresh tokens are refused there. | Pass |
 | Agent tokens do not open the web API | Pass |
 | Access and renewal continue after browser sign-out | Pass |
@@ -57,7 +107,7 @@ Better Auth meets the guarantees this way, so we did not evaluate another provid
 | Responses are `no-store` and `noindex`. The retired host answers 410. | Pass |
 | With the flag off, every agent path returns 404 | Pass |
 
-The Worker bundle grew from 929 kB to 1,192 kB gzipped.
+The Worker bundle grew from 929 kB to 1,202 kB gzipped.
 
 ### Codex and Claude Code
 
@@ -78,6 +128,7 @@ Results from December 29, 2026:
 | Calls a tool with the granted token | Yes | Yes |
 | Renews after sign-out and expiry | Yes | Yes |
 | After revocation | Renewal gets `invalid_grant` and the tool is unavailable | Renewal gets `invalid_grant` and the tool is unavailable |
+| Reconnects after revocation | Yes, with a new registration | Yes, with its earlier client ID |
 
 The two clients speak different protocol revisions, so the endpoint must keep serving both. This sanitized trace shows Claude Code renewing. Expiry was simulated by aging the stored token.
 
@@ -105,10 +156,9 @@ Codex renews the same way:
 
 - **Not deployed.** The checks used workerd locally, not Cloudflare's network, and no real GitHub or model account.
 - **No Client ID Metadata Documents.** Better Auth requires a transport that pins the resolved address, which `fetch` on Workers cannot do. MCP now prefers these documents over dynamic registration.
-- **Open registration.** Anyone can register a client and choose its name. Better Auth limits this to 5 per minute per IP address in production. Codex registers on every sign-in, so unused clients accumulate.
-- **No cleanup yet.** Expired tokens stay in D1 until their connection ends.
-- **Ended connections stay listed.** If a client revokes its own token, the grant remains without usable tokens.
-- **Refresh retries.** For 30 seconds a rotated refresh token returns the same response again, so a lost response does not end the connection. Someone who stole the token could use the same window.
+- **Open registration.** Anyone can register a client and choose its name. Better Auth limits this to 5 per minute per IP address in production. Codex registers on every sign-in. Cleanup bounds how long unused clients stay.
+- **Cleanup needs traffic.** Without registrations or token requests, expired data stays in D1. It still grants nothing.
+- **Forgotten client IDs.** Claude Code cannot reconnect with an ID that cleanup removed. The user has to clear its Hoshino sign-in first.
 - **Extra metadata.** Discovery names an introspection endpoint that Hoshino does not serve.
 - **Failed account deletion** signs out browsers but keeps agent connections, because the account still exists.
-- **Provisional surface.** The approval page can grant only `stars:read`, and `get_connection` is the only tool.
+- **Provisional surface.** `get_connection` is the only tool, and users cannot see or end connections in Hoshino yet.

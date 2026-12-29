@@ -9,6 +9,13 @@ export function signInWithGitHub() {
   });
 }
 
+export function signOut() {
+  void authClient.signOut({
+    // invalidateSession also signals other tabs and cancels pending session checks.
+    fetchOptions: { disableSignal: true, onSuccess: invalidateSession },
+  });
+}
+
 export function invalidateSession() {
   // useSession clears private queries synchronously on the identity change,
   // even if the subsequent session refresh cannot reach the server.

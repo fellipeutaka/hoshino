@@ -45,10 +45,13 @@ export class AuthStorage extends DurableObject {
 
     // Better Auth stores the session index and token records independently.
     // Match the owner too, so a concurrent index update cannot hide a device.
+    // Unredeemed agent approvals nest their owner in a serialized value.
     this.ctx.storage.transactionSync(() => {
       this.sql.exec(
-        `DELETE FROM entries WHERE key = ?
-           OR CASE WHEN json_valid(value) THEN json_extract(value, '$.session.userId') END = ?`,
+        `DELETE FROM entries WHERE key = ?1
+           OR CASE WHEN json_valid(value) THEN json_extract(value, '$.session.userId') END = ?2
+           OR CASE WHEN json_valid(value) AND json_valid(json_extract(value, '$.value'))
+             THEN json_extract(json_extract(value, '$.value'), '$.userId') END = ?2`,
         `active-sessions-${userId}`,
         userId
       );

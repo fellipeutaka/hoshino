@@ -5,8 +5,9 @@ import type { TestContext } from "node:test";
 import type { Miniflare, Response as WorkerResponse } from "miniflare";
 import { z } from "zod";
 
-import { startWorker } from "./app-worker.ts";
-import { cookies } from "./github-oauth.ts";
+import { startWorker, workerOptions } from "./app-worker.ts";
+import type { AgentOptions } from "./app-worker.ts";
+import { cookies, firstGithub, githubCode } from "./github-oauth.ts";
 
 export const canonical = "https://hoshino.fellipeutaka.com";
 export const resource = `${canonical}/mcp`;
@@ -23,8 +24,24 @@ const tokenSchema = z.object({
 export type Tokens = z.infer<typeof tokenSchema>;
 
 /** Start the built Worker with agent access turned on. */
-export async function startAgentWorker(t: TestContext) {
-  return await startWorker(canonical, t, undefined, undefined, { mcp: true });
+export async function startAgentWorker(
+  t: TestContext,
+  options?: Pick<AgentOptions, "writes">
+) {
+  return await startWorker(canonical, t, undefined, undefined, {
+    mcp: true,
+    ...options,
+  });
+}
+
+/** Restart the Worker as a new release would, keeping its stored data. */
+export async function setAgentOptions(
+  app: Miniflare,
+  options?: Pick<AgentOptions, "writes">
+) {
+  await app.setOptions(
+    workerOptions(canonical, undefined, undefined, { mcp: true, ...options })
+  );
 }
 
 function location(response: WorkerResponse) {
@@ -35,7 +52,7 @@ function location(response: WorkerResponse) {
 }
 
 /** Sign in through the simulated GitHub and return the browser's cookies. */
-export async function signInBrowser(app: Miniflare) {
+export async function signInBrowser(app: Miniflare, github = firstGithub) {
   const start = await app.dispatchFetch(
     `${canonical}/api/auth/sign-in/social`,
     {
@@ -49,7 +66,7 @@ export async function signInBrowser(app: Miniflare) {
 
   const callback = await app.dispatchFetch(
     `${canonical}/api/auth/callback/github?${new URLSearchParams({
-      code: "synthetic-code",
+      code: githubCode(github),
       state: new URL(url).searchParams.get("state") ?? "",
     })}`,
     { headers: { cookie: cookies(start) }, redirect: "manual" }
@@ -134,7 +151,7 @@ export async function authorize(
   return { verifier, page: location(response) };
 }
 
-/** Answer the consent page as the signed-in user and return the callback. */
+/** Answer as the signed-in user, approving only public repositories by default. */
 export async function answer(
   app: Miniflare,
   page: URL,
@@ -147,6 +164,7 @@ export async function answer(
     {
       sessionId: await sessionOf(app, cookie),
       oauth_query: page.searchParams.toString(),
+      ...(decision.accept && { scope: "stars:read offline_access" }),
       ...decision,
     },
     cookie
@@ -202,20 +220,47 @@ export async function tokensOf(response: WorkerResponse) {
   return tokenSchema.parse(body);
 }
 
+/** Approve a registered client in the browser and redeem the code. */
+export async function approve(
+  app: Miniflare,
+  clientId: string,
+  cookie: string,
+  scope = "stars:read"
+) {
+  const { verifier, page } = await authorize(app, clientId, cookie, { scope });
+
+  const callback = await callbackOf(
+    await answer(app, page, cookie, {
+      accept: true,
+      scope: `${scope} offline_access`,
+    })
+  );
+
+  return await tokensOf(
+    await redeem(app, clientId, verifier, callback.get("code") ?? "")
+  );
+}
+
 /** Register a client, approve it in the browser and redeem the code. */
 export async function connect(app: Miniflare, cookie: string, name?: string) {
   const clientId = await registerClient(app, name);
-  const { verifier, page } = await authorize(app, clientId, cookie);
 
-  const callback = await callbackOf(
-    await answer(app, page, cookie, { accept: true })
+  return { clientId, tokens: await approve(app, clientId, cookie) };
+}
+
+/** Read what a connection may do now, as its own agent sees it. */
+export async function permissionsOf(app: Miniflare, token: string) {
+  const result = await resultOf(
+    await callMcp(app, token, {
+      tool: { name: "get_connection", arguments: {} },
+    })
   );
 
-  const tokens = await tokensOf(
-    await redeem(app, clientId, verifier, callback.get("code") ?? "")
-  );
-
-  return { clientId, tokens };
+  return z
+    .object({
+      structuredContent: z.object({ permissions: z.array(z.string()) }),
+    })
+    .parse(result).structuredContent.permissions;
 }
 
 interface CallOptions {
@@ -257,4 +302,41 @@ export async function resultOf(response: WorkerResponse) {
   return z
     .object({ result: z.record(z.string(), z.unknown()) })
     .parse(JSON.parse(data)).result;
+}
+
+const day = 24 * 60 * 60;
+
+export const days = (count: number) => count * day;
+
+// Every stored time that decides whether agent access is still valid.
+const agentTimes = {
+  oauth_client: ["created_at", "updated_at", "last_connected_at"],
+  oauth_approval: ["created_at", "expires_at"],
+  oauth_consent: ["created_at", "updated_at"],
+  oauth_access_token: ["created_at", "expires_at"],
+  oauth_refresh_token: [
+    "created_at",
+    "expires_at",
+    "revoked",
+    "rotated_at",
+    "rotation_replay_expires_at",
+  ],
+};
+
+/**
+ * Let time pass for agent connections. Miniflare has no clock control, so move
+ * the stored times back instead. Browser sessions stay as they are.
+ */
+export async function passTime(app: Miniflare, seconds: number) {
+  const db = await app.getD1Database("DB");
+
+  await db.batch(
+    Object.entries(agentTimes).map(([table, columns]) =>
+      db.prepare(
+        `UPDATE ${table} SET ${columns
+          .map((column) => `${column} = ${column} - ${seconds * 1_000_000}`)
+          .join(", ")}`
+      )
+    )
+  );
 }

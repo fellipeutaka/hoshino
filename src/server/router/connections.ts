@@ -6,7 +6,7 @@ import { z } from "zod";
 import { env } from "#/config/env.ts";
 import { db } from "#/db/index.ts";
 import { oauthClient } from "#/db/schema.ts";
-import { permissions } from "#/server/mcp/scopes.ts";
+import { enabledPermissions } from "#/server/mcp/scopes.ts";
 import { authorized } from "#/server/middleware/auth.ts";
 
 /** Describe a signed connection request for the user who will answer it. */
@@ -39,7 +39,7 @@ export const describeRequest = authorized
       clientName: client.name ?? "Unnamed client",
       // Private-use schemes such as `app:/callback` have no host.
       destination: new URL(redirectUri.data).host || redirectUri.data,
-      permissions: permissions.filter((permission) =>
+      permissions: enabledPermissions.filter((permission) =>
         requested.has(permission)
       ),
     };

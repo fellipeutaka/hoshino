@@ -263,6 +263,9 @@ export const oauthClient = sqliteTable("oauth_client", {
   }),
   referenceId: text("reference_id"),
   metadata: text("metadata"),
+  // Hoshino's own column: when a signed-in user last answered this client or it
+  // last received tokens. Null for registrations nobody ever answered.
+  lastConnectedAt: timestamp("last_connected_at"),
 });
 
 export const oauthResource = sqliteTable("oauth_resource", {
@@ -393,7 +396,15 @@ export const oauthRefreshToken = sqliteTable(
       columns: [table.clientId, table.userId],
       foreignColumns: [oauthConsent.clientId, oauthConsent.userId],
     }).onDelete("cascade"),
-    index("oauth_refresh_token_consent_idx").on(table.clientId, table.userId),
+    index("oauth_refresh_token_consent_idx").on(
+      table.clientId,
+      table.userId,
+      table.revoked
+    ),
+    index("oauth_refresh_token_expiresAt_idx").on(table.expiresAt),
+    index("oauth_refresh_token_replay_idx")
+      .on(table.rotationReplayExpiresAt)
+      .where(sql`${table.rotationReplayResponse} IS NOT NULL`),
     index("oauth_refresh_token_code_idx").on(table.authorizationCodeId),
   ]
 );
@@ -425,6 +436,7 @@ export const oauthAccessToken = sqliteTable(
       columns: [table.clientId, table.userId],
       foreignColumns: [oauthConsent.clientId, oauthConsent.userId],
     }).onDelete("cascade"),
+    index("oauth_access_token_expiresAt_idx").on(table.expiresAt),
     index("oauth_access_token_consent_idx").on(table.clientId, table.userId),
     index("oauth_access_token_refreshId_idx").on(table.refreshId),
     index("oauth_access_token_code_idx").on(table.authorizationCodeId),

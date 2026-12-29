@@ -10,7 +10,7 @@ import {
 } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 import { waitUntil } from "cloudflare:workers";
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { env } from "#/config/env.ts";
@@ -18,7 +18,17 @@ import { db } from "#/db/index.ts";
 import * as schema from "#/db/schema.ts";
 import { secondaryStorage } from "#/server/secondary-storage.ts";
 
-import { permissions, renewalScope } from "./scopes.ts";
+import {
+  markClientConnected,
+  removeEndedConnection,
+  touchClient,
+} from "./connections.ts";
+import {
+  enabledPermissions,
+  isApprovable,
+  permissions,
+  renewalScope,
+} from "./scopes.ts";
 import {
   accessTokenPrefix,
   hashToken,
@@ -33,7 +43,18 @@ const codeLifetime = 10 * minute;
 const approvalSchema = z.object({
   accept: z.literal(true),
   sessionId: z.string(),
+  // Required: the provider reads a missing scope as approval of everything.
+  scope: z.string(),
+  oauth_query: z.string(),
 });
+
+const answerSchema = z.object({ oauth_query: z.string() });
+
+const clientSchema = z.object({ client_id: z.string() });
+
+function requestClient(oauthQuery: string) {
+  return new URLSearchParams(oauthQuery).get("client_id") ?? "";
+}
 
 const approvals: BetterAuthPlugin = {
   id: "agent-approvals",
@@ -49,24 +70,43 @@ const approvals: BetterAuthPlugin = {
         }),
       },
       {
+        matcher: ({ path }) => path === "/oauth2/authorize",
+        handler: createAuthMiddleware(async ({ query }) => {
+          const client = clientSchema.safeParse(query);
+
+          if (client.success) {
+            await touchClient(client.data.client_id);
+          }
+        }),
+      },
+      {
         matcher: ({ path, body }) =>
           path === "/oauth2/consent" &&
           z.object({ accept: z.literal(true) }).safeParse(body).success,
         handler: createAuthMiddleware(async (ctx) => {
           const approval = approvalSchema.safeParse(ctx.body);
+
+          if (!approval.success) {
+            throw new APIError("BAD_REQUEST", { code: "INVALID_APPROVAL" });
+          }
+
           const current = await getSessionFromCtx(ctx);
 
           // Another tab may have switched accounts since the page opened.
-          if (!current || current.session.id !== approval.data?.sessionId) {
+          if (!current || current.session.id !== approval.data.sessionId) {
             throw new APIError("FORBIDDEN", { code: "SESSION_CHANGED" });
+          }
+
+          if (!isApprovable(approval.data.scope)) {
+            throw new APIError("BAD_REQUEST", { code: "INVALID_PERMISSIONS" });
           }
 
           const expiresAt = new Date(Date.now() + codeLifetime * 1000);
 
+          const clientId = requestClient(approval.data.oauth_query);
+
           await db.batch([
-            db
-              .delete(schema.oauthApproval)
-              .where(lt(schema.oauthApproval.expiresAt, new Date())),
+            removeEndedConnection(clientId, current.user.id),
             db
               .insert(schema.oauthApproval)
               .values({
@@ -79,6 +119,33 @@ const approvals: BetterAuthPlugin = {
                 set: { expiresAt },
               }),
           ]);
+        }),
+      },
+    ],
+    after: [
+      {
+        matcher: ({ path }) => path === "/oauth2/consent",
+        handler: createAuthMiddleware(async (ctx) => {
+          const answer = answerSchema.safeParse(ctx.body);
+
+          // Declining needs no session, so check that a user answered.
+          if (
+            answer.success &&
+            !isAPIError(ctx.context.returned) &&
+            (await getSessionFromCtx(ctx))
+          ) {
+            await markClientConnected(requestClient(answer.data.oauth_query));
+          }
+        }),
+      },
+      {
+        matcher: ({ path }) => path === "/oauth2/token",
+        handler: createAuthMiddleware(async ({ body, context }) => {
+          const client = clientSchema.safeParse(body);
+
+          if (client.success && !isAPIError(context.returned)) {
+            await markClientConnected(client.data.client_id);
+          }
         }),
       },
     ],
@@ -139,6 +206,8 @@ function createAuthorizationServer() {
         resource: mcpResource.href,
         loginPage: "/connect",
         consentPage: "/connect",
+        // Clients keep the scopes they registered with, so this list does not
+        // depend on which permissions this release enables.
         scopes: [...permissions, renewalScope],
         grantTypes: ["authorization_code", "refresh_token"],
         // Opaque tokens live in D1 beside their grant, so revocation reaches
@@ -152,7 +221,10 @@ function createAuthorizationServer() {
         allowDynamicClientRegistration: true,
         allowUnauthenticatedClientRegistration: true,
         clientRegistrationDefaultApplicationType: "infer",
-        advertisedMetadata: { token_endpoint_auth_methods_supported: ["none"] },
+        advertisedMetadata: {
+          scopes_supported: [...enabledPermissions, renewalScope],
+          token_endpoint_auth_methods_supported: ["none"],
+        },
         // The endpoint accepts bearer tokens only, so never issue bound ones.
         dpop: { signingAlgorithms: [] },
         codeExpiresIn: codeLifetime,

@@ -1,15 +1,20 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { LogInIcon } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
 import { SessionCheckError } from "#/features/auth/components/session-check-error.tsx";
 import { useSession } from "#/features/auth/hooks/use-session.ts";
+import { signOut } from "#/features/auth/lib/session.ts";
+import { PermissionFields } from "#/features/connections/components/permission-fields.tsx";
 import {
   answerConnectionRequest,
+  basePermission,
   currentRequest,
-  grantablePermission,
+  permissionsToGrant,
   signInToReview,
 } from "#/features/connections/lib/connection-request.ts";
+import type { Permission } from "#/features/connections/lib/connection-request.ts";
 import { connectionRequestQueryOptions } from "#/features/connections/queries.ts";
 import { immediateMutationOptions } from "#/lib/immediate-mutation.ts";
 
@@ -29,7 +34,10 @@ export function ConnectionRequest() {
       {!isPending && retry && <SessionCheckError retry={retry} />}
       {!isPending && !retry && !user && (
         <>
-          <p>Sign in to review what the agent wants to access.</p>
+          <p>
+            Sign in to review what the agent wants to access. Hoshino uses the
+            account that is signed in to GitHub in this browser.
+          </p>
           <Button
             className="min-h-11 self-start"
             onClick={signInToReview}
@@ -53,8 +61,9 @@ function Review({
   user,
 }: {
   sessionId: string;
-  user: { name: string };
+  user: { name: string; email: string };
 }) {
+  const [chosen, setChosen] = useState<ReadonlySet<Permission>>(new Set());
   const query = currentRequest();
   const request = useQuery(connectionRequestQueryOptions(query));
 
@@ -77,37 +86,78 @@ function Review({
   }
 
   const { clientName, destination, permissions } = request.data;
-  const canApprove = permissions.includes(grantablePermission);
+  const canApprove = permissions.includes(basePermission);
+  const granted = permissionsToGrant(permissions, chosen);
+  const fixed = new Set<Permission>([basePermission]);
+
+  if (chosen.has("tags:write")) {
+    fixed.add("tags:read");
+  }
+
   const answered = answer.isPending || answer.isSuccess;
 
   return (
     <>
-      <p className="wrap-anywhere">
-        <strong>{clientName}</strong> wants to read the Hoshino library of{" "}
-        <strong>{user.name}</strong>. The client chose this name, so approve
-        only if you started the connection.
-      </p>
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight">If you approve</h2>
-        {canApprove ? (
-          <ul className="list-disc space-y-2 pl-5">
-            <li>The agent can read your public starred repositories.</li>
-            <li>
-              It cannot see private repositories or your tags, and it cannot
-              change anything.
-            </li>
-            <li>It stays connected after you sign out of this browser.</li>
-          </ul>
-        ) : (
-          <p>
-            The agent did not ask for access to public starred repositories, so
-            there is nothing to approve.
-          </p>
-        )}
-        <p className="text-muted-foreground text-sm wrap-anywhere">
-          Your answer goes to {destination}.
+      <div className="space-y-3">
+        <p className="wrap-anywhere">
+          <strong>{clientName}</strong> wants to access the Hoshino library of{" "}
+          <strong>{user.name}</strong> ({user.email}). The client chose its own
+          name, so approve only if you started the connection.
         </p>
-      </section>
+        <Button
+          className="min-h-11"
+          disabled={answered}
+          onClick={signOut}
+          type="button"
+          variant="outline"
+        >
+          Use another account
+        </Button>
+      </div>
+      {canApprove ? (
+        <>
+          <PermissionFields
+            fixed={fixed}
+            granted={new Set(granted)}
+            offered={permissions}
+            onChange={(permission, checked) => {
+              const next = new Set(chosen);
+
+              if (checked) {
+                next.add(permission);
+              } else {
+                next.delete(permission);
+              }
+
+              setChosen(next);
+            }}
+          />
+          <section className="space-y-3">
+            <h2 className="text-xl font-semibold tracking-tight">
+              Before you approve
+            </h2>
+            <ul className="list-disc space-y-2 pl-5">
+              <li>
+                Hoshino knows which repositories are public or private from your
+                last sync. If that changed on GitHub since then, sync your
+                library first.
+              </li>
+              <li>
+                The agent stays connected after you sign out of this browser. It
+                loses access after 90 days without use.
+              </li>
+            </ul>
+          </section>
+        </>
+      ) : (
+        <p>
+          The agent did not ask for access to public starred repositories, which
+          every connection needs, so there is nothing to approve.
+        </p>
+      )}
+      <p className="text-muted-foreground text-sm wrap-anywhere">
+        Your answer goes to {destination}.
+      </p>
       {answer.isError && (
         <p className="text-destructive text-sm" role="alert">
           Could not send your answer. Reload this page and try again, or start
@@ -120,7 +170,7 @@ function Review({
             className="min-h-11"
             disabled={answered}
             onClick={() => {
-              answer.mutate({ accept: true, query, sessionId });
+              answer.mutate({ permissions: granted, query, sessionId });
             }}
             size="lg"
             type="button"
@@ -132,7 +182,7 @@ function Review({
           className="min-h-11"
           disabled={answered}
           onClick={() => {
-            answer.mutate({ accept: false, query, sessionId });
+            answer.mutate({ permissions: null, query, sessionId });
           }}
           size="lg"
           type="button"
