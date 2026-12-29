@@ -109,7 +109,7 @@ export function workerOptions(
     writeLimits = defaultWriteLimits,
     onLog,
   }: AgentOptions = {}
-): MiniflareOptions {
+) {
   const { mainModule } = config.manifest;
 
   return {
@@ -170,7 +170,7 @@ export function workerOptions(
         },
       },
     ],
-  };
+  } satisfies MiniflareOptions;
 }
 
 const migrations = await readD1Migrations("./drizzle");
