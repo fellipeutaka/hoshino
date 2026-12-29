@@ -157,6 +157,12 @@ void test("a client discovers how to authorize from an unauthenticated request",
     challenge.headers.get("www-authenticate") ?? "",
     new RegExp(`resource_metadata="${metadataUrl}"`, "u")
   );
+
+  // Clients request exactly these, and the user can approve nothing else.
+  assert.match(
+    challenge.headers.get("www-authenticate") ?? "",
+    /scope="stars:read stars:read:private tags:read"/u
+  );
   await assertRefused(challenge);
 
   const protectedResource = await app.dispatchFetch(metadataUrl);
@@ -176,7 +182,9 @@ void test("a client discovers how to authorize from an unauthenticated request",
   );
 
   assertPrivate(server);
-  assert.partialDeepStrictEqual(await server.json(), {
+  const discovery = z.looseObject({}).parse(await server.json());
+  assert.doesNotMatch(JSON.stringify(discovery), /introspection|tags:write/u);
+  assert.partialDeepStrictEqual(discovery, {
     issuer: `${canonical}/api/auth`,
     authorization_endpoint: `${canonical}/api/auth/oauth2/authorize`,
     token_endpoint: `${canonical}/api/auth/oauth2/token`,

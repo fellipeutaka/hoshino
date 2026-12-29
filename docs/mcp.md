@@ -1,6 +1,6 @@
 # Hoshino MCP tools
 
-This document describes the tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint, its [authorization](mcp-authorization.md), `get_library_summary`, `get_star`, `list_filters`, `list_tags` and `search_stars` work behind a disabled flag. `create_tag`, `assign_tags`, `unassign_tags`, `rename_tag` and `get_confirmation_status` need a second one for writes. The other tools are still in design.
+This document describes the tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint, its [authorization](mcp-authorization.md), `get_library_summary`, `get_star`, `list_filters`, `list_tags` and `search_stars` work behind the [read-only release flag](mcp-release.md), off by default. `create_tag`, `assign_tags`, `unassign_tags`, `rename_tag` and `get_confirmation_status` need a second one for writes. The other tools are still in design.
 
 ## Reading the library
 

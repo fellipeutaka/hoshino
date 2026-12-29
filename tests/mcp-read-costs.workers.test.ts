@@ -30,8 +30,8 @@ const now = Date.now();
 const token = "synthetic";
 const tagNames = ["Backend", "CLI", "Data", "Editor", "Frontend"];
 
-/** Fill a library in which every other repository has one tag. */
-async function createLibrary() {
+/** Give every other repository one tag, or every repository three. */
+async function createLibrary(dense = false) {
   await resetDatabase();
   await db
     .insert(user)
@@ -74,13 +74,19 @@ async function createLibrary() {
     })
   );
 
-  const links = Array.from({ length: size / 2 }, (_, index) =>
-    db.insert(starTag).values({
-      userId,
-      starId: String(index * 2),
-      tagId: tagNames[index % tagNames.length],
-    })
-  );
+  const links = stars.flatMap((_, index) => {
+    if (!dense && index % 2 !== 0) {
+      return [];
+    }
+
+    const tags = dense
+      ? tagNames.slice(0, 3)
+      : [tagNames[(index / 2) % tagNames.length]];
+
+    return tags.map((tagId) =>
+      db.insert(starTag).values({ userId, starId: String(index), tagId })
+    );
+  });
 
   const [first, ...rest] = [...stars, ...links];
   await db.batch([first, ...rest]);
@@ -249,5 +255,23 @@ describe("rows charged for reading a library", () => {
     const { read } = await measure("search_stars", rare);
 
     expect(read).toBeLessThan(size * 2.1);
+  });
+});
+
+describe("rows charged when every repository has three tags", () => {
+  beforeAll(async () => {
+    await createLibrary(true);
+    await connect();
+  });
+
+  it.each([
+    ["get_library_summary", {}],
+    ["search_stars", page],
+    ["search_stars", { ...page, filters: { tags: ["CLI"] } }],
+    ["search_stars", { ...page, filters: { untagged: true } }],
+  ])("cover %s with %j", async (name, args) => {
+    const { charge, read } = await measure(name, args);
+
+    expect(charge).toBeGreaterThanOrEqual(read);
   });
 });

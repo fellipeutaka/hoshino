@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import { env } from "#/config/env.ts";
 
 import { authorizationResponse } from "./authorization-server.ts";
@@ -6,10 +8,12 @@ import { mcpResponse } from "./endpoint.ts";
 import { requestedScopes } from "./scopes.ts";
 import { mcpResource } from "./tokens.ts";
 
+const serverMetadata = "/.well-known/oauth-authorization-server/api/auth";
+
 const metadataPaths = new Set([
   "/.well-known/oauth-protected-resource",
   "/.well-known/oauth-protected-resource/mcp",
-  "/.well-known/oauth-authorization-server/api/auth",
+  serverMetadata,
 ]);
 
 const oauthPrefix = "/api/auth/oauth2/";
@@ -60,7 +64,27 @@ export async function agentAccessResponse(request: Request) {
   }
 
   if (metadataPaths.has(pathname)) {
-    return await authorizationResponse(request);
+    const response = await authorizationResponse(request);
+
+    if (
+      pathname !== serverMetadata ||
+      !response.ok ||
+      request.method !== "GET"
+    ) {
+      return response;
+    }
+
+    // Better Auth advertises token introspection even though we do not serve it.
+    const metadata = z.looseObject({}).parse(await response.json());
+
+    const advertised = Object.entries(metadata).filter(
+      ([key]) => !key.startsWith("introspection_")
+    );
+
+    const headers = new Headers(response.headers);
+    headers.delete("content-length");
+
+    return Response.json(Object.fromEntries(advertised), { headers });
   }
 
   if (!pathname.startsWith(oauthPrefix)) {
