@@ -71,7 +71,7 @@ Libraries synced before Hoshino recorded outcomes report `never` until the next 
 
 ### BR-006: Undo never discards later work
 
-- **Issue**: [#114](https://github.com/fellipeutaka/hoshino/issues/114)
+- **Issue**: [#114](https://github.com/fellipeutaka/hoshino/issues/114), [#115](https://github.com/fellipeutaka/hoshino/issues/115)
 - **When**: The user undoes an agent's change in Connected apps.
-- **Then**: Reverse it only if nothing was edited since, by the user or another agent. A created tag must be unchanged and unused in the whole library, including private and inactive repositories. Otherwise change nothing and explain the conflict. History and undo last 30 days from the change, even after the connection is revoked. Account deletion removes them immediately.
+- **Then**: Reverse it only if nothing was edited since, by the user or another agent. A created tag must be unchanged and unused in the whole library, including private and inactive repositories. For added or removed tag assignments, reverse each one that nobody edited since, and report how many were reversed and how many skipped. An assignment someone removed and added again is a later edit, even though it looks the same. If nothing can be reversed, change nothing and explain the conflict. History and undo last 30 days from the change, even after the connection is revoked. Account deletion removes them immediately.
 - **Rationale**: Agents change tags without a prompt for each one, so the user needs a way back that cannot erase their own edits. See the [recovery decision](adr/0004-agent-tag-changes.md).

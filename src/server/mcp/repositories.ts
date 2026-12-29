@@ -1,9 +1,15 @@
 import { z } from "zod";
 
-import type { StarListItem } from "#/server/stars/library.ts";
+import { findStars } from "#/server/stars/library.ts";
+import type {
+  RepositoryReference,
+  StarListItem,
+} from "#/server/stars/library.ts";
 
+import { agentAccess } from "./access.ts";
 import type { AgentConnection } from "./access.ts";
 import { tagSchema } from "./tags.ts";
+import { ToolError } from "./tools/tool-error.ts";
 
 const githubRepoIdSchema = z.int().positive();
 
@@ -93,4 +99,39 @@ export function describeRepository(
     syncedAt: syncedAt.toISOString(),
     ...(permissions.includes("tags:read") && { tags }),
   });
+}
+
+/** The same answer whether the repository is missing or out of reach. */
+export function repositoryNotFound() {
+  return new ToolError(
+    "not_found",
+    "No starred repository available to this connection matches. It may not be starred, may need a manual sync in Hoshino or may be outside the permissions the user granted."
+  );
+}
+
+/** Find the one repository this connection can read behind a reference. */
+export async function findRepository(
+  reference: RepositoryReference,
+  connection: AgentConnection
+) {
+  const matches = await findStars(agentAccess(connection), reference);
+  const [match] = matches;
+
+  if (!match) {
+    throw repositoryNotFound();
+  }
+
+  if (matches.length > 1) {
+    throw new ToolError(
+      "ambiguous_repository",
+      "Several starred repositories have this name in the last sync. Call again with a githubRepoId from candidates.",
+      {
+        candidates: matches.map((candidate) =>
+          describeRepository(candidate, "compact", connection)
+        ),
+      }
+    );
+  }
+
+  return match;
 }

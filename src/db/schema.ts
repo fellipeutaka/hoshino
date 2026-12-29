@@ -210,6 +210,10 @@ export const starTag = sqliteTable(
     starId: text("star_id").notNull(),
     tagId: text("tag_id").notNull(),
     createdAt: timestamp("created_at").default(now).notNull(),
+    // The agent change that added this link, or null when the user did. Undo
+    // removes only its own links, so one added again later stays. History can
+    // expire first, so this is not a foreign key.
+    changeId: text("change_id"),
   },
   (table) => [
     primaryKey({ columns: [table.starId, table.tagId] }),
@@ -485,9 +489,17 @@ export const agentChange = sqliteTable(
       .references(() => user.id, { onDelete: "cascade" }),
     clientName: text("client_name").notNull(),
     connectedAt: timestamp("connected_at").notNull(),
-    operation: text("operation", { enum: ["create_tag"] }).notNull(),
+    operation: text("operation", {
+      enum: ["create_tag", "assign_tags", "unassign_tags"],
+    }).notNull(),
     createdAt: timestamp("created_at").notNull(),
     undoneAt: timestamp("undone_at"),
+    // Counted once, so listing history does not read every assignment again.
+    /** Repositories whose tags changed. */
+    repositoryCount: integer("repository_count").default(0).notNull(),
+    /** Assignments that undo reversed, and those it left as they were. */
+    reversedCount: integer("reversed_count").default(0).notNull(),
+    skippedCount: integer("skipped_count").default(0).notNull(),
   },
   (table) => [
     index("agent_change_userId_createdAt_idx").on(
@@ -509,11 +521,42 @@ export const agentChangeTag = sqliteTable(
       .references(() => agentChange.id, { onDelete: "cascade" }),
     tagId: text("tag_id").notNull(),
     name: text("name").notNull(),
-    effect: text("effect", { enum: ["created"] }).notNull(),
+    // What happened to the tag itself. "none" when only its links changed.
+    effect: text("effect", { enum: ["created", "none"] }).notNull(),
     // The tag's revision right after this change.
     revision: integer("revision").notNull(),
+    undone: integer("undone", { mode: "boolean" }).default(false).notNull(),
   },
   (table) => [primaryKey({ columns: [table.changeId, table.tagId] })]
+);
+
+// Every tag assignment a change added or removed, never one it left as it was.
+// No foreign keys to the tag or repository: history has to outlive the tag, and
+// repositories are only deleted with the account, which deletes this too.
+export const agentChangeAssignment = sqliteTable(
+  "agent_change_assignment",
+  {
+    changeId: text("change_id")
+      .notNull()
+      .references(() => agentChange.id, { onDelete: "cascade" }),
+    starId: text("star_id").notNull(),
+    tagId: text("tag_id").notNull(),
+    effect: text("effect", { enum: ["added", "removed"] }).notNull(),
+    /** The change_id of the removed link, so undo can put it back. */
+    linkedBy: text("linked_by"),
+    // A removed link leaves nothing to compare with. Whoever adds it again
+    // writes this in the same batch: a change ID, or "web" for the user.
+    supersededBy: text("superseded_by"),
+    undone: integer("undone", { mode: "boolean" }).default(false).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.changeId, table.starId, table.tagId] }),
+    // Finds the removals that adding a link supersedes. Queries have to repeat
+    // this condition word for word to use it.
+    index("agent_change_assignment_removed_idx")
+      .on(table.starId, table.tagId)
+      .where(sql`${table.effect} = 'removed' and ${table.undone} = 0`),
+  ]
 );
 
 export const userRelations = relations(user, ({ many }) => ({
@@ -547,7 +590,22 @@ export const userTagRelations = relations(userTag, ({ one, many }) => ({
 
 export const agentChangeRelations = relations(agentChange, ({ many }) => ({
   tags: many(agentChangeTag),
+  assignments: many(agentChangeAssignment),
 }));
+
+export const agentChangeAssignmentRelations = relations(
+  agentChangeAssignment,
+  ({ one }) => ({
+    change: one(agentChange, {
+      fields: [agentChangeAssignment.changeId],
+      references: [agentChange.id],
+    }),
+    star: one(star, {
+      fields: [agentChangeAssignment.starId],
+      references: [star.id],
+    }),
+  })
+);
 
 export const agentChangeTagRelations = relations(agentChangeTag, ({ one }) => ({
   change: one(agentChange, {

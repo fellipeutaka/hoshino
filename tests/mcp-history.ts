@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 
+import { applyTags } from "./fixtures/agent-assignments.ts";
 import { starred } from "./fixtures/agent-library.ts";
 import {
   createTag,
@@ -131,7 +132,11 @@ void test("undo removes a tag that is unchanged and unused", async (t) => {
   await rpc.tags.assign(assignment);
   await rpc.tags.unassign(assignment);
 
-  assert.deepEqual(await page.undo(made.operationId), { status: "undone" });
+  assert.deepEqual(await page.undo(made.operationId), {
+    status: "undone",
+    reversed: 0,
+    skipped: 0,
+  });
   assert.deepEqual(await rpc.tags.list(), [kept.tag]);
 
   const changes = await page.changes();
@@ -140,7 +145,11 @@ void test("undo removes a tag that is unchanged and unused", async (t) => {
   assert.ok(undone?.undoneAt);
 
   // Another tab can ask again, and the agent's retry does not bring it back.
-  assert.deepEqual(await page.undo(made.operationId), { status: "undone" });
+  assert.deepEqual(await page.undo(made.operationId), {
+    status: "undone",
+    reversed: 0,
+    skipped: 0,
+  });
   assert.deepEqual(await createTag(app, token, "Reading", key), made);
   assert.deepEqual(await rpc.tags.list(), [kept.tag]);
 });
@@ -180,7 +189,11 @@ void test("undo keeps a tag that is used anywhere in the library", async (t) => 
 
   // A conflict changes nothing, so the owner can resolve it and undo.
   await rpc.tags.unassign({ githubRepoId: 3, tagId: tag.id });
-  assert.deepEqual(await page.undo(operationId), { status: "undone" });
+  assert.deepEqual(await page.undo(operationId), {
+    status: "undone",
+    reversed: 0,
+    skipped: 0,
+  });
   assert.deepEqual(await rpc.tags.list(), []);
 });
 
@@ -234,7 +247,11 @@ void test("history and undo outlast the connection and the write switch", async 
   assert.deepEqual(await page.changes(), before);
 
   await setAgentOptions(app);
-  assert.deepEqual(await page.undo(operationId), { status: "undone" });
+  assert.deepEqual(await page.undo(operationId), {
+    status: "undone",
+    reversed: 0,
+    skipped: 0,
+  });
   assert.deepEqual(await rpc.tags.list(), []);
 });
 
@@ -307,10 +324,19 @@ void test("history ends 30 days after the change", async (t) => {
 });
 
 void test("expired records are erased without a scheduled job", async (t) => {
-  const { app, connect, page } = await startTagWorker(t);
-  await createTag(app, await connect(manage), "Reading");
+  const { app, connect, page } = await startTagWorker(
+    t,
+    starred(1, "acme/rocket")
+  );
+
+  const earlier = await connect(manage);
+  await createTag(app, earlier, "Reading");
+  await applyTags(app, earlier, "assign_tags", 1, ["Reading"]);
   await passTime(app, days(31));
-  const recent = await createTag(app, await connect(manage), "Later");
+
+  const token = await connect(manage);
+  const recent = await createTag(app, token, "Later");
+  const added = await applyTags(app, token, "assign_tags", 1, ["Later"]);
   // A new Worker instance has not cleaned up yet. Opening Activity does.
   await setAgentOptions(app, { writes: true });
   await page.changes();
@@ -319,28 +345,36 @@ void test("expired records are erased without a scheduled job", async (t) => {
   // Erased data cannot be seen from outside, so look at what is stored.
   await eventually(async () => {
     const counts = await db.batch(
-      ["agent_change", "agent_change_tag", "agent_write_receipt"].map((table) =>
-        db.prepare(`SELECT count(*) AS count FROM ${table}`)
-      )
+      [
+        "agent_change",
+        "agent_change_tag",
+        "agent_change_assignment",
+        "agent_write_receipt",
+      ].map((table) => db.prepare(`SELECT count(*) AS count FROM ${table}`))
     );
 
     assert.deepEqual(
       counts.map(({ results }) => results),
-      Array.from({ length: 3 }, () => [{ count: 1 }])
+      [2, 2, 1, 2].map((count) => [{ count }])
     );
   });
 
   const changes = await page.changes();
   assert.deepEqual(
     changes.map(({ id }) => id),
-    [recent.operationId]
+    [added, recent.operationId]
   );
 });
 
 void test("deleting the account erases its history at once", async (t) => {
-  const { app, bob, connect, page } = await startTagWorker(t);
+  const { app, bob, connect, page } = await startTagWorker(
+    t,
+    starred(1, "acme/rocket")
+  );
+
   const token = await connect(manage);
   const { operationId } = await createTag(app, token, "Reading");
+  await applyTags(app, token, "assign_tags", 1, ["Reading"]);
   const other = await bob();
   await createTag(app, await other.connect(manage), "Kept");
 
@@ -361,9 +395,11 @@ void test("deleting the account erases its history at once", async (t) => {
 
   const db = await app.getD1Database("DB");
 
-  const { results } = await db
-    .prepare("SELECT name FROM agent_change_tag")
-    .all();
+  const [tags, assignments] = await db.batch([
+    db.prepare("SELECT name FROM agent_change_tag"),
+    db.prepare("SELECT star_id FROM agent_change_assignment"),
+  ]);
 
-  assert.deepEqual(results, [{ name: "Kept" }]);
+  assert.deepEqual(tags.results, [{ name: "Kept" }]);
+  assert.deepEqual(assignments.results, []);
 });

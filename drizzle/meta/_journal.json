@@ -71,6 +71,13 @@
       "when": 1798574316862,
       "tag": "0009_agent_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798574905410,
+      "tag": "0010_agent_assignments",
+      "breakpoints": true
     }
   ]
 }

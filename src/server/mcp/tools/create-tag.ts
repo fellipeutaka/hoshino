@@ -47,7 +47,7 @@ export const createTag = defineTool({
       return await writeOnce(
         connection,
         { tool: "create_tag", input, output },
-        {
+        () => ({
           result: { tag, operationId },
           statements: [
             insertUserTag(userId, tag),
@@ -57,7 +57,7 @@ export const createTag = defineTool({
               tags: [{ ...tag, effect: "created" }],
             }),
           ],
-        }
+        })
       );
     } catch (error) {
       const existing =

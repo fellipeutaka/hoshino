@@ -5,28 +5,68 @@ import type { client } from "#/lib/orpc.ts";
 
 type UndoResult = Awaited<ReturnType<typeof client.connections.undo>>;
 
-const operations: Record<AgentChange["operation"], string> = {
-  create_tag: "Created tag",
-};
+const counted = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`;
 
-export function describeChange({ operation, tags }: AgentChange) {
-  return `${operations[operation]} ${tags.map(({ name }) => `“${name}”`).join(", ")}`;
+const repositories = (count: number) =>
+  counted(count, "repository", "repositories");
+
+export const assignments = (count: number) =>
+  counted(count, "tag assignment", "tag assignments");
+
+export function describeChange({
+  operation,
+  repositories: { count, example },
+  tags,
+}: AgentChange) {
+  const names = tags.map(({ name }) => `“${name}”`).join(", ");
+  const where = count === 1 && example ? example : repositories(count);
+
+  switch (operation) {
+    case "create_tag": {
+      return `Created tag ${names}`;
+    }
+
+    case "assign_tags": {
+      return `Added ${names} to ${where}`;
+    }
+
+    case "unassign_tags": {
+      return `Removed ${names} from ${where}`;
+    }
+
+    default: {
+      return operation satisfies never;
+    }
+  }
 }
+
+const editedSince = (count: number) =>
+  `${count === 1 ? "was" : "were"} edited after the agent’s change.`;
 
 /** Say what undo did, or which later work it kept and what to do instead. */
 export function describeOutcome(result: UndoResult) {
   if (result.status === "undone") {
-    return "Undone. The tag is no longer in your library.";
+    const { reversed, skipped } = result;
+
+    if (reversed + skipped === 0) {
+      return "Undone. The tag is no longer in your library.";
+    }
+
+    const kept = skipped
+      ? ` Skipped ${skipped} that ${editedSince(skipped)}`
+      : "";
+
+    return `Undone. Reversed ${assignments(reversed)}.${kept}`;
   }
 
   switch (result.reason) {
-    case "in_use": {
-      const repositories =
-        result.repositories === 1
-          ? "1 repository"
-          : `${result.repositories} repositories`;
+    case "edited": {
+      return `Nothing undone. Skipped ${assignments(result.skipped)} that ${editedSince(result.skipped)} You can still change these tags in your library.`;
+    }
 
-      return `Not undone, because this tag is on ${repositories}. That includes inactive ones, which your library does not show. To remove the tag from all of them, delete it in your library.`;
+    case "in_use": {
+      return `Not undone, because this tag is on ${repositories(result.repositories)}. That includes inactive ones, which your library does not show. To remove the tag from all of them, delete it in your library.`;
     }
 
     case "changed": {
