@@ -57,6 +57,13 @@
       "when": 1798572611761,
       "tag": "0007_agent_last_use",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798573640777,
+      "tag": "0008_agent_changes",
+      "breakpoints": true
     }
   ]
 }

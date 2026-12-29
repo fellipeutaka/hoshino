@@ -7,7 +7,9 @@ import type {
 import { z } from "zod";
 
 import type { AgentConnection } from "../access.ts";
-import { ToolError } from "./tool-error.ts";
+import { enabledPermissions } from "../scopes.ts";
+import type { Permission } from "../scopes.ts";
+import { insufficientPermission, ToolError } from "./tool-error.ts";
 
 interface ToolDefinition<
   Input extends z.ZodObject,
@@ -17,6 +19,8 @@ interface ToolDefinition<
   title: string;
   description: string;
   annotations: ToolAnnotations;
+  /** Hide the tool while this is disabled and refuse connections without it. */
+  permission?: Permission;
   /** Use a strict object, so a misspelled argument is not silently ignored. */
   input: Input;
   output: Output;
@@ -57,8 +61,19 @@ function unexpectedError(tool: string, error: string) {
 export function defineTool<
   Input extends z.ZodObject,
   Output extends z.ZodObject,
->({ name, input, output, run, ...details }: ToolDefinition<Input, Output>) {
+>({
+  name,
+  permission,
+  input,
+  output,
+  run,
+  ...details
+}: ToolDefinition<Input, Output>) {
   return (server: McpServer, connection: AgentConnection) => {
+    if (permission && !enabledPermissions.includes(permission)) {
+      return;
+    }
+
     const outputSchema: StandardSchemaWithJSON = output;
 
     server.registerTool(
@@ -66,6 +81,10 @@ export function defineTool<
       { ...details, inputSchema: advertise(input), outputSchema },
       async (args): Promise<CallToolResult> => {
         try {
+          if (permission && !connection.permissions.includes(permission)) {
+            throw insufficientPermission(permission);
+          }
+
           const parsed = input.safeParse(args);
 
           if (!parsed.success) {

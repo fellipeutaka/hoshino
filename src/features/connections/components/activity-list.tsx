@@ -1,0 +1,220 @@
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useEffect, useId, useRef } from "react";
+
+import { Button } from "#/components/ui/button.tsx";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "#/components/ui/empty.tsx";
+import { Item, ItemActions, ItemContent } from "#/components/ui/item.tsx";
+import { UtcTime } from "#/components/utc-time.tsx";
+import { recheckSession } from "#/features/auth/lib/session.ts";
+import {
+  describeChange,
+  describeOutcome,
+  describeUndoError,
+} from "#/features/connections/lib/agent-changes.ts";
+import {
+  activityQueryOptions,
+  isSessionError,
+  undoChangeMutationOptions,
+} from "#/features/connections/queries.ts";
+import type { AgentChange } from "#/features/connections/queries.ts";
+import { userTagsQueryOptions } from "#/features/tags/queries.ts";
+
+export function ActivityList({ sessionId }: { sessionId: string }) {
+  const activity = useInfiniteQuery(activityQueryOptions(sessionId));
+  const list = useRef<HTMLUListElement>(null);
+  const firstOlder = useRef<number>(null);
+  const changes = activity.data?.pages.flatMap((page) => page.changes);
+  const count = changes?.length ?? 0;
+
+  // The button that loaded older changes can be gone, so continue at the first.
+  useEffect(() => {
+    if (firstOlder.current !== null && count > firstOlder.current) {
+      list.current?.children[firstOlder.current]?.querySelector("h3")?.focus();
+      firstOlder.current = null;
+    }
+  }, [count]);
+
+  if (activity.isPending) {
+    return <output className="text-muted-foreground">Loading activity…</output>;
+  }
+
+  function tryAgain() {
+    if (activity.error && isSessionError(activity.error)) {
+      recheckSession();
+    } else if (activity.isFetchNextPageError) {
+      void activity.fetchNextPage();
+    } else {
+      void activity.refetch();
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {changes?.length === 0 && (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyTitle>No changes in the last 30 days</EmptyTitle>
+            <EmptyDescription>
+              Tags that agents create for you appear here.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
+      {count > 0 && (
+        <ul className="flex flex-col gap-3" ref={list}>
+          {changes?.map((change) => (
+            <ActivityItem
+              change={change}
+              key={change.id}
+              sessionId={sessionId}
+            />
+          ))}
+        </ul>
+      )}
+      {activity.isError && (
+        <div className="flex flex-wrap items-center gap-2" role="alert">
+          Could not load your activity.
+          <Button onClick={tryAgain} type="button" variant="outline">
+            Try again
+          </Button>
+        </div>
+      )}
+      {activity.hasNextPage && !activity.isError && (
+        <Button
+          disabled={activity.isFetchingNextPage}
+          onClick={() => {
+            firstOlder.current = count;
+            void activity.fetchNextPage();
+          }}
+          type="button"
+          variant="outline"
+        >
+          {activity.isFetchingNextPage ? "Loading…" : "Show older changes"}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function ActivityItem({
+  change,
+  sessionId,
+}: {
+  change: AgentChange;
+  sessionId: string;
+}) {
+  const queryClient = useQueryClient();
+  const { queryKey } = activityQueryOptions(sessionId);
+  const heading = useId();
+  const details = useId();
+  const outcome = useRef<HTMLOutputElement>(null);
+
+  const undo = useMutation({
+    ...undoChangeMutationOptions(),
+    onSuccess: ({ status }) => {
+      if (status === "undone") {
+        queryClient.setQueryData(
+          queryKey,
+          (current) =>
+            current && {
+              ...current,
+              pages: current.pages.map((page) => ({
+                ...page,
+                changes: page.changes.map((shown) =>
+                  shown.id === change.id
+                    ? { ...shown, undoneAt: new Date() }
+                    : shown
+                ),
+              })),
+            }
+        );
+        // The button is about to disappear.
+        outcome.current?.focus();
+        void queryClient.invalidateQueries({
+          queryKey: userTagsQueryOptions().queryKey,
+        });
+      }
+
+      void queryClient.invalidateQueries({ queryKey });
+    },
+    onError: (error) => {
+      if (isSessionError(error)) {
+        recheckSession();
+      }
+    },
+  });
+
+  return (
+    <Item className="bg-card items-start" render={<li />} variant="outline">
+      <ItemContent className="min-w-0 basis-60 gap-2">
+        <h3
+          className="rounded-md font-medium wrap-anywhere outline-offset-4"
+          id={heading}
+          tabIndex={-1}
+        >
+          {describeChange(change)}
+        </h3>
+        <dl
+          className="[&_dt]:text-muted-foreground grid gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]"
+          id={details}
+        >
+          <dt>Agent</dt>
+          <dd className="wrap-anywhere">{change.clientName}</dd>
+          <dt>Connected</dt>
+          <dd>
+            <UtcTime value={change.connectedAt} />
+          </dd>
+          <dt>Changed</dt>
+          <dd>
+            <UtcTime value={change.changedAt} />
+          </dd>
+          {change.undoneAt && (
+            <>
+              <dt>Undone</dt>
+              <dd>
+                <UtcTime value={change.undoneAt} />
+              </dd>
+            </>
+          )}
+        </dl>
+        <output
+          className="block rounded-md text-sm outline-offset-4 empty:sr-only"
+          ref={outcome}
+          tabIndex={-1}
+        >
+          {undo.data && describeOutcome(undo.data)}
+        </output>
+        {undo.error && (
+          <p className="text-destructive text-sm" role="alert">
+            {describeUndoError(undo.error)}
+          </p>
+        )}
+      </ItemContent>
+      {!change.undoneAt && (
+        <ItemActions>
+          <Button
+            aria-describedby={`${heading} ${details}`}
+            disabled={undo.isPending}
+            focusableWhenDisabled
+            onClick={() => {
+              undo.mutate({ changeId: change.id, sessionId });
+            }}
+            type="button"
+            variant="outline"
+          >
+            {undo.isPending ? "Undoing…" : "Undo"}
+          </Button>
+        </ItemActions>
+      )}
+    </Item>
+  );
+}

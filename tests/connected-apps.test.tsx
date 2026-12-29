@@ -26,6 +26,12 @@ import { renderRoute } from "./render-route.tsx";
 
 type Connection = Awaited<ReturnType<typeof client.connections.list>>[number];
 
+type Activity = Awaited<ReturnType<typeof client.connections.activity>>;
+
+type Change = Activity["changes"][number];
+
+type Undo = Awaited<ReturnType<typeof client.connections.undo>>;
+
 interface Reply {
   body: object | null;
   status?: number;
@@ -71,6 +77,8 @@ vi.mock(import("#/lib/orpc.ts"), () => {
 const endpoint = "https://hoshino.example.org/mcp";
 const listPath = "/api/rpc/connections/list";
 const revokePath = "/api/rpc/connections/revoke";
+const activityPath = "/api/rpc/connections/activity";
+const undoPath = "/api/rpc/connections/undo";
 
 const ada = { id: "ada", name: "Ada", email: "ada@example.com" };
 const work = { id: "ada-work", name: "Ada Work", email: "ada@work.example" };
@@ -91,7 +99,24 @@ const claude: Connection = {
   lastUsedAt: null,
 };
 
-function rpcResult(value?: Connection[]): Reply {
+const reading: Change = {
+  id: "change-1",
+  clientName: "Codex",
+  connectedAt: new Date("2026-12-20T09:30:00Z"),
+  operation: "create_tag",
+  changedAt: new Date("2026-12-28T17:05:00Z"),
+  undoneAt: null,
+  tags: [{ id: "tag-1", name: "Reading" }],
+};
+
+const later: Change = {
+  ...reading,
+  id: "change-2",
+  changedAt: new Date("2026-12-21T08:00:00Z"),
+  tags: [{ id: "tag-2", name: "Later" }],
+};
+
+function rpcResult(value?: Connection[] | Activity | Undo): Reply {
   const [json, meta] = new StandardRPCJsonSerializer().serialize(value);
 
   return { body: { json, meta } };
@@ -107,6 +132,30 @@ interface Server {
   connections: Record<string, Connection[]>;
   list?: () => Reply | Promise<Reply>;
   revoke?: () => Reply | Promise<Reply>;
+  changes?: Record<string, Change[]>;
+  /** Answer instead of returning every change at once. */
+  activity?: (body: string) => Reply | Promise<Reply>;
+  undo?: () => Reply | Promise<Reply>;
+}
+
+async function answerActivity(
+  server: Server,
+  path: string,
+  body: string,
+  userId: string
+) {
+  if (path === undoPath) {
+    return (await server.undo?.()) ?? rpcResult({ status: "undone" });
+  }
+
+  if (!body.includes(`"${userId}-session"`)) {
+    return rpcError("FORBIDDEN", 403);
+  }
+
+  return (
+    (await server.activity?.(body)) ??
+    rpcResult({ changes: server.changes?.[userId] ?? [], nextCursor: null })
+  );
 }
 
 function serve(server: Server) {
@@ -126,6 +175,10 @@ function serve(server: Server) {
           ? rpcResult(server.connections[user.id] ?? [])
           : rpcError("FORBIDDEN", 403))
       );
+    }
+
+    if ((path === activityPath || path === undoPath) && user) {
+      return await answerActivity(server, path, body, user.id);
     }
 
     if (path === revokePath && user) {
@@ -417,7 +470,9 @@ describe("connected apps", () => {
       .map(([path]) => path)
       .filter((path) => path.startsWith("/api/rpc/"));
 
-    expect(new Set(procedures)).toStrictEqual(new Set([listPath, revokePath]));
+    expect(new Set(procedures)).toStrictEqual(
+      new Set([listPath, revokePath, activityPath])
+    );
   });
 
   it("keeps the connection when the user cancels", async () => {
@@ -554,6 +609,211 @@ describe("connected apps", () => {
     });
 
     expect(sent(listPath)).toStrictEqual([]);
+  });
+});
+
+async function askToUndo(tag: string) {
+  const item = await connection(`Created tag “${tag}”`);
+  const button = within(item).getByRole("button", { name: "Undo" });
+  button.focus();
+  fireEvent.click(button);
+
+  return item;
+}
+
+describe("agent activity", () => {
+  afterEach(reset);
+
+  it("shows which connection changed what and when", async () => {
+    serve({
+      user: ada,
+      connections: {},
+      changes: {
+        ada: [
+          reading,
+          { ...later, undoneAt: new Date("2026-12-22T10:00:00Z") },
+        ],
+      },
+    });
+    open();
+
+    const recent = await connection("Created tag “Reading”");
+
+    expect(detailsOf(recent)).toStrictEqual({
+      Agent: "Codex",
+      Connected: "Dec 20, 2026, 9:30 AM UTC",
+      Changed: "Dec 28, 2026, 5:05 PM UTC",
+    });
+
+    const undone = await connection("Created tag “Later”");
+
+    expect(detailsOf(undone).Undone).toBe("Dec 22, 2026, 10:00 AM UTC");
+    expect(within(undone).queryByRole("button")).toBeNull();
+  });
+
+  it("explains an empty history", async () => {
+    serve({ user: ada, connections: {} });
+    open();
+
+    await expect(
+      screen.findByText("No changes in the last 30 days")
+    ).resolves.toBeTruthy();
+  });
+
+  it("undoes a change and keeps the keyboard in place", async () => {
+    const server = serve({
+      user: ada,
+      connections: {},
+      changes: { ada: [reading] },
+    });
+
+    server.undo = () => {
+      server.changes = { ada: [{ ...reading, undoneAt: new Date() }] };
+
+      return rpcResult({ status: "undone" });
+    };
+
+    open();
+
+    const item = await askToUndo("Reading");
+    const notice = await within(item).findByText(/^Undone\./u);
+
+    expect(document.activeElement).toBe(notice);
+    expect(within(item).queryByRole("button")).toBeNull();
+    expect(detailsOf(item)).toHaveProperty("Undone");
+    expect(sent(undoPath)).toStrictEqual([
+      { json: { changeId: "change-1", sessionId: "ada-session" } },
+    ]);
+  });
+
+  it.each<[string, Undo, RegExp]>([
+    [
+      "used",
+      { status: "conflict", reason: "in_use", repositories: 2 },
+      /on 2 repositories.*inactive ones/u,
+    ],
+    [
+      "edited",
+      { status: "conflict", reason: "changed" },
+      /edited after the agent created it/u,
+    ],
+    ["deleted", { status: "conflict", reason: "deleted" }, /already deleted/u],
+  ])(
+    "explains why a tag that was %s stays as it is",
+    async (_, result, text) => {
+      serve({
+        user: ada,
+        connections: {},
+        changes: { ada: [reading] },
+        undo: () => rpcResult(result),
+      });
+      open();
+
+      const item = await askToUndo("Reading");
+      await within(item).findByText(text);
+
+      expect(detailsOf(item)).not.toHaveProperty("Undone");
+      expect(document.activeElement).toBe(
+        within(item).getByRole("button", { name: "Undo" })
+      );
+    }
+  );
+
+  it("says when undo failed or the change expired", async () => {
+    const server = serve({
+      user: ada,
+      connections: {},
+      changes: { ada: [reading] },
+      undo: () => rpcError("INTERNAL_SERVER_ERROR", 500),
+    });
+
+    open();
+
+    const item = await askToUndo("Reading");
+
+    await expect(within(item).findByRole("alert")).resolves.toHaveProperty(
+      "textContent",
+      "Could not undo this change. Try again."
+    );
+
+    server.undo = () => rpcError("NOT_FOUND", 404);
+    await askToUndo("Reading");
+    await within(item).findByText(/keeps changes for 30 days/u);
+  });
+
+  it("loads older changes and continues from the first one", async () => {
+    const { changedAt } = reading;
+
+    serve({
+      user: ada,
+      connections: {},
+      activity: (body) =>
+        body.includes('"cursor"')
+          ? rpcResult({ changes: [later], nextCursor: null })
+          : rpcResult({
+              changes: [reading],
+              nextCursor: { changedAt, id: reading.id },
+            }),
+    });
+    open();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Show older changes" })
+    );
+
+    const older = await screen.findByRole("heading", {
+      name: "Created tag “Later”",
+    });
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(older);
+    });
+
+    expect(
+      screen.queryByRole("button", { name: "Show older changes" })
+    ).toBeNull();
+
+    await connection("Created tag “Reading”");
+  });
+
+  it("recovers from a failed load", async () => {
+    const server = serve({
+      user: ada,
+      connections: {},
+      changes: { ada: [reading] },
+      activity: () => rpcError("INTERNAL_SERVER_ERROR", 500),
+    });
+
+    open();
+
+    const alert = await screen.findByRole("alert");
+
+    expect(alert.textContent).toMatch(/Could not load your activity/u);
+
+    delete server.activity;
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    await connection("Created tag “Reading”");
+  });
+
+  it("belongs to the account that is signed in", async () => {
+    const server = serve({
+      user: ada,
+      connections: {},
+      changes: { ada: [reading], "ada-work": [later] },
+    });
+
+    open();
+    await connection("Created tag “Reading”");
+
+    // Another tab signed in to a different account.
+    server.user = work;
+    server.undo = () => rpcError("FORBIDDEN", 403);
+    await askToUndo("Reading");
+    await connection("Created tag “Later”");
+
+    expect(
+      screen.queryByRole("heading", { name: "Created tag “Reading”" })
+    ).toBeNull();
   });
 });
 

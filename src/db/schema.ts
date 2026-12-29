@@ -177,6 +177,9 @@ export const userTag = sqliteTable(
       .references(() => user.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     normalizedName: text("normalized_name").notNull(),
+    // Goes up with every edit, on the web or by an agent. Undo compares it to
+    // tell whether someone changed the tag since, even back to the same name.
+    revision: integer("revision").default(1).notNull(),
     createdAt: timestamp("created_at").default(now).notNull(),
     updatedAt: timestamp("updated_at")
       .default(now)
@@ -446,6 +449,68 @@ export const oauthAccessToken = sqliteTable(
   ]
 );
 
+// The result of each agent write, so a retry returns it and changes nothing.
+export const agentWriteReceipt = sqliteTable(
+  "agent_write_receipt",
+  {
+    // Gone with the connection, because only that connection can retry.
+    connectionId: text("connection_id")
+      .notNull()
+      .references(() => oauthConsent.id, { onDelete: "cascade" }),
+    idempotencyKey: text("idempotency_key").notNull(),
+    // Identifies the exact request without keeping it.
+    intentHash: text("intent_hash").notNull(),
+    result: text("result").notNull(),
+    createdAt: timestamp("created_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.connectionId, table.idempotencyKey] }),
+    index("agent_write_receipt_createdAt_idx").on(table.createdAt),
+  ]
+);
+
+// What agents changed, for the owner to review and undo. Each row describes the
+// connection itself, because history outlives it.
+export const agentChange = sqliteTable(
+  "agent_change",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    clientName: text("client_name").notNull(),
+    connectedAt: timestamp("connected_at").notNull(),
+    operation: text("operation", { enum: ["create_tag"] }).notNull(),
+    createdAt: timestamp("created_at").notNull(),
+    undoneAt: timestamp("undone_at"),
+  },
+  (table) => [
+    index("agent_change_userId_createdAt_idx").on(
+      table.userId,
+      table.createdAt,
+      table.id
+    ),
+    index("agent_change_createdAt_idx").on(table.createdAt),
+  ]
+);
+
+// The tags a change affected. No foreign key to the tag: history has to outlive
+// it. The ID also tells a tag apart from a later one with the same name.
+export const agentChangeTag = sqliteTable(
+  "agent_change_tag",
+  {
+    changeId: text("change_id")
+      .notNull()
+      .references(() => agentChange.id, { onDelete: "cascade" }),
+    tagId: text("tag_id").notNull(),
+    name: text("name").notNull(),
+    effect: text("effect", { enum: ["created"] }).notNull(),
+    // The tag's revision right after this change.
+    revision: integer("revision").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.changeId, table.tagId] })]
+);
+
 export const userRelations = relations(user, ({ many }) => ({
   accounts: many(account),
   stars: many(star),
@@ -473,6 +538,17 @@ export const userTagRelations = relations(userTag, ({ one, many }) => ({
     references: [user.id],
   }),
   assignments: many(starTag),
+}));
+
+export const agentChangeRelations = relations(agentChange, ({ many }) => ({
+  tags: many(agentChangeTag),
+}));
+
+export const agentChangeTagRelations = relations(agentChangeTag, ({ one }) => ({
+  change: one(agentChange, {
+    fields: [agentChangeTag.changeId],
+    references: [agentChange.id],
+  }),
 }));
 
 export const starTagRelations = relations(starTag, ({ one }) => ({

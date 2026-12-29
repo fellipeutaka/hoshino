@@ -341,7 +341,8 @@ const day = 24 * 60 * 60;
 
 export const days = (count: number) => count * day;
 
-// Every stored time that decides whether agent access is still valid.
+// Every stored time that decides whether agent access is still valid or an
+// agent's change can still be seen.
 const agentTimes = {
   oauth_client: ["created_at", "updated_at", "last_connected_at"],
   oauth_approval: ["created_at", "expires_at"],
@@ -354,6 +355,8 @@ const agentTimes = {
     "rotated_at",
     "rotation_replay_expires_at",
   ],
+  agent_write_receipt: ["created_at"],
+  agent_change: ["created_at", "connected_at", "undone_at"],
 };
 
 /**

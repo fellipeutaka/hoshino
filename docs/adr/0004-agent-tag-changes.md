@@ -28,3 +28,14 @@ Undo preserves later edits from the user or other agents. If someone removes and
 | Add or remove assignments | Reverse only the actual changes that remain eligible, including within a batch. |
 | Rename a tag | Restore its previous name if still available and the rename has not been superseded. |
 | Delete a tag | Restore the tag and eligible assignments. |
+
+## How it is stored
+
+An agent write commits its change, its history and the result for retries in one D1 batch. The batch fails as a whole if the connection was revoked or lost `tags:write` in the meantime.
+
+- **Retries:** A receipt per connection and key holds a hash of the exact request and its result. Copies that arrive together compete for one receipt, so only one commits. Receipts disappear with the connection.
+- **History:** Each change describes the connection itself and names tags by ID without a foreign key, so it outlives both.
+- **Later edits:** Every edit to a tag raises its `revision`, on the web too. Undo acts only if the revision is the one the change left. Renaming a tag and back still counts as an edit, and a tag recreated under the same name has another ID.
+- **Expiry:** Reads ignore records older than 30 days. [Cleanup](../mcp-authorization.md#expiry-and-cleanup) erases them later, without a scheduled job.
+
+Undo decides and acts in one batch, so no edit can slip between. A conflict changes nothing and the user can resolve it and try again. We considered database triggers for detecting edits and chose explicit revisions, because nothing else in the schema relies on triggers.

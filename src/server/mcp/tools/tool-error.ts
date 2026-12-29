@@ -1,17 +1,24 @@
 import type { ToolErrorResult } from "@modelcontextprotocol/server";
 import type { z } from "zod";
 
+import type { UserTagSummary } from "#/server/tags/user-tag.ts";
+
 import type { repositorySchema } from "../repositories.ts";
+import type { Permission } from "../scopes.ts";
 
 export type ToolErrorCode =
   | "ambiguous_repository"
+  | "idempotency_key_reused"
+  | "insufficient_permission"
   | "internal_error"
   | "invalid_input"
-  | "not_found";
+  | "not_found"
+  | "tag_exists";
 
 /** Facts the agent can act on. Include only what the connection may read. */
 interface ToolErrorDetails {
   candidates?: z.infer<typeof repositorySchema>[];
+  tag?: UserTagSummary;
 }
 
 /** An error the agent reads as `{ error: { code, message, ...details } }`. */
@@ -45,4 +52,11 @@ export class ToolError extends Error {
       ],
     };
   }
+}
+
+export function insufficientPermission(permission: Permission) {
+  return new ToolError(
+    "insufficient_permission",
+    `This needs the ${permission} permission. The user can grant it by connecting this client to Hoshino again.`
+  );
 }

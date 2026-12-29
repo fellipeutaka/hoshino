@@ -45,7 +45,7 @@ A connection expires 90 days after its last renewal. Access tokens last 15 minut
 
 **We keep the 30-second retry window for renewals.** Without it, a lost response or two processes sharing one credential would look like theft and end the connection. Within the window, the old token only returns the response already issued. After it, reusing the token ends the connection. A thief gains the same tokens the client has, and the next reuse exposes the copy. Revocation still applies at once because the retry data is deleted with the grant.
 
-Registration and token requests trigger cleanup in the background, at most hourly per Worker isolate. There is no scheduled job. Access checks never depend on cleanup.
+Registration requests, token requests and opening Activity trigger cleanup in the background, at most hourly per Worker isolate. There is no scheduled job. Access checks never depend on cleanup.
 
 | Data | Removed |
 | --- | --- |
@@ -54,11 +54,12 @@ Registration and token requests trigger cleanup in the background, at most hourl
 | Rotated refresh tokens | After their own 90 days, because recognizing one again is what detects a copy |
 | Retry data, which contains the next tokens in encrypted form | After the 30-second window |
 | Clients no signed-in user ever answered | After 7 days without an authorization attempt |
+| History of agent changes and results kept for retries | 30 days after the change |
 | Other clients without a connection | A year after a user last answered them or they last received tokens |
 
 The last rule is long because Claude Code keeps its client ID after losing access. In a rehearsal it could not reconnect once that ID was gone. Codex registers again each time.
 
-Account deletion removes grants, tokens and approval records in D1 and unredeemed codes in AuthStorage.
+Account deletion removes grants, tokens, approval records and the history of agent changes in D1 and unredeemed codes in AuthStorage.
 
 ## Connected apps
 
@@ -67,6 +68,7 @@ Users set up, inspect and revoke connections at `/settings/connections`. The lib
 - **Session binding:** The page sends the ID of the session it shows with every request. The server answers 403 if the browser has changed session since, so one account never sees or revokes another's connections.
 - **Revocation** deletes the grant and keeps the client, because Claude Code reconnects with its earlier ID. Revoking a connection that is already gone succeeds.
 - **Last use** is the time of the last request `/mcp` accepted. It is written in the background, at most every 15 minutes per connection, so it can be that far behind. An active client already writes a renewal that often. Renewing alone does not count as use, and neither does a refused request.
+- **Activity** lists what agents changed in the last 30 days and lets the user undo it, including after revocation. See [how changes are recorded](adr/0004-agent-tag-changes.md#how-it-is-stored).
 - **No GitHub requests:** The page reads only Hoshino's own data and never starts a sync.
 
 These are the setup commands the page shows:
@@ -178,7 +180,7 @@ Codex renews the same way:
 - **Not deployed.** The checks used workerd locally, not Cloudflare's network, and no real GitHub or model account.
 - **No Client ID Metadata Documents.** Better Auth requires a transport that pins the resolved address, which `fetch` on Workers cannot do. MCP now prefers these documents over dynamic registration.
 - **Open registration.** Anyone can register a client and choose its name. Better Auth limits this to 5 per minute per IP address in production. Codex registers on every sign-in. Cleanup bounds how long unused clients stay.
-- **Cleanup needs traffic.** Without registrations or token requests, expired data stays in D1. It still grants nothing.
+- **Cleanup needs traffic.** Without registrations, token requests or visits to Activity, expired data stays in D1. It still grants nothing and is never shown.
 - **Forgotten client IDs.** Claude Code cannot reconnect with an ID that cleanup removed. The user has to clear its Hoshino sign-in first.
 - **Extra metadata.** Discovery names an introspection endpoint that Hoshino does not serve.
 - **Failed account deletion** signs out browsers but keeps agent connections, because the account still exists.

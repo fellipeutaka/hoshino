@@ -2,6 +2,13 @@ import { ORPCError } from "@orpc/client";
 
 import { immediateMutationOptions } from "#/lib/immediate-mutation.ts";
 import { orpc } from "#/lib/orpc.ts";
+import type { client } from "#/lib/orpc.ts";
+
+type Activity = Awaited<ReturnType<typeof client.connections.activity>>;
+
+type ActivityCursor = NonNullable<Activity["nextCursor"]>;
+
+export type AgentChange = Activity["changes"][number];
 
 export function connectionRequestQueryOptions(query: string) {
   return orpc.connections.describeRequest.queryOptions({
@@ -21,6 +28,21 @@ export function connectionsQueryOptions(sessionId: string) {
 
 export function revokeConnectionMutationOptions() {
   return orpc.connections.revoke.mutationOptions(immediateMutationOptions);
+}
+
+/** Pages of what agents changed, for one session like the list above. */
+export function activityQueryOptions(sessionId: string) {
+  return orpc.connections.activity.infiniteOptions({
+    input: (cursor: ActivityCursor | undefined) => ({ sessionId, cursor }),
+    initialPageParam: undefined,
+    getNextPageParam: ({ nextCursor }) => nextCursor ?? undefined,
+    networkMode: "always",
+    retry: false,
+  });
+}
+
+export function undoChangeMutationOptions() {
+  return orpc.connections.undo.mutationOptions(immediateMutationOptions);
 }
 
 /** Whether the server refused because the page shows an outdated session. */

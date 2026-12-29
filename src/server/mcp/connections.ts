@@ -21,6 +21,8 @@ import {
   oauthRefreshToken,
 } from "#/db/schema.ts";
 
+import { removeExpiredHistory } from "./history.ts";
+
 const minute = 60 * 1000;
 const hour = 60 * minute;
 const day = 24 * hour;
@@ -86,6 +88,7 @@ async function removeUnusable() {
   const now = new Date();
 
   await db.batch([
+    ...removeExpiredHistory(),
     db.delete(oauthConsent).where(connectionEnded()),
     db.delete(oauthAccessToken).where(lt(oauthAccessToken.expiresAt, now)),
     // Rotated tokens stay until they expire. Finding one again means it was
@@ -127,9 +130,9 @@ async function removeUnusable() {
 let nextCleanup = 0;
 
 /**
- * Remove authorization data nothing can use, at most hourly per isolate. The
- * requests that create it call this, so no scheduled job is needed. Access
- * never depends on it: every check reads expiry and the grant itself.
+ * Remove expired history and authorization data nothing can use, at most hourly
+ * per isolate. Requests that create or show it call this, so no scheduled job is
+ * needed. Nothing depends on it: every read checks expiry and the grant itself.
  */
 export function scheduleCleanup() {
   if (Date.now() < nextCleanup) {

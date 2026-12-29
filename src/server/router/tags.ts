@@ -6,18 +6,13 @@ import { databaseStarTagAssignmentStore } from "#/server/tags/star-tag.ts";
 import type { StarTagAssignmentStore } from "#/server/tags/star-tag.ts";
 import {
   databaseUserTagStore,
+  tagNameSchema,
   UserTagNameConflictError,
   toUserTagSummary,
 } from "#/server/tags/user-tag.ts";
 import type { UserTagStore } from "#/server/tags/user-tag.ts";
 
 export type { UserTagStore } from "#/server/tags/user-tag.ts";
-
-const tagNameSchema = z
-  .string()
-  .trim()
-  .min(1, "Tag names cannot be empty.")
-  .max(50, "Tag names must be 50 characters or fewer.");
 
 const tagIdSchema = z.string().trim().min(1);
 

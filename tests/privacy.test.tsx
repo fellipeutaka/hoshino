@@ -20,8 +20,8 @@ describe("public privacy policy", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Privacy policy" })
     ).toBeDefined();
-    expect(screen.getByText("December 28, 2026").getAttribute("datetime")).toBe(
-      "2026-12-28"
+    expect(screen.getByText("December 29, 2026").getAttribute("datetime")).toBe(
+      "2026-12-29"
     );
     expect(
       screen
@@ -50,6 +50,18 @@ describe("public privacy policy", () => {
         .getByRole("link", { name: "GitHub’s authorized OAuth apps" })
         .getAttribute("href")
     ).toBe("https://github.com/settings/applications");
+  });
+
+  it("discloses how long records of agent changes keep deleted information", () => {
+    readPolicy();
+
+    expect(
+      screen.getByText(/30 days from the change.*revoke.*renamed, deleted/iu)
+    ).toBeDefined();
+    expect(screen.getByText(/can stay stored a while longer/iu)).toBeDefined();
+    expect(
+      screen.getByText(/every record of agent changes immediately/iu)
+    ).toBeDefined();
   });
 
   it("explains the sign-in delay and how to retry an unconfirmed deletion", () => {
