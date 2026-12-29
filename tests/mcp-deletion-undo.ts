@@ -193,6 +193,21 @@ void test("undo skips and counts repositories that Hoshino no longer has", async
   assert.partialDeepStrictEqual(change, { reversed: 1, skipped: 1 });
 });
 
+void test("Activity still offers undo when the only repository is gone", async (t) => {
+  const { app, rpc, page, assign, remove } = await start(t);
+  const tag = await rpc.tags.create({ name: "Reading" });
+  await assign(tag.id, 2);
+  const changeId = await remove(tag.id);
+
+  const db = await app.getD1Database("DB");
+  await db.exec("DELETE FROM star WHERE github_repo_id = 2");
+
+  const [change] = await page.changes();
+  assert.deepEqual(change.repositories, { count: 1, example: null });
+  assert.deepEqual(await page.undo(changeId), undone(0, 1));
+  assert.deepEqual(await rpc.tags.list(), [tag]);
+});
+
 void test("an agent's earlier assignments can still be undone after a deletion was", async (t) => {
   const { app, rpc, page, token, assign, remove } = await start(t);
   const tag = await rpc.tags.create({ name: "Reading" });

@@ -71,7 +71,7 @@ export async function restoreDeletedTag(
   const [deleted] = await db
     .select({ name: agentChangeTag.name })
     .from(agentChangeTag)
-    .where(deletedHere);
+    .where(and(deletedHere, open));
 
   if (!deleted) {
     return [];

@@ -163,7 +163,8 @@ export async function listChanges(
         skipped: skippedCount,
         repositories: {
           count: repositoryCount,
-          example: assignments.at(0)?.star.fullName ?? null,
+          // History can outlive the repository it refers to.
+          example: assignments.at(0)?.star?.fullName ?? null,
         },
         tags: tags.map(({ tagId, name, previousName }) => ({
           id: tagId,
