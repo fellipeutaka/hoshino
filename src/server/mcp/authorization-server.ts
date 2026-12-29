@@ -90,6 +90,7 @@ const approvals: BetterAuthPlugin = {
             throw new APIError("BAD_REQUEST", { code: "INVALID_APPROVAL" });
           }
 
+          const startedAt = Date.now();
           const current = await getSessionFromCtx(ctx);
 
           // Another tab may have switched accounts since the page opened.
@@ -100,6 +101,57 @@ const approvals: BetterAuthPlugin = {
           if (!isApprovable(approval.data.scope)) {
             throw new APIError("BAD_REQUEST", { code: "INVALID_PERMISSIONS" });
           }
+
+          // Capture the exact grant the provider writes, even if it is revoked
+          // and replaced before the code is stored. Keep this state local to
+          // this consent request. Other tabs may share the browser session.
+          const { adapter, internalAdapter } = ctx.context;
+          let grantId: string | undefined;
+          const grant = z.object({ id: z.string() });
+          ctx.context.adapter = {
+            ...adapter,
+            async create<T extends object, R = T>(
+              input: Parameters<typeof adapter.create<T, R>>[0]
+            ) {
+              const result = await adapter.create<T, R>(input);
+
+              if (input.model === "oauthConsent") {
+                grantId = grant.parse(result).id;
+              }
+
+              return result;
+            },
+            async update<T>(input: Parameters<typeof adapter.update>[0]) {
+              const result = await adapter.update<T>(input);
+
+              if (input.model === "oauthConsent") {
+                grantId = grant.parse(result).id;
+              }
+
+              return result;
+            },
+          };
+          ctx.context.internalAdapter = {
+            ...internalAdapter,
+            async createVerificationValue(data) {
+              const code = z
+                .looseObject({ type: z.literal("authorization_code") })
+                .parse(JSON.parse(data.value));
+
+              if (!grantId) {
+                throw new APIError("BAD_REQUEST", { error: "invalid_grant" });
+              }
+
+              return await internalAdapter.createVerificationValue({
+                ...data,
+                value: JSON.stringify({
+                  ...code,
+                  referenceId: grantId,
+                  startedAt,
+                }),
+              });
+            },
+          };
 
           const expiresAt = new Date(Date.now() + codeLifetime * 1000);
 
@@ -153,14 +205,22 @@ const approvals: BetterAuthPlugin = {
 };
 
 /** Refuse a code whose connection was revoked before the client redeemed it. */
-async function assertGranted(userId: string, clientId: string) {
+async function assertGranted(
+  userId: string,
+  clientId: string,
+  grantId?: string
+) {
   const { oauthConsent } = schema;
 
   const [grant] = await db
     .select({ id: oauthConsent.id })
     .from(oauthConsent)
     .where(
-      and(eq(oauthConsent.clientId, clientId), eq(oauthConsent.userId, userId))
+      and(
+        eq(oauthConsent.id, grantId ?? ""),
+        eq(oauthConsent.clientId, clientId),
+        eq(oauthConsent.userId, userId)
+      )
     );
 
   if (!grant) {
@@ -234,7 +294,11 @@ function createAuthorizationServer() {
         // Runs after the request is validated and before any token exists.
         customTokenResponseFields: async ({ user, verificationValue }) => {
           if (user && verificationValue) {
-            await assertGranted(user.id, verificationValue.query.client_id);
+            await assertGranted(
+              user.id,
+              verificationValue.query.client_id,
+              verificationValue.referenceId
+            );
           }
 
           return {};

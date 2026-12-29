@@ -109,6 +109,7 @@ async function connect() {
   await db.insert(oauthAccessToken).values({
     ...owner,
     id: "token",
+    referenceId: "connection",
     token: await hashToken(token),
     scopes,
     resources: JSON.stringify([mcpResource.href]),

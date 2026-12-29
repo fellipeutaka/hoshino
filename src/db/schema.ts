@@ -397,7 +397,10 @@ export const oauthRefreshToken = sqliteTable(
     userId: text("user_id").notNull(),
     // An ID without a foreign key: connections outlive browser sessions.
     sessionId: text("session_id"),
-    referenceId: text("reference_id"),
+    // The original grant, even if the same user and client reconnect.
+    referenceId: text("reference_id")
+      .notNull()
+      .references(() => oauthConsent.id, { onDelete: "cascade" }),
     authorizationCodeId: text("authorization_code_id"),
     resources: text("resources"),
     requestedUserInfoClaims: text("requested_user_info_claims"),
@@ -422,6 +425,7 @@ export const oauthRefreshToken = sqliteTable(
       table.userId,
       table.revoked
     ),
+    index("oauth_refresh_token_grant_idx").on(table.referenceId),
     index("oauth_refresh_token_expiresAt_idx").on(table.expiresAt),
     index("oauth_refresh_token_replay_idx")
       .on(table.rotationReplayExpiresAt)
@@ -438,7 +442,10 @@ export const oauthAccessToken = sqliteTable(
     clientId: text("client_id").notNull(),
     userId: text("user_id").notNull(),
     sessionId: text("session_id"),
-    referenceId: text("reference_id"),
+    // The original grant, even if the same user and client reconnect.
+    referenceId: text("reference_id")
+      .notNull()
+      .references(() => oauthConsent.id, { onDelete: "cascade" }),
     authorizationCodeId: text("authorization_code_id"),
     resources: text("resources"),
     requestedUserInfoClaims: text("requested_user_info_claims"),
@@ -457,6 +464,7 @@ export const oauthAccessToken = sqliteTable(
       columns: [table.clientId, table.userId],
       foreignColumns: [oauthConsent.clientId, oauthConsent.userId],
     }).onDelete("cascade"),
+    index("oauth_access_token_grant_idx").on(table.referenceId),
     index("oauth_access_token_expiresAt_idx").on(table.expiresAt),
     index("oauth_access_token_consent_idx").on(table.clientId, table.userId),
     index("oauth_access_token_refreshId_idx").on(table.refreshId),

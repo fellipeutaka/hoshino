@@ -6,9 +6,10 @@ import { setTimeout } from "node:timers/promises";
 import type { Miniflare, Response as WorkerResponse } from "miniflare";
 import { z } from "zod";
 
+import { signIn } from "./app-session.ts";
 import { startWorker, workerOptions } from "./app-worker.ts";
 import type { AgentOptions, GithubHandler } from "./app-worker.ts";
-import { cookies, firstGithub, githubCode } from "./github-oauth.ts";
+import { firstGithub, githubCode } from "./github-oauth.ts";
 
 export const canonical = "https://hoshino.fellipeutaka.com";
 export const resource = `${canonical}/mcp`;
@@ -55,28 +56,9 @@ function location(response: WorkerResponse) {
 
 /** Sign in through the simulated GitHub and return the browser's cookies. */
 export async function signInBrowser(app: Miniflare, github = firstGithub) {
-  const start = await app.dispatchFetch(
-    `${canonical}/api/auth/sign-in/social`,
-    {
-      method: "POST",
-      headers: { origin: canonical, "content-type": "application/json" },
-      body: JSON.stringify({ provider: "github", callbackURL: "/" }),
-    }
-  );
+  const { cookie } = await signIn(app, canonical, githubCode(github));
 
-  const { url } = z.object({ url: z.url() }).parse(await start.json());
-
-  const callback = await app.dispatchFetch(
-    `${canonical}/api/auth/callback/github?${new URLSearchParams({
-      code: githubCode(github),
-      state: new URL(url).searchParams.get("state") ?? "",
-    })}`,
-    { headers: { cookie: cookies(start) }, redirect: "manual" }
-  );
-
-  assert.equal(callback.headers.get("location"), "/");
-
-  return cookies(callback);
+  return cookie;
 }
 
 export async function sessionOf(app: Miniflare, cookie: string) {

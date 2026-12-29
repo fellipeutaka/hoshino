@@ -679,6 +679,38 @@ void test("revocation cancels an approval the client has not redeemed", async (t
   );
 });
 
+void test("reconnecting cannot revive a code from a revoked grant in the same session", async (t) => {
+  const app = await startAgentWorker(t);
+  const cookie = await signInBrowser(app);
+
+  async function pending(client: string) {
+    const { verifier, page } = await authorize(app, client, cookie);
+
+    const callback = await callbackOf(
+      await answer(app, page, cookie, { accept: true })
+    );
+
+    return async () =>
+      await redeem(app, client, verifier, callback.get("code") ?? "");
+  }
+
+  const laptop = await registerClient(app);
+  const old = await pending(laptop);
+  const desk = await pending(await registerClient(app, "Desk"));
+  await revoke(app, cookie, laptop);
+  const replacement = await pending(laptop);
+  await post(app, "/sign-out", {}, cookie);
+
+  await assertNotRenewed(await old());
+
+  await Promise.all(
+    [desk, replacement].map(async (issue) => {
+      const tokens = await tokensOf(await issue());
+      await assertConnected(app, tokens.access_token);
+    })
+  );
+});
+
 void test("a renewal racing the revocation never leaves usable access", async (t) => {
   const app = await startAgentWorker(t);
   const cookie = await signInBrowser(app);

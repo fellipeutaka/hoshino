@@ -20,7 +20,7 @@ The feature defaults to off. Production builds accept `HOSHINO_MCP_RELEASE=off`,
 | Renewal | Rotating refresh tokens. Each renewal restarts a 90-day window. |
 | Live grant | One `oauth_consent` row per client and user. Every token references it with `ON DELETE CASCADE`. |
 
-`/mcp` reads the token, its grant and its client from D1 in one query per request. Deleting the grant deletes its tokens. A renewal that races the deletion fails on the foreign key.
+`/mcp` reads the token, its grant and its client from D1 in one query per request. Deleting the grant deletes its tokens. A request-local adapter captures the ID of the consent the provider actually created or updated. The code carries that ID as its reference. Redemption checks it against the live grant, and both token types reference that exact grant by foreign key. Neither a pending code nor an in-flight token insert can switch to a replacement grant. The short-lived session row only proves browser approval and can serve several independent clients. Revoked codes are unusable immediately and age out of AuthStorage within their ten-minute lifetime. Account deletion sweeps them and blocks late writes using the approval start time and the session cutoff.
 
 ## Permission rules
 

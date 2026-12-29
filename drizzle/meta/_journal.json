@@ -106,6 +106,13 @@
       "when": 1798578699582,
       "tag": "0014_agent_continuations",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1798580784253,
+      "tag": "0015_bind_grants",
+      "breakpoints": true
     }
   ]
 }

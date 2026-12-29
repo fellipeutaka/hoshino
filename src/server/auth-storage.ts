@@ -1,6 +1,23 @@
 import { DurableObject } from "cloudflare:workers";
 import { z } from "zod";
 
+const approvalSchema = z.object({
+  type: z.literal("authorization_code"),
+  userId: z.string(),
+  startedAt: z.number().optional(),
+});
+
+function pendingApproval(value: string) {
+  try {
+    const entry = z.object({ value: z.string() }).parse(JSON.parse(value));
+
+    return approvalSchema.parse(JSON.parse(entry.value));
+  } catch {
+    // Better Auth also stores opaque verification values.
+    return null;
+  }
+}
+
 const liveEntry = "key = ? AND (expires_at IS NULL OR expires_at > ?)";
 
 const usageSchema = z.record(
@@ -125,6 +142,21 @@ export class AuthStorage extends DurableObject {
   }
 
   async #writeEntry(key: string, value: string, expiresAt: number | null) {
+    // An OAuth approval can finish after the deletion sweep, even after
+    // the short sign-in guard ends. Check the longer session cutoff too.
+    if (key.startsWith("verification:")) {
+      const approval = pendingApproval(value);
+
+      if (
+        approval &&
+        (this.get(`deleting-account-${approval.userId}`) ||
+          (approval.startedAt ?? 0) <
+            Number(this.get(`revoked-sessions-before-${approval.userId}`)))
+      ) {
+        return;
+      }
+    }
+
     this.sql.exec(
       `INSERT OR REPLACE INTO entries (key, value, expires_at)
        SELECT ?1, ?2, ?3 WHERE NOT EXISTS (

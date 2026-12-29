@@ -256,6 +256,12 @@ describe("Hoshino account deletion", () => {
     });
 
     await expect(alice.remove()).resolves.toMatchObject({ status: 200 });
+
+    await approve("delayed-code", alice.userId);
+
+    await expect(
+      internalAdapter.findVerificationValue("delayed-code")
+    ).resolves.toBeNull();
     await expect(
       internalAdapter.findVerificationValue("alice-code")
     ).resolves.toBeNull();
