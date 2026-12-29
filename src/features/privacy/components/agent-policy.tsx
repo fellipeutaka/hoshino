@@ -92,6 +92,13 @@ export function AgentPolicy({ agentAccess }: { agentAccess: boolean }) {
           while longer.
         </p>
         <p>
+          When an agent asks to rename a tag, D1 keeps the request with the
+          current and proposed names and your answer. Until you answer, it also
+          keeps which repositories had the tag, and a cleanup erases that list
+          after the request expires. The agent never receives the list. The same
+          30 days apply, and revoking the agent erases its requests immediately.
+        </p>
+        <p>
           To avoid repeating a change when an agent retries a request, D1 also
           keeps the request’s key, a fingerprint of its contents and its result,
           including tag names. The same 30 days apply, and revoking the agent

@@ -15,12 +15,18 @@ export type ToolErrorCode =
   | "not_found"
   | "permission_required"
   | "tag_exists"
-  | "tag_not_found";
+  | "tag_not_found"
+  | "too_many_repositories";
 
 /** Facts the agent can act on. Include only what the connection may read. */
 interface ToolErrorDetails {
   candidates?: z.infer<typeof repositorySchema>[];
   tag?: UserTagSummary;
+  /** Repositories the filters match, and how many one call can change. */
+  total?: number;
+  limit?: number;
+  /** References the agent sent. Hidden and missing ones look the same. */
+  unknownRepositories?: (number | string)[];
   /** References the agent sent, never names it did not know. */
   unknownTags?: string[];
 }

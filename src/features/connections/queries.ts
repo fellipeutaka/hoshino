@@ -10,6 +10,10 @@ type ActivityCursor = NonNullable<Activity["nextCursor"]>;
 
 export type AgentChange = Activity["changes"][number];
 
+export type TagConfirmation = Awaited<
+  ReturnType<typeof client.confirmations.get>
+>;
+
 export function connectionRequestQueryOptions(query: string) {
   return orpc.connections.describeRequest.queryOptions({
     input: { query },
@@ -43,6 +47,30 @@ export function activityQueryOptions(sessionId: string) {
 
 export function undoChangeMutationOptions() {
   return orpc.connections.undo.mutationOptions(immediateMutationOptions);
+}
+
+/** One request that waits for the owner, for one session like the lists above. */
+export function confirmationQueryOptions(
+  sessionId: string,
+  confirmationId: string
+) {
+  return orpc.confirmations.get.queryOptions({
+    input: { sessionId, confirmationId },
+    networkMode: "always",
+    retry: false,
+  });
+}
+
+export function approveConfirmationMutationOptions() {
+  return orpc.confirmations.approve.mutationOptions(immediateMutationOptions);
+}
+
+export function declineConfirmationMutationOptions() {
+  return orpc.confirmations.decline.mutationOptions(immediateMutationOptions);
+}
+
+export function isNotFound(error: Error) {
+  return error instanceof ORPCError && error.status === 404;
 }
 
 /** Whether the server refused because the page shows an outdated session. */

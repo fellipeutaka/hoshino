@@ -53,7 +53,7 @@ export const searchStarsTool = defineTool({
       .string()
       .optional()
       .describe(
-        "nextCursor of the previous page. Repeat the same filters and sort. limit and mode can change. Stops working when the user syncs or, with tags or untagged, when tag changes alter the matches. Read every page before changing tags, or search again without a cursor afterwards."
+        "nextCursor of the previous page. Repeat the same filters and sort. limit and mode can change. Stops working when the user syncs or, with tags or untagged, when tag changes alter the matches. To tag all matches, send the same filters to assign_tags instead of reading pages. Otherwise read every page before changing tags, or search again without a cursor afterwards."
       ),
   }),
   output: z.object({

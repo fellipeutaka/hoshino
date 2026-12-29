@@ -40,6 +40,7 @@ const agentPaths = [
   "/mcp",
   "/connect",
   "/settings/connections",
+  "/settings/confirmations/synthetic",
   "/.well-known/oauth-protected-resource/mcp",
   "/.well-known/oauth-authorization-server/api/auth",
   "/api/auth/oauth2/authorize",

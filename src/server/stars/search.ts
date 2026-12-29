@@ -12,6 +12,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
 import { db } from "#/db/index.ts";
@@ -101,15 +102,16 @@ function follows({ value, githubRepoId }: SearchPosition, sort: StarSort) {
   );
 }
 
-/** Count readable matches together with their GitHub IDs. */
+/** Count readable matches together with their IDs. */
 function selectMatches(
   access: LibraryAccess,
   { tagIds, includeUntagged }: FilterSelection,
-  where?: SQL
+  where?: SQL,
+  id: SQLiteColumn = star.githubRepoId
 ) {
   const matches = db.select({
     total: count(),
-    ids: sql<string>`json_group_array(${star.githubRepoId})`,
+    ids: sql<string>`json_group_array(${id})`,
   });
 
   if (!tagIds?.length || includeUntagged) {
@@ -128,6 +130,17 @@ function selectMatches(
     .from(tagged)
     .crossJoin(star)
     .where(and(eq(star.id, tagged.starId), readableStars(access), where));
+}
+
+/** Internal IDs of every readable match right now, in no particular order. */
+export async function findMatchIds(
+  access: LibraryAccess,
+  selection: FilterSelection
+) {
+  const where = await matchesSelection(access, selection);
+  const [{ ids }] = await selectMatches(access, selection, where, star.id);
+
+  return z.array(z.string()).parse(JSON.parse(ids));
 }
 
 /**

@@ -1,6 +1,6 @@
 # Hoshino MCP tools
 
-This document describes the tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint, its [authorization](mcp-authorization.md), `get_library_summary`, `get_star`, `list_filters`, `list_tags` and `search_stars` work behind a disabled flag. `create_tag`, `assign_tags` and `unassign_tags` need a second one for writes. The other tools are still in design.
+This document describes the tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint, its [authorization](mcp-authorization.md), `get_library_summary`, `get_star`, `list_filters`, `list_tags` and `search_stars` work behind a disabled flag. `create_tag`, `assign_tags`, `unassign_tags`, `rename_tag` and `get_confirmation_status` need a second one for writes. The other tools are still in design.
 
 ## Reading the library
 
@@ -119,11 +119,12 @@ Every tool reports errors as a result with `isError: true` and this JSON as text
 | --- | --- |
 | `invalid_cursor` | The cursor does not continue this search. Search again without one. See [what a cursor promises](#search-pagination). |
 | `invalid_input` | An argument is missing, malformed or not supported. |
-| `not_found` | Nothing this connection can read matches. Hidden, inactive and missing repositories give the same answer. |
+| `not_found` | Nothing this connection can read matches. Hidden, inactive and missing repositories give the same answer. `assign_tags` and `unassign_tags` repeat the references that match nothing in `unknownRepositories`. |
 | `ambiguous_repository` | Several readable repositories have the name. `candidates` lists them in `compact` mode. |
 | `permission_required` | The request needs a permission the user has not granted to this connection. |
 | `tag_not_found` | Tags in the request match nothing in the user's catalog. `unknownTags` lists them. Requires `tags:read`. |
-| `tag_exists` | The user already has a tag with this name. `tag` has its ID and spelling. |
+| `too_many_repositories` | The filters of a write match more than `limit` repositories. `total` counts the matches. |
+| `tag_exists` | The user already has a tag with this name, or another tag has the new name. `tag` has its ID and spelling. |
 | `idempotency_key_reused` | The connection already used this key for a different change. |
 | `internal_error` | Hoshino failed. The message never includes details of the failure. |
 
@@ -168,7 +169,7 @@ A search by tag never skips a repository or reports an outdated `total` because 
 
 A selected tag that was deleted, or renamed when the agent selected it by name, gives `tag_not_found`.
 
-**Tagging untagged repositories ends the search that found them.** Search again without a cursor after each change: the tagged repositories no longer match, so the first page has the next ones. Alternatively, read every page before the first change. For more than a page or two, prefer [`assign_tags` with a filter selection](#large-selections-and-retries) once it is available. It fixes the repositories before it writes, so its own changes cannot affect them.
+**Tagging untagged repositories ends the search that found them.** Search again without a cursor after each change: the tagged repositories no longer match, so the first page has the next ones. Alternatively, read every page before the first change. For more than a page or two, prefer [`assign_tags` with a filter selection](#change-many-repositories). It fixes the repositories before it writes, so its own changes cannot affect them.
 
 #### What a cursor grants
 
@@ -197,7 +198,7 @@ Writes require `tags:write`. Accept tag IDs or names and repository IDs or full 
 | `unassign_tags` | Remove selected assignments while preserving the tags in the catalog. |
 | `get_confirmation_status` | Check the outcome of a pending rename or deletion requested by this connection. |
 
-Assignment changes can target an explicit repository selection or a filter selection. A single [atomic batch](adr/0004-agent-tag-changes.md) can also specify different tags per repository. So far, both tools take [one repository per call](#add-and-remove-tags). Missing tags are created only when `assign_tags` receives `createMissingTags: true`. The default is `false`. Assigning `frontend` reuses an existing `Frontend` tag with its spelling intact. An explicit `create_tag` call for the same name returns a conflict with the existing tag ID.
+Assignment changes can target an explicit repository selection or a filter selection. A single [atomic batch](adr/0004-agent-tag-changes.md) can also specify different tags per repository. Missing tags are created only when `assign_tags` receives `createMissingTags: true`. The default is `false`. Assigning `frontend` reuses an existing `Frontend` tag with its spelling intact. An explicit `create_tag` call for the same name returns a conflict with the existing tag ID.
 
 ### Create a tag
 
@@ -216,9 +217,45 @@ Repeating the request with the same key returns the first result for 30 days, ev
 
 The user can [review and undo](adr/0004-agent-tag-changes.md#recovery) the change at `/settings/connections` for 30 days. Agents cannot.
 
+### Rename a tag
+
+A rename changes the tag on every repository, including those the agent cannot see. `rename_tag` therefore changes nothing. It asks the user, who answers in Hoshino.
+
+```json
+{
+  "tag": "frontend",
+  "name": "Front end",
+  "idempotencyKey": "0d7c5a1e-52a3-4a0e-9a53-6c1f6f0a7b22"
+}
+```
+
+`tag` is an ID or a name. The result has the link to give to the user:
+
+```json
+{
+  "status": "pending_confirmation",
+  "confirmationId": "3b0f...",
+  "url": "https://<Hoshino>/settings/confirmations/3b0f...",
+  "expiresAt": "2026-12-29T17:20:00.000Z"
+}
+```
+
+Repeating the request with the same key returns the same link, even after the user answered. Check the current state with `get_confirmation_status`. A new name that belongs to another tag returns `tag_exists`. Changing only the capitalization is a rename too.
+
+`get_confirmation_status` takes a `confirmationId`. Only the connection that made the request can ask. It answers for 30 days.
+
+| `status` | Meaning |
+| --- | --- |
+| `pending_confirmation` | The user can answer until `expiresAt`. |
+| `approved` | The change is done. `operationId` identifies it in the user's Activity. |
+| `declined` | The user said no. Nothing changed. |
+| `expired` | 15 minutes passed without an approval. Nothing changed. |
+
+**A pending request can be impossible to approve.** The tag, its repositories or the names in the catalog may have changed since the agent asked. Only the user learns this. The agent keeps reading `pending_confirmation` until the request expires, because any other answer would reveal a change it may not be allowed to see. If a request expires, ask the user before making a new one.
+
 ### Add and remove tags
 
-`assign_tags` adds tags to a repository and `unassign_tags` removes them. Both take the same arguments and leave every other tag of the repository as it is.
+`assign_tags` adds tags to repositories and `unassign_tags` removes them. Both select repositories in the same ways and leave every other tag of a repository as it is.
 
 ```json
 {
@@ -227,21 +264,60 @@ The user can [review and undo](adr/0004-agent-tag-changes.md#recovery) the chang
 }
 ```
 
-`assignments` has exactly one entry for now, with 1 to 20 `tags`. Batches, filter selections, `createMissingTags` and `dryRun` are not available yet and are refused with `invalid_input`. The repository is a GitHub ID or full name, as in `get_star`. Tags are IDs or [names](#tags).
+Each entry of `assignments` has 1 to 20 `tags`. The repository is a GitHub ID or full name, as in `get_star`. Tags are IDs or [names](#tags). `dryRun` is not available yet and is refused with `invalid_input`.
 
 ```json
-{ "matched": 1, "changed": 1, "unchanged": 0, "operationId": "..." }
+{
+  "matched": 1,
+  "changed": 1,
+  "unchanged": 0,
+  "createdTags": [],
+  "operationId": "..."
+}
 ```
 
 The counts are repositories. One with some new and some existing tags counts as changed, and only the new ones become part of the change. If nothing changed, `operationId` is `null` and Activity has no entry.
 
-- **All or nothing:** if one tag or the repository does not resolve, nothing changes. The repository is checked first, so the answer for one the connection cannot read is always the same `not_found`.
-- **Checked again on commit:** if the repository was hidden, the tag deleted or a permission withdrawn in the meantime, the request fails and changes nothing.
+- **All or nothing:** if one tag or repository does not resolve, nothing changes and no tag is created. Repositories are checked first, so the answer for one the connection cannot read is always the same `not_found`, whichever tags exist.
+- **Checked again on commit:** if a repository was hidden, a tag deleted or a permission withdrawn in the meantime, nothing is written. Hoshino then resolves the request again, so it either applies completely to the library as it is now or fails with the reason.
 - **Retries** follow the same rules as [`create_tag`](#create-a-tag). A retry returns the first result even if the names no longer resolve, and it does not repeat a change the user has edited or undone since.
+
+### Change many repositories
+
+One call changes up to 500 repositories. Send exactly one of these:
+
+| Selection | Tags |
+| --- | --- |
+| `assignments` | Each repository has its own `tags`. |
+| `repositories`, a list of IDs or full names | The same `tags` for all. |
+| `filters`, as in [`search_stars`](#search-and-filter) | The same `tags` for every match. |
+
+```json
+{
+  "filters": { "untagged": true, "languages": ["Rust"] },
+  "tags": ["Systems", "Triage"],
+  "createMissingTags": true,
+  "idempotencyKey": "7a1d6f0c-92b1-4b57-8f55-7a3f5d1b9c10"
+}
+```
+
+- **Matches are fixed before anything changes.** Tagging untagged repositories does not shrink the selection halfway. A retry with the same key returns the first result and does not select again.
+- **A repository named twice counts once** and gets the tags of all its entries.
+- **At least one filter is required, and none may be blank.** `{}`, an empty `search` or an empty `languages` is inactive in a search. In a write it would silently widen the change, up to the whole library, so it is refused with `invalid_input`. To mean everything, say so with `"visibility": "public"`, and `"private"` in a second call.
+- **More than 500 matches are refused** with `too_many_repositories` before anything is written. Narrow the filters, or read the IDs of all matches with `search_stars` first and send them as `repositories` in several calls.
+- **No match is a success** with `matched: 0`. It creates no tags.
+
+#### Create missing tags
+
+With `createMissingTags: true`, `assign_tags` creates the tags whose names do not exist, in the same atomic change. `createdTags` lists them. `UI` and `ui` create one tag, spelled as it first appears. Undoing the change also deletes the created tags that nobody has edited or used since.
+
+- A reference in the form of a tag ID never becomes a name. If it matches nothing, the request fails with `tag_not_found`.
+- A name over 50 characters or more than 100 new tags in one call is `invalid_input`.
+- `unassign_tags` does not take this argument.
 
 ### Large selections and retries
 
-The initial batch limit is 500 repositories. For a larger selection, use the continuation identifier from the previous batch to resume the original set of repository IDs. Each batch commits independently and rechecks access. For example, a selection of 2,300 untagged repositories takes five batches even as applied tags shrink the live search results.
+Continuing a selection of more than 500 repositories is not available yet. It will use the continuation identifier from the previous batch to resume the original set of repository IDs. Each batch commits independently and rechecks access. For example, a selection of 2,300 untagged repositories takes five batches even as applied tags shrink the live search results.
 
 Supply an `idempotencyKey` on writes and reuse it when retrying the same request. Adding an existing assignment or removing an absent assignment leaves it unchanged. A completed batch can report the following result.
 

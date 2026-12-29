@@ -59,6 +59,25 @@ export const agentFiltersSchema = z
   );
 
 /**
+ * Filters that select what a write changes. Blank ones are inactive, so a slip
+ * would select more than the agent meant, up to the whole library.
+ */
+export const writeFiltersSchema = agentFiltersSchema.refine(
+  (filters) => {
+    const values = Object.values(filters);
+
+    const isBlank = (value: (typeof values)[number]) =>
+      value === "" || (Array.isArray(value) && value.length === 0);
+
+    return values.length > 0 && !values.some(isBlank);
+  },
+  {
+    error:
+      "Use at least one filter and leave none blank. To change every public repository, set visibility to public.",
+  }
+);
+
+/**
  * Check an agent's filters against its permissions and catalog and share them
  * with the web.
  */

@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { resolveUserTags } from "#/server/tags/user-tag.ts";
+import {
+  normalizeUserTagName,
+  resolveUserTags,
+  tagNameSchema,
+} from "#/server/tags/user-tag.ts";
+import type { UserTagSummary } from "#/server/tags/user-tag.ts";
 
 import type { AgentConnection } from "./access.ts";
 import { ToolError } from "./tools/tool-error.ts";
@@ -14,6 +19,14 @@ export const tagReferenceSchema = z
   .trim()
   .min(1)
   .describe("Tag ID or name, ignoring case");
+
+function tagNotFound(unknownTags: string[]) {
+  return new ToolError(
+    "tag_not_found",
+    "The user's catalog has no tags with the IDs or names in unknownTags. They may have been renamed or deleted. Use list_tags to see the current ones.",
+    { unknownTags }
+  );
+}
 
 /**
  * Find each referenced tag once in the catalog of the connection's owner, or
@@ -31,14 +44,70 @@ export async function findTags(
   );
 
   if (unknownTags.length) {
-    throw new ToolError(
-      "tag_not_found",
-      "The user's catalog has no tags with the IDs or names in unknownTags. They may have been renamed or deleted. Use list_tags to see the current ones.",
-      { unknownTags }
-    );
+    throw tagNotFound(unknownTags);
   }
 
   return [
     ...new Map([...resolved.values()].map((tag) => [tag.id, tag])).values(),
   ];
+}
+
+/**
+ * Tags one request can create. Keeps a misread request from flooding the
+ * catalog, and the list inside one D1 parameter.
+ */
+const newTagLimit = 100;
+
+/**
+ * Find each referenced tag or, with `createMissing`, plan a new one for its
+ * name. Only the write creates them. Refuses all references if one is wrong.
+ */
+export async function findOrPlanTags(
+  references: string[],
+  { userId }: AgentConnection,
+  createMissing: boolean
+) {
+  const requested = [...new Set(references)];
+  const tags = await resolveUserTags(userId, requested);
+  const missing = requested.filter((reference) => !tags.has(reference));
+
+  // An ID that matches nothing is a mistake or a deleted tag, not a new name.
+  const unknownTags = createMissing
+    ? missing.filter((reference) => z.guid().safeParse(reference).success)
+    : missing;
+
+  if (unknownTags.length) {
+    throw tagNotFound(unknownTags);
+  }
+
+  const newTags = new Map<string, UserTagSummary>();
+
+  for (const reference of missing) {
+    const name = tagNameSchema.safeParse(reference);
+
+    if (!name.success) {
+      throw new ToolError("invalid_input", z.prettifyError(name.error), {
+        unknownTags: [reference],
+      });
+    }
+
+    const key = normalizeUserTagName(name.data);
+
+    const tag = newTags.get(key) ?? {
+      id: crypto.randomUUID(),
+      name: name.data,
+    };
+
+    newTags.set(key, tag);
+    tags.set(reference, tag);
+  }
+
+  if (newTags.size > newTagLimit) {
+    throw new ToolError(
+      "invalid_input",
+      `Create at most ${newTagLimit} tags per call. This request needs ${newTags.size} new ones.`
+    );
+  }
+
+  return { tags, newTags: [...newTags.values()] };
 }
