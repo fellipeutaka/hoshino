@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { db } from "#/db/index.ts";
 import { oauthAccessToken, oauthClient, oauthConsent } from "#/db/schema.ts";
+import type { LibraryAccess } from "#/server/stars/library.ts";
 
 import { permissions, usablePermissions } from "./scopes.ts";
 import { accessTokenPrefix, hashToken, mcpResource } from "./tokens.ts";
@@ -36,6 +37,24 @@ export const connectionSchema = z.object({
   clientName: z.string(),
   permissions: z.array(z.enum(permissions)),
 });
+
+export type AgentConnection = z.infer<typeof connectionSchema>;
+
+/**
+ * The repositories a connection can read. Internal repositories and unknown
+ * visibility have no permission, so no agent reaches them.
+ */
+export function agentAccess({
+  userId,
+  permissions: held,
+}: AgentConnection): LibraryAccess {
+  return {
+    userId,
+    visibility: held.includes("stars:read:private")
+      ? ["public", "private"]
+      : ["public"],
+  };
+}
 
 /**
  * Resolve a token to its live connection. Reads the grant on every request, so
@@ -103,6 +122,6 @@ export async function verifyAccessToken(token: string): Promise<AuthInfo> {
       userId: access.userId,
       clientName: access.clientName ?? "Unnamed client",
       permissions: usable,
-    } satisfies z.infer<typeof connectionSchema>,
+    } satisfies AgentConnection,
   };
 }

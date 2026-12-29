@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { setTimeout as delay } from "node:timers/promises";
 
-import { isDefinedError, safe } from "@orpc/client";
 import { Response as WorkerResponse } from "miniflare";
 import type { Request as WorkerRequest } from "miniflare";
 import { z } from "zod";
 
-import { signIn } from "./fixtures/app-session.ts";
+import { signIn, syncAfterCooldown } from "./fixtures/app-session.ts";
+import type { Rpc } from "./fixtures/app-session.ts";
 import { startWorker } from "./fixtures/app-worker.ts";
 import { firstGithub, githubOAuthPayload } from "./fixtures/github-oauth.ts";
 import { githubStarredRepo } from "./fixtures/github-stars.ts";
@@ -100,24 +99,6 @@ function fakeGithub() {
       library.set(login, stars);
     },
   };
-}
-
-type Rpc = Awaited<ReturnType<typeof signIn>>["rpc"];
-
-async function syncAfterCooldown(rpc: Rpc) {
-  const { data, error } = await safe(rpc.stars.sync());
-
-  if (isDefinedError(error) && error.code === "SYNC_COOLDOWN") {
-    await delay(Date.parse(error.data.retryAt) - Date.now() + 1);
-
-    return await rpc.stars.sync();
-  }
-
-  if (error) {
-    throw error;
-  }
-
-  return data;
 }
 
 async function outcome(rpc: Rpc) {

@@ -161,4 +161,4 @@ Codex renews the same way:
 - **Forgotten client IDs.** Claude Code cannot reconnect with an ID that cleanup removed. The user has to clear its Hoshino sign-in first.
 - **Extra metadata.** Discovery names an introspection endpoint that Hoshino does not serve.
 - **Failed account deletion** signs out browsers but keeps agent connections, because the account still exists.
-- **Provisional surface.** `get_connection` is the only tool, and users cannot see or end connections in Hoshino yet.
+- **Provisional surface.** `get_connection` is a placeholder outside the planned tools, and users cannot see or end connections in Hoshino yet.
