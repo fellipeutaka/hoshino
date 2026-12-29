@@ -1,11 +1,12 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, is, SQL, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { z } from "zod";
 
 import { failedConstraint } from "#/db/failed-constraint.ts";
 import { db } from "#/db/index.ts";
-import { agentWriteReceipt, oauthConsent } from "#/db/schema.ts";
+import { agentWriteReceipt } from "#/db/schema.ts";
 
+import { liveConnection } from "./access.ts";
 import type { AgentConnection } from "./access.ts";
 import { expired, retained } from "./retention.ts";
 import { hashToken } from "./tokens.ts";
@@ -26,27 +27,38 @@ function receiptOf({ connectionId }: AgentConnection, idempotencyKey: string) {
   );
 }
 
-/**
- * The connection, if it can still change tags when the batch runs. Otherwise
- * null, which the receipt does not accept, so the whole batch fails.
- */
-function writableConnection({ connectionId, userId }: AgentConnection) {
-  return sql`${db
-    .select({ id: oauthConsent.id })
-    .from(oauthConsent)
-    .where(
-      and(
-        eq(oauthConsent.id, connectionId),
-        eq(oauthConsent.userId, userId),
-        sql`exists (select 1 from json_each(${oauthConsent.scopes}) where value = 'tags:write')`
-      )
-    )}`;
+const nullConnection =
+  "NOT NULL constraint failed: agent_write_receipt.connection_id";
+
+const nullResult = "NOT NULL constraint failed: agent_write_receipt.result";
+
+/** What to commit for one request. */
+interface Write<Result> {
+  /**
+   * What the agent gets back. Use SQL that selects a JSON object for facts only
+   * the batch knows, such as how much changed. It runs after the statements.
+   */
+  result: Result | SQL;
+  /** Must hold when the batch runs. Otherwise it throws StaleTargetsError. */
+  guard?: SQL;
+  statements: BatchItem<"sqlite">[];
+}
+
+/** A target stopped being available after the request had looked it up. */
+export class StaleTargetsError extends Error {
+  constructor() {
+    super("A target of this change is no longer available.");
+    this.name = "StaleTargetsError";
+  }
 }
 
 /**
  * Commit an agent's change at most once. The statements and the receipt that
  * a retry gets back share one D1 batch, so either all of them exist or none.
  * Two copies of a request that arrive together compete for the same receipt.
+ *
+ * Look up names and targets in `prepare`. A retry never gets there, so it still
+ * returns the first result after a target was renamed, hidden or deleted.
  */
 export async function writeOnce<Output extends z.ZodObject>(
   connection: AgentConnection,
@@ -56,7 +68,7 @@ export async function writeOnce<Output extends z.ZodObject>(
     input: { idempotencyKey: string };
     output: Output;
   },
-  change: { result: z.output<Output>; statements: BatchItem<"sqlite">[] }
+  prepare: () => Write<z.output<Output>> | Promise<Write<z.output<Output>>>
 ): Promise<z.output<Output>> {
   const { idempotencyKey, ...intent } = request.input;
   const intentHash = await hashToken(JSON.stringify([request.tool, intent]));
@@ -88,22 +100,40 @@ export async function writeOnce<Output extends z.ZodObject>(
   }
 
   try {
+    const { result, guard, statements } = await prepare();
+    const measured = is(result, SQL);
+    const stored = measured ? "{}" : JSON.stringify(result);
+
     await db.batch([
       db
         .delete(agentWriteReceipt)
         .where(and(sameKey, expired(agentWriteReceipt.createdAt))),
       // First, so a copy of this request fails here and not on its own effects.
+      // Without a live connection or valid targets, null aborts the batch.
       db.insert(agentWriteReceipt).values({
-        connectionId: writableConnection(connection),
+        connectionId: sql`${liveConnection(connection, "tags:write")}`,
         idempotencyKey,
         intentHash,
-        result: JSON.stringify(change.result),
+        result: guard ? sql`case when ${guard} then ${stored} end` : stored,
         createdAt: new Date(),
       }),
-      ...change.statements,
+      ...statements,
+      ...(measured
+        ? [db.update(agentWriteReceipt).set({ result }).where(sameKey)]
+        : []),
     ]);
 
-    return change.result;
+    if (!measured) {
+      return result;
+    }
+
+    const committed = await earlierResult();
+
+    if (!committed) {
+      throw new Error("The committed result could not be read.");
+    }
+
+    return committed;
   } catch (error) {
     // Another copy may have committed first, or D1's answer may have been lost.
     const committed = await earlierResult();
@@ -112,14 +142,16 @@ export async function writeOnce<Output extends z.ZodObject>(
       return committed;
     }
 
-    if (
-      error instanceof Error &&
-      failedConstraint(
-        error,
-        "NOT NULL constraint failed: agent_write_receipt.connection_id"
-      )
-    ) {
+    if (!(error instanceof Error)) {
+      throw error;
+    }
+
+    if (failedConstraint(error, nullConnection)) {
       throw permissionRequired("tags:write");
+    }
+
+    if (failedConstraint(error, nullResult)) {
+      throw new StaleTargetsError();
     }
 
     throw error;

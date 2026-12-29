@@ -1,7 +1,8 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import { db } from "#/db/index.ts";
-import { star, starTag, userTag } from "#/db/schema.ts";
+import { agentChangeAssignment, star, starTag, userTag } from "#/db/schema.ts";
 
 import type { UserTagRecord } from "./user-tag.ts";
 
@@ -44,6 +45,30 @@ async function findOwnedTag(
   return ownedTag;
 }
 
+/** What `supersededBy` names when the user added the link. */
+const webEdit = "web";
+
+/**
+ * Mark the agent changes that removed these links as superseded, so undoing
+ * them does not bring back a link that was added and removed again since. Every
+ * batch that adds links needs this, except undoing the removal itself.
+ */
+export function supersedeRemovals(links: SQLWrapper, addedBy: string) {
+  const { effect, undone, starId, tagId, supersededBy } = agentChangeAssignment;
+
+  return db
+    .update(agentChangeAssignment)
+    .set({ supersededBy: addedBy })
+    .where(
+      and(
+        // Literals, because SQLite cannot match parameters to a partial index.
+        sql`${effect} = 'removed' and ${undone} = 0`,
+        sql`(${starId}, ${tagId}) in ${links}`,
+        isNull(supersededBy)
+      )
+    );
+}
+
 export const databaseStarTagAssignmentStore: StarTagAssignmentStore = {
   assign: async (userId, githubRepoId, tagId) => {
     const [ownedStarId, ownedTag] = await Promise.all([
@@ -54,14 +79,18 @@ export const databaseStarTagAssignmentStore: StarTagAssignmentStore = {
     let assignedTag: UserTagRecord | undefined;
 
     if (ownedStarId !== undefined && ownedTag !== undefined) {
-      await db
-        .insert(starTag)
-        .values({
-          userId,
-          starId: ownedStarId,
-          tagId: ownedTag.id,
-        })
-        .onConflictDoNothing({ target: [starTag.starId, starTag.tagId] });
+      const link = { starId: ownedStarId, tagId: ownedTag.id };
+
+      await db.batch([
+        db
+          .insert(starTag)
+          .values({ userId, ...link })
+          .onConflictDoNothing({ target: [starTag.starId, starTag.tagId] }),
+        supersedeRemovals(
+          sql`(values (${link.starId}, ${link.tagId}))`,
+          webEdit
+        ),
+      ]);
       assignedTag = ownedTag;
     }
 

@@ -106,7 +106,20 @@ const reading: Change = {
   operation: "create_tag",
   changedAt: new Date("2026-12-28T17:05:00Z"),
   undoneAt: null,
+  reversed: 0,
+  skipped: 0,
+  repositories: { count: 0, example: null },
   tags: [{ id: "tag-1", name: "Reading" }],
+};
+
+const tagged: Change = {
+  ...reading,
+  operation: "assign_tags",
+  repositories: { count: 1, example: "acme/rocket" },
+  tags: [
+    { id: "tag-1", name: "Reading" },
+    { id: "tag-2", name: "Later" },
+  ],
 };
 
 const later: Change = {
@@ -145,7 +158,10 @@ async function answerActivity(
   userId: string
 ) {
   if (path === undoPath) {
-    return (await server.undo?.()) ?? rpcResult({ status: "undone" });
+    return (
+      (await server.undo?.()) ??
+      rpcResult({ status: "undone", reversed: 0, skipped: 0 })
+    );
   }
 
   if (!body.includes(`"${userId}-session"`)) {
@@ -613,7 +629,11 @@ describe("connected apps", () => {
 });
 
 async function askToUndo(tag: string) {
-  const item = await connection(`Created tag “${tag}”`);
+  return await askToUndoChange(`Created tag “${tag}”`);
+}
+
+async function askToUndoChange(title: string) {
+  const item = await connection(title);
   const button = within(item).getByRole("button", { name: "Undo" });
   button.focus();
   fireEvent.click(button);
@@ -670,7 +690,7 @@ describe("agent activity", () => {
     server.undo = () => {
       server.changes = { ada: [{ ...reading, undoneAt: new Date() }] };
 
-      return rpcResult({ status: "undone" });
+      return rpcResult({ status: "undone", reversed: 0, skipped: 0 });
     };
 
     open();
@@ -718,6 +738,100 @@ describe("agent activity", () => {
       );
     }
   );
+
+  it("names the repository whose tags changed", async () => {
+    serve({
+      user: ada,
+      connections: {},
+      changes: {
+        ada: [
+          tagged,
+          { ...tagged, id: "change-3", operation: "unassign_tags" },
+          {
+            ...tagged,
+            id: "change-4",
+            repositories: { count: 12, example: "acme/rocket" },
+          },
+        ],
+      },
+    });
+    open();
+
+    await connection("Added “Reading”, “Later” to acme/rocket");
+    await connection("Removed “Reading”, “Later” from acme/rocket");
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Added “Reading”, “Later” to 12 repositories",
+      })
+    ).toBeTruthy();
+  });
+
+  it("shows what undo reversed and what it skipped", async () => {
+    const server = serve({
+      user: ada,
+      connections: {},
+      changes: { ada: [tagged] },
+    });
+
+    server.undo = () => {
+      server.changes = {
+        ada: [{ ...tagged, undoneAt: new Date(), reversed: 1, skipped: 1 }],
+      };
+
+      return rpcResult({ status: "undone", reversed: 1, skipped: 1 });
+    };
+
+    open();
+
+    const item = await askToUndoChange(
+      "Added “Reading”, “Later” to acme/rocket"
+    );
+
+    const notice = await within(item).findByText(/^Undone\./u);
+
+    expect(notice.textContent).toBe(
+      "Undone. Reversed 1 tag assignment. Skipped 1 that was edited after the agent’s change."
+    );
+    expect(document.activeElement).toBe(notice);
+    expect(detailsOf(item)).toMatchObject({
+      Reversed: "1 tag assignment",
+      Skipped: "1 tag assignment, edited later",
+    });
+
+    // Still there when the owner comes back.
+    cleanup();
+    open();
+    const again = await connection("Added “Reading”, “Later” to acme/rocket");
+
+    expect(detailsOf(again)).toMatchObject({
+      Reversed: "1 tag assignment",
+      Skipped: "1 tag assignment, edited later",
+    });
+    expect(within(again).queryByRole("button")).toBeNull();
+  });
+
+  it("explains when every assignment was edited later", async () => {
+    serve({
+      user: ada,
+      connections: {},
+      changes: { ada: [tagged] },
+      undo: () =>
+        rpcResult({ status: "conflict", reason: "edited", skipped: 2 }),
+    });
+    open();
+
+    const item = await askToUndoChange(
+      "Added “Reading”, “Later” to acme/rocket"
+    );
+
+    await within(item).findByText(
+      /^Nothing undone\. Skipped 2 tag assignments that were edited/u
+    );
+
+    expect(detailsOf(item)).not.toHaveProperty("Undone");
+    expect(within(item).getByRole("button", { name: "Undo" })).toBeTruthy();
+  });
 
   it("says when undo failed or the change expired", async () => {
     const server = serve({

@@ -14,12 +14,15 @@ export type ToolErrorCode =
   | "invalid_input"
   | "not_found"
   | "permission_required"
-  | "tag_exists";
+  | "tag_exists"
+  | "tag_not_found";
 
 /** Facts the agent can act on. Include only what the connection may read. */
 interface ToolErrorDetails {
   candidates?: z.infer<typeof repositorySchema>[];
   tag?: UserTagSummary;
+  /** References the agent sent, never names it did not know. */
+  unknownTags?: string[];
 }
 
 /** An error the agent reads as `{ error: { code, message, ...details } }`. */
