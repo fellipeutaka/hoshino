@@ -77,3 +77,16 @@ export function isNotFound(error: Error) {
 export function isSessionError(error: Error) {
   return error instanceof ORPCError && [401, 403].includes(error.status);
 }
+
+export function changedRepositoriesQueryOptions(
+  sessionId: string,
+  changeId: string
+) {
+  return orpc.connections.changedRepositories.infiniteOptions({
+    input: (cursor: string | undefined) => ({ sessionId, changeId, cursor }),
+    initialPageParam: undefined,
+    getNextPageParam: ({ nextCursor }) => nextCursor ?? undefined,
+    networkMode: "always",
+    retry: false,
+  });
+}

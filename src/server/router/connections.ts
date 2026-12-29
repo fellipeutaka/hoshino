@@ -7,6 +7,7 @@ import { env } from "#/config/env.ts";
 import { db } from "#/db/index.ts";
 import { oauthClient, oauthConsent } from "#/db/schema.ts";
 import { scopeListSchema } from "#/server/mcp/access.ts";
+import { listChangedRepositories } from "#/server/mcp/changed-repositories.ts";
 import { connectionEnded, scheduleCleanup } from "#/server/mcp/connections.ts";
 import {
   historyCursorSchema,
@@ -133,6 +134,20 @@ export const activity = authorized
     return await listChanges(context.user.id, input.cursor);
   });
 
+export const changedRepositories = authorized
+  .input(
+    pageSchema.extend({ changeId: z.string(), cursor: z.string().optional() })
+  )
+  .handler(async ({ context, input }) => {
+    assertCurrentPage(input, context.session);
+
+    return await listChangedRepositories(
+      context.user.id,
+      input.changeId,
+      input.cursor
+    );
+  });
+
 /** Undo an agent's change, unless that would discard a later edit. */
 export const undo = authorized
   .input(pageSchema.extend({ changeId: z.string() }))
@@ -151,4 +166,11 @@ export const undo = authorized
     return result;
   });
 
-export default { activity, describeRequest, list, revoke, undo };
+export default {
+  activity,
+  changedRepositories,
+  describeRequest,
+  list,
+  revoke,
+  undo,
+};

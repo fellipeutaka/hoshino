@@ -3,7 +3,56 @@ import { test } from "node:test";
 
 import { changeBatch, taggedLibrary } from "./fixtures/agent-assignments.ts";
 import { starred } from "./fixtures/agent-library.ts";
-import { manage, startTagWorker } from "./fixtures/agent-tags.ts";
+import { manage, openActivity, startTagWorker } from "./fixtures/agent-tags.ts";
+import { githubCode, secondGithub } from "./fixtures/github-oauth.ts";
+import { days, passTime } from "./fixtures/mcp-client.ts";
+
+void test("only the owner sees which assignments the batch actually changed for 30 days", async (t) => {
+  const { app, connect, page, rpc } = await startTagWorker(
+    t,
+    starred(1, "acme/rocket"),
+    starred(2, "acme/lander")
+  );
+
+  const token = await connect(manage);
+  const reading = await rpc.tags.create({ name: "Reading" });
+  await rpc.tags.assign({ githubRepoId: 1, tagId: reading.id });
+
+  const { operationId } = await changeBatch(app, token, "assign_tags", {
+    assignments: [
+      { repository: 1, tags: ["Reading", "Later"] },
+      { repository: 2, tags: ["Reading"] },
+    ],
+    createMissingTags: true,
+  });
+
+  assert.ok(operationId);
+  await rpc.tags.rename({ tagId: reading.id, name: "Books" });
+
+  const details = async (viewer: typeof page) =>
+    await viewer.rpc.connections.changedRepositories({
+      sessionId: viewer.sessionId,
+      changeId: operationId,
+    });
+
+  const other = await openActivity(app, githubCode(secondGithub));
+  const hidden = await details(other);
+  assert.deepEqual(hidden.repositories, []);
+  const shown = await details(page);
+  assert.deepEqual(
+    shown.repositories
+      .toSorted((a, b) => a.fullName.localeCompare(b.fullName))
+      .map(({ fullName, tags }) => [fullName, tags]),
+    [
+      ["acme/lander", ["Reading"]],
+      ["acme/rocket", ["Later"]],
+    ]
+  );
+  await passTime(app, days(30));
+  const fresh = await openActivity(app);
+  const expired = await details(fresh);
+  assert.deepEqual(expired.repositories, []);
+});
 
 void test("undoing 100 changes reverses the 90 nobody edited since", async (t) => {
   const ids = Array.from({ length: 100 }, (_, index) => index + 1);

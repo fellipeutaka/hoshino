@@ -276,7 +276,7 @@ Each entry of `assignments` has 1 to 20 `tags`. The repository is a GitHub ID or
 }
 ```
 
-The counts are repositories. One with some new and some existing tags counts as changed, and only the new ones become part of the change. If nothing changed, `operationId` is `null` and Activity has no entry.
+The counts are repositories. One with some new and some existing tags counts as changed, and only the new ones become part of the change. If nothing changed, `operationId` is `null` and Activity has no entry. For a batch, the owner can open **Show repositories** in Activity to see which tags changed on each repository. Repository names follow the latest sync. Tag names are the ones recorded at the time of the change.
 
 - **All or nothing:** if one tag or repository does not resolve, nothing changes and no tag is created. Repositories are checked first, so the answer for one the connection cannot read is always the same `not_found`, whichever tags exist.
 - **Checked again on commit:** if a repository was hidden, a tag deleted or a permission withdrawn in the meantime, nothing is written. Hoshino then resolves the request again, so it either applies completely to the library as it is now or fails with the reason.
