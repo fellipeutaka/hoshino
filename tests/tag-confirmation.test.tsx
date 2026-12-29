@@ -13,13 +13,14 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { TagConfirmation } from "#/features/connections/components/tag-confirmation.tsx";
 import { authClient } from "#/lib/auth-client.ts";
 import type { client } from "#/lib/orpc.ts";
 
+import { cleanSessionStore } from "./fixtures/clean-session.ts";
 import { renderRoute } from "./render-route.tsx";
 
 type Confirmation = Awaited<ReturnType<typeof client.confirmations.get>>;
@@ -234,6 +235,8 @@ function reset() {
 
 describe("tag confirmation", () => {
   afterEach(reset);
+
+  afterAll(cleanSessionStore);
 
   it("shows the whole change before anything happens", async () => {
     serve();

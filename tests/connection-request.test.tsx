@@ -11,12 +11,13 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { authClient } from "#/lib/auth-client.ts";
 import { Route } from "#/routes/connect.tsx";
 
+import { cleanSessionStore } from "./fixtures/clean-session.ts";
 import { renderRoute } from "./render-route.tsx";
 
 // Better Auth captures fetch when creating the client.
@@ -148,6 +149,8 @@ describe("connection request", () => {
     session.mockReset();
     describeRequest.mockReset();
   });
+
+  afterAll(cleanSessionStore);
 
   it("grants only public repositories unless the user chooses more", async () => {
     requested(everything);
