@@ -1,10 +1,29 @@
-import { and, asc, desc, gt, isNull, lt, or, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lt,
+  or,
+  sql,
+} from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "#/db/index.ts";
-import { star } from "#/db/schema.ts";
+import { star, starTag } from "#/db/schema.ts";
+import { valueList } from "#/db/value-list.ts";
 
-import { countStars, selectStars, toStarListItem } from "./library.ts";
+import {
+  countStars,
+  readableStars,
+  selectStars,
+  toStarListItem,
+} from "./library.ts";
 import type { LibraryAccess, StarListItem } from "./library.ts";
 import { matchesSelection } from "./selection.ts";
 import type { FilterSelection } from "./selection.ts";
@@ -82,10 +101,40 @@ function follows({ value, githubRepoId }: SearchPosition, sort: StarSort) {
   );
 }
 
+/** Count readable matches together with their GitHub IDs. */
+function selectMatches(
+  access: LibraryAccess,
+  { tagIds, includeUntagged }: FilterSelection,
+  where?: SQL
+) {
+  const matches = db.select({
+    total: count(),
+    ids: sql<string>`json_group_array(${star.githubRepoId})`,
+  });
+
+  if (!tagIds?.length || includeUntagged) {
+    return matches.from(star).where(and(readableStars(access), where));
+  }
+
+  const tagged = db
+    .selectDistinct({ starId: starTag.starId })
+    .from(starTag)
+    .where(inArray(starTag.tagId, valueList(tagIds)))
+    .as("tagged");
+
+  // SQLite never reorders a cross join. Starting from the assignments reads
+  // only tagged repositories, while the planner would read the whole library.
+  return matches
+    .from(tagged)
+    .crossJoin(star)
+    .where(and(eq(star.id, tagged.starId), readableStars(access), where));
+}
+
 /**
  * Search the readable library, starting after a position in the same search.
- * Positions keep their meaning only while `syncedAt` stays the same, because a
- * sync can move repositories across them.
+ * Positions keep their meaning only while `syncedAt` and `matches` stay the
+ * same. A sync can move repositories across them, and a tag edit can add one
+ * that they have already passed.
  */
 export async function searchStars(
   access: LibraryAccess,
@@ -98,6 +147,15 @@ export async function searchStars(
 ) {
   const where = await matchesSelection(access, selection);
 
+  // Matches change between syncs only by tag, so other searches count once.
+  let counting;
+
+  if (selection.tagIds?.length || selection.includeUntagged) {
+    counting = selectMatches(access, selection, where);
+  } else if (!after) {
+    counting = countStars(access, where);
+  }
+
   // One D1 transaction, so the page, total and sync describe the same library.
   const [rows, outcome, counted] = await db.batch([
     selectStars(access, {
@@ -107,10 +165,11 @@ export async function searchStars(
       orderBy: starOrder[sort],
     }),
     selectSyncOutcome(access.userId),
-    ...(after ? [] : [countStars(access, where)]),
+    ...(counting ? [counting] : []),
   ]);
 
-  const total = after?.total ?? counted?.[0]?.total ?? 0;
+  const [found] = counted ?? [];
+  const total = found?.total ?? after?.total ?? 0;
   const items = rows.slice(0, limit).map(toStarListItem);
   const last = rows.length > limit ? items.at(-1) : undefined;
 
@@ -120,5 +179,10 @@ export async function searchStars(
     /** The position of the next page, if there is one. */
     next: last && positionOf(last, sort, total),
     syncedAt: toSyncOutcome(outcome).lastSyncedAt,
+    /** GitHub IDs of all matches if tags select them, otherwise null. */
+    matches:
+      found && "ids" in found
+        ? z.array(z.int()).parse(JSON.parse(found.ids))
+        : null,
   };
 }

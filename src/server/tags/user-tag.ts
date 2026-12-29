@@ -1,7 +1,8 @@
-import { and, asc, DrizzleQueryError, eq } from "drizzle-orm";
+import { and, asc, DrizzleQueryError, eq, inArray, or } from "drizzle-orm";
 
 import { db } from "#/db/index.ts";
 import { userTag } from "#/db/schema.ts";
+import { valueList } from "#/db/value-list.ts";
 
 export type UserTagRecord = typeof userTag.$inferSelect;
 
@@ -111,3 +112,41 @@ export const databaseUserTagStore: UserTagStore = {
     return deletedTags.length > 0;
   },
 };
+
+/**
+ * Look up tags in the user's catalog by ID or by name, whatever its
+ * capitalization. References that match nothing are missing from the result.
+ */
+export async function resolveUserTags(
+  userId: string,
+  references: readonly string[]
+) {
+  const tags = await db
+    .select()
+    .from(userTag)
+    .where(
+      and(
+        eq(userTag.userId, userId),
+        or(
+          inArray(userTag.id, valueList(references)),
+          inArray(
+            userTag.normalizedName,
+            valueList(references.map(normalizeUserTagName))
+          )
+        )
+      )
+    );
+
+  const byId = new Map(tags.map((tag) => [tag.id, tag]));
+  const byName = new Map(tags.map((tag) => [tag.normalizedName, tag]));
+
+  return new Map(
+    references.flatMap((reference) => {
+      // An ID always means that tag, even if another one uses it as its name.
+      const tag =
+        byId.get(reference) ?? byName.get(normalizeUserTagName(reference));
+
+      return tag ? [[reference, toUserTagSummary(tag)] as const] : [];
+    })
+  );
+}

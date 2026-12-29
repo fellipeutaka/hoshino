@@ -27,7 +27,7 @@ export const searchStarsTool = defineTool({
       .string()
       .optional()
       .describe(
-        "nextCursor of the previous page. Repeat the same filters and sort. limit and mode can change. Stops working when the user syncs."
+        "nextCursor of the previous page. Repeat the same filters and sort. limit and mode can change. Stops working when the user syncs or, with tags or untagged, when tag changes alter the matches. Read every page before changing tags, or search again without a cursor afterwards."
       ),
   }),
   output: z.object({
@@ -41,16 +41,16 @@ export const searchStarsTool = defineTool({
   }),
   run: async ({ filters, sort, limit, mode, cursor }, connection) => {
     const access = agentAccess(connection);
-    const selection = toFilterSelection(filters, connection);
+    const selection = await toFilterSelection(filters, connection);
     const previous = cursor === undefined ? undefined : readCursor(cursor);
 
-    const { items, total, next, syncedAt } = await searchStars(
+    const { items, total, next, syncedAt, matches } = await searchStars(
       access,
       selection,
       { sort, limit, after: previous?.position }
     );
 
-    const search = { connection, access, selection, sort, syncedAt };
+    const search = { connection, access, selection, sort, syncedAt, matches };
 
     // After reading, because only the page tells which sync it came from.
     if (previous) {

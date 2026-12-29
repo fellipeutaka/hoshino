@@ -87,7 +87,7 @@ The CPU time covers all of workerd, including its local D1 and AuthStorage. It i
 
 ### Library reads
 
-D1 rows on a library of 5,000 repositories, half of them tagged. Search pages have 100 repositories. A sync ends a cursor, so later pages reuse the total of the first one and skip the count.
+D1 rows on a library of 5,000 repositories, half of them tagged. Search pages have 100 repositories. A sync ends a cursor, so later pages reuse the total of the first one and skip the count. Tags can change without a sync, so a search by tag reads its matches again on every page to [detect that](mcp.md#tags-that-change-between-pages).
 
 | Query | D1 rows read | Calls until the [5 million daily rows](https://developers.cloudflare.com/d1/platform/pricing/) of Workers Free are gone |
 | --- | --- | --- |
@@ -97,7 +97,10 @@ D1 rows on a library of 5,000 repositories, half of them tagged. Search pages ha
 | `search_stars`, later page by starred date or star count | 255 | 19,600 |
 | `search_stars`, page 27 by creation date | 2,850 | 1,750 |
 | `search_stars` with text, first page | 15,000 | 333 |
-| `list_filters` | 5,000 | 1,000 |
+| `search_stars` by one tag with 250 repositories, any page | 5,500 | 900 |
+| `search_stars` for untagged repositories, any page | 7,900 | 630 |
+| `search_stars` by tag or untagged together, any page | 13,000 | 380 |
+| `list_filters` | 5,000, plus one per tag with `tags:read` | 1,000 |
 | Web app, first page | 5,100 | 980 |
 | Web app, page 100 | 7,500 | 667 |
 

@@ -2,6 +2,7 @@ import type { ToolErrorResult } from "@modelcontextprotocol/server";
 import type { z } from "zod";
 
 import type { repositorySchema } from "../repositories.ts";
+import type { Permission } from "../scopes.ts";
 
 export type ToolErrorCode =
   | "ambiguous_repository"
@@ -9,11 +10,14 @@ export type ToolErrorCode =
   | "invalid_cursor"
   | "invalid_input"
   | "not_found"
-  | "permission_required";
+  | "permission_required"
+  | "tag_not_found";
 
 /** Facts the agent can act on. Include only what the connection may read. */
 interface ToolErrorDetails {
   candidates?: z.infer<typeof repositorySchema>[];
+  /** References the agent sent, never names it did not know. */
+  unknownTags?: string[];
 }
 
 /** An error the agent reads as `{ error: { code, message, ...details } }`. */
@@ -47,4 +51,11 @@ export class ToolError extends Error {
       ],
     };
   }
+}
+
+export function permissionRequired(permission: Permission) {
+  return new ToolError(
+    "permission_required",
+    `This needs the ${permission} permission. The user can grant it by connecting this client to Hoshino again.`
+  );
 }

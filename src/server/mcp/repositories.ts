@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { StarListItem } from "#/server/stars/library.ts";
 
 import type { AgentConnection } from "./access.ts";
+import { tagSchema } from "./tags.ts";
 
 const githubRepoIdSchema = z.int().positive();
 
@@ -44,7 +45,7 @@ const compact = z.object({
     .describe("Primary language, or null when GitHub reports none"),
   stargazersCount: z.int(),
   tags: z
-    .array(z.object({ id: z.string(), name: z.string() }))
+    .array(tagSchema)
     .optional()
     .describe("Current tags. Absent without the tags:read permission."),
 });

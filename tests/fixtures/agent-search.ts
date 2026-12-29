@@ -26,7 +26,11 @@ export async function search(
 }
 
 const errorSchema = z.strictObject({
-  error: z.strictObject({ code: z.string(), message: z.string() }),
+  error: z.strictObject({
+    code: z.string(),
+    message: z.string(),
+    unknownTags: z.array(z.string()).optional(),
+  }),
 });
 
 /** Search with arguments the agent has to correct. */
@@ -41,5 +45,8 @@ export async function searchError(
   return errorSchema.parse(body).error;
 }
 
-export const idsOf = ({ repositories }: z.infer<typeof pageSchema>) =>
-  repositories.map(({ githubRepoId }) => githubRepoId);
+export const idsOf = ({
+  repositories,
+}: {
+  repositories: { githubRepoId: number }[];
+}) => repositories.map(({ githubRepoId }) => githubRepoId);
