@@ -478,6 +478,39 @@ export const agentWriteReceipt = sqliteTable(
   ]
 );
 
+// Changes to a whole tag that wait for the owner. Nothing here has happened yet.
+export const agentConfirmation = sqliteTable(
+  "agent_confirmation",
+  {
+    // Part of the link. It grants nothing: only the owner can open or answer it.
+    id: text("id").primaryKey(),
+    // Gone with the connection, so revoking it also withdraws its requests.
+    connectionId: text("connection_id")
+      .notNull()
+      .references(() => oauthConsent.id, { onDelete: "cascade" }),
+    operation: text("operation", { enum: ["rename_tag"] }).notNull(),
+    tagId: text("tag_id").notNull(),
+    tagName: text("tag_name").notNull(),
+    // Only for a rename.
+    newName: text("new_name"),
+    // The tag and its assignments when the agent asked: its revision and the
+    // sorted JSON list of its star IDs. Approval needs both to be the same.
+    // Agents never see the list, and it is erased once nothing can compare it.
+    revision: integer("revision").notNull(),
+    assignedStars: text("assigned_stars"),
+    createdAt: timestamp("created_at").notNull(),
+    // The owner's answer. Without one, a request ends 15 minutes after it began.
+    decision: text("decision", { enum: ["approved", "declined"] }),
+    decidedAt: timestamp("decided_at"),
+    // The change an approval made.
+    changeId: text("change_id"),
+  },
+  (table) => [
+    index("agent_confirmation_connectionId_idx").on(table.connectionId),
+    index("agent_confirmation_createdAt_idx").on(table.createdAt),
+  ]
+);
+
 // What agents changed, for the owner to review and undo. Each row describes the
 // connection itself, because history outlives it.
 export const agentChange = sqliteTable(
@@ -490,7 +523,7 @@ export const agentChange = sqliteTable(
     clientName: text("client_name").notNull(),
     connectedAt: timestamp("connected_at").notNull(),
     operation: text("operation", {
-      enum: ["create_tag", "assign_tags", "unassign_tags"],
+      enum: ["create_tag", "assign_tags", "unassign_tags", "rename_tag"],
     }).notNull(),
     createdAt: timestamp("created_at").notNull(),
     undoneAt: timestamp("undone_at"),
@@ -520,9 +553,12 @@ export const agentChangeTag = sqliteTable(
       .notNull()
       .references(() => agentChange.id, { onDelete: "cascade" }),
     tagId: text("tag_id").notNull(),
+    // The tag's name right after this change.
     name: text("name").notNull(),
+    // Only for a renamed tag: the name to go back to.
+    previousName: text("previous_name"),
     // What happened to the tag itself. "none" when only its links changed.
-    effect: text("effect", { enum: ["created", "none"] }).notNull(),
+    effect: text("effect", { enum: ["created", "renamed", "none"] }).notNull(),
     // The tag's revision right after this change.
     revision: integer("revision").notNull(),
     undone: integer("undone", { mode: "boolean" }).default(false).notNull(),

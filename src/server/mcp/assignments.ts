@@ -168,6 +168,7 @@ function changeLinks(
           changeId: sql<string>`${changeId}`.as("change_id"),
           tagId: sql<string>`${userTag.id}`.as("tag_id"),
           name: userTag.name,
+          previousName: sql<null>`null`.as("previous_name"),
           effect: sql<"none">`'none'`.as("effect"),
           revision: userTag.revision,
           undone: sql<boolean>`0`.as("undone"),

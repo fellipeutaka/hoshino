@@ -112,6 +112,13 @@ const reading: Change = {
   tags: [{ id: "tag-1", name: "Reading" }],
 };
 
+const renamed: Change = {
+  ...reading,
+  id: "change-3",
+  operation: "rename_tag",
+  tags: [{ id: "tag-1", name: "Books", previousName: "Reading" }],
+};
+
 const tagged: Change = {
   ...reading,
   operation: "assign_tags",
@@ -736,6 +743,36 @@ describe("agent activity", () => {
       expect(document.activeElement).toBe(
         within(item).getByRole("button", { name: "Undo" })
       );
+    }
+  );
+
+  it.each<[Undo, RegExp]>([
+    [{ status: "undone", reversed: 0, skipped: 0 }, /called “Reading” again/u],
+    [
+      { status: "conflict", reason: "name_taken" },
+      /another tag is now called “Reading”/u,
+    ],
+    [
+      { status: "conflict", reason: "changed" },
+      /was edited after this rename/u,
+    ],
+  ])(
+    "shows both names of a renamed tag and undoes it: %o",
+    async (result, text) => {
+      serve({
+        user: ada,
+        connections: {},
+        changes: { ada: [renamed] },
+        undo: () => rpcResult(result),
+      });
+      open();
+
+      const item = await connection("Renamed tag “Reading” to “Books”");
+      fireEvent.click(within(item).getByRole("button", { name: "Undo" }));
+
+      const outcome = await within(item).findByText(text);
+
+      expect(outcome.tagName).toBe("OUTPUT");
     }
   );
 

@@ -1,6 +1,6 @@
 # Hoshino MCP tools
 
-This document describes the tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint, its [authorization](mcp-authorization.md), `get_library_summary`, `get_star`, `list_filters`, `list_tags` and `search_stars` work behind a disabled flag. `create_tag`, `assign_tags` and `unassign_tags` need a second one for writes. The other tools are still in design.
+This document describes the tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint, its [authorization](mcp-authorization.md), `get_library_summary`, `get_star`, `list_filters`, `list_tags` and `search_stars` work behind a disabled flag. `create_tag`, `assign_tags`, `unassign_tags`, `rename_tag` and `get_confirmation_status` need a second one for writes. The other tools are still in design.
 
 ## Reading the library
 
@@ -123,7 +123,7 @@ Every tool reports errors as a result with `isError: true` and this JSON as text
 | `ambiguous_repository` | Several readable repositories have the name. `candidates` lists them in `compact` mode. |
 | `permission_required` | The request needs a permission the user has not granted to this connection. |
 | `tag_not_found` | Tags in the request match nothing in the user's catalog. `unknownTags` lists them. Requires `tags:read`. |
-| `tag_exists` | The user already has a tag with this name. `tag` has its ID and spelling. |
+| `tag_exists` | The user already has a tag with this name, or another tag has the new name. `tag` has its ID and spelling. |
 | `idempotency_key_reused` | The connection already used this key for a different change. |
 | `internal_error` | Hoshino failed. The message never includes details of the failure. |
 
@@ -215,6 +215,42 @@ The result has the new `tag` and an `operationId`, which identifies the change i
 Repeating the request with the same key returns the first result for 30 days, even if the user has since renamed, deleted or undone the tag. The key belongs to one connection and one exact request, including the spelling of the name. A failed request changes nothing and leaves its key free.
 
 The user can [review and undo](adr/0004-agent-tag-changes.md#recovery) the change at `/settings/connections` for 30 days. Agents cannot.
+
+### Rename a tag
+
+A rename changes the tag on every repository, including those the agent cannot see. `rename_tag` therefore changes nothing. It asks the user, who answers in Hoshino.
+
+```json
+{
+  "tag": "frontend",
+  "name": "Front end",
+  "idempotencyKey": "0d7c5a1e-52a3-4a0e-9a53-6c1f6f0a7b22"
+}
+```
+
+`tag` is an ID or a name. The result has the link to give to the user:
+
+```json
+{
+  "status": "pending_confirmation",
+  "confirmationId": "3b0f...",
+  "url": "https://<Hoshino>/settings/confirmations/3b0f...",
+  "expiresAt": "2026-12-29T17:20:00.000Z"
+}
+```
+
+Repeating the request with the same key returns the same link, even after the user answered. Check the current state with `get_confirmation_status`. A new name that belongs to another tag returns `tag_exists`. Changing only the capitalization is a rename too.
+
+`get_confirmation_status` takes a `confirmationId`. Only the connection that made the request can ask. It answers for 30 days.
+
+| `status` | Meaning |
+| --- | --- |
+| `pending_confirmation` | The user can answer until `expiresAt`. |
+| `approved` | The change is done. `operationId` identifies it in the user's Activity. |
+| `declined` | The user said no. Nothing changed. |
+| `expired` | 15 minutes passed without an approval. Nothing changed. |
+
+**A pending request can be impossible to approve.** The tag, its repositories or the names in the catalog may have changed since the agent asked. Only the user learns this. The agent keeps reading `pending_confirmation` until the request expires, because any other answer would reveal a change it may not be allowed to see. If a request expires, ask the user before making a new one.
 
 ### Add and remove tags
 

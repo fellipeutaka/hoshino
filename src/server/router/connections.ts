@@ -14,6 +14,7 @@ import {
   undoChange,
 } from "#/server/mcp/history.ts";
 import { enabledPermissions, usablePermissions } from "#/server/mcp/scopes.ts";
+import { undoRename } from "#/server/mcp/undo-rename.ts";
 import { authorized } from "#/server/middleware/auth.ts";
 
 /** Describe a signed connection request for the user who will answer it. */
@@ -52,13 +53,14 @@ export const describeRequest = authorized
     };
   });
 
-const pageSchema = z.object({
-  /** The session whose connections the page shows. */
+/** What every private request from a page about agents includes. */
+export const pageSchema = z.object({
+  /** The session whose data the page shows. */
   sessionId: z.string(),
 });
 
 /** Refuse a page left open while another tab changed the session. */
-function assertCurrentPage(
+export function assertCurrentPage(
   { sessionId }: z.infer<typeof pageSchema>,
   session: { id: string }
 ) {
@@ -137,7 +139,10 @@ export const undo = authorized
   .handler(async ({ context, input }) => {
     assertCurrentPage(input, context.session);
 
-    const result = await undoChange(context.user.id, input.changeId);
+    // Each kind of change has its own way back and finds only its own changes.
+    const result =
+      (await undoRename(context.user.id, input.changeId)) ??
+      (await undoChange(context.user.id, input.changeId));
 
     if (!result) {
       throw new ORPCError("NOT_FOUND");

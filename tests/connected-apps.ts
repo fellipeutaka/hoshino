@@ -6,11 +6,10 @@ import { setTimeout } from "node:timers/promises";
 import { ORPCError, safe } from "@orpc/client";
 import { Response as WorkerResponse } from "miniflare";
 import type { Miniflare, Request as WorkerRequest } from "miniflare";
-import { chromium } from "playwright-core";
-import type { Page as BrowserPage } from "playwright-core";
 
 import { signIn } from "./fixtures/app-session.ts";
 import { startWorker, workerOptions } from "./fixtures/app-worker.ts";
+import { assertFits, local, openBrowser } from "./fixtures/browser.ts";
 import {
   githubCode,
   githubOAuthPayload,
@@ -329,70 +328,6 @@ void test("the page is private and carries no connection details", async (t) => 
   assert.match(html, /<h1[^>]*>Connected apps/u);
   assert.doesNotMatch(html, /Synthetic laptop|alice/u);
 });
-
-// Nothing listens here. The browser only ever talks to the Worker below.
-const local = "http://localhost:43117";
-
-async function openBrowser(t: TestContext, app: Miniflare, cookie: string) {
-  const browser = await chromium.launch({
-    args: ["--host-resolver-rules=MAP * ~NOTFOUND"],
-  });
-
-  t.after(async () => {
-    await browser.close();
-  });
-
-  const context = await browser.newContext({
-    hasTouch: true,
-    isMobile: true,
-    serviceWorkers: "block",
-    viewport: { width: 360, height: 740 },
-  });
-
-  await context.addCookies(
-    cookie.split("; ").map((pair) => {
-      const [name, ...value] = pair.split("=");
-
-      return { name, value: value.join("="), url: local };
-    })
-  );
-  await context.route("**/*", async (route) => {
-    const request = route.request();
-
-    if (new URL(request.url()).origin !== local) {
-      await route.abort();
-
-      return;
-    }
-
-    const response = await app.dispatchFetch(request.url(), {
-      method: request.method(),
-      headers: await request.allHeaders(),
-      body: request.postDataBuffer(),
-      redirect: "manual",
-    });
-
-    await route.fulfill({
-      status: response.status,
-      headers: Object.fromEntries(response.headers),
-      body: Buffer.from(await response.arrayBuffer()),
-    });
-  });
-
-  const page = await context.newPage();
-  page.setDefaultTimeout(10_000);
-
-  return page;
-}
-
-async function assertFits(page: BrowserPage) {
-  const { content, viewport } = await page.evaluate(() => ({
-    content: document.documentElement.scrollWidth,
-    viewport: window.innerWidth,
-  }));
-
-  assert.ok(content <= viewport, `${content}px is wider than ${viewport}px`);
-}
 
 void test("a phone and keyboard can do everything without contacting GitHub", async (t) => {
   const contacted: string[] = [];

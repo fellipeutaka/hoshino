@@ -55,11 +55,13 @@ Registration requests, token requests and opening Activity trigger cleanup in th
 | Retry data, which contains the next tokens in encrypted form | After the 30-second window |
 | Clients no signed-in user ever answered | After 7 days without an authorization attempt |
 | History of agent changes and results kept for retries | 30 days after the change |
+| Requests to rename a tag | 30 days after the agent asked, or with the connection |
+| The affected repositories stored with such a request | When the user answers, or at the next cleanup after it expires |
 | Other clients without a connection | A year after a user last answered them or they last received tokens |
 
 The last rule is long because Claude Code keeps its client ID after losing access. In a rehearsal it could not reconnect once that ID was gone. Codex registers again each time.
 
-Account deletion removes grants, tokens, approval records and the history of agent changes in D1 and unredeemed codes in AuthStorage.
+Account deletion removes grants, tokens, approval records, waiting requests and the history of agent changes in D1 and unredeemed codes in AuthStorage.
 
 ## Connected apps
 
@@ -69,6 +71,7 @@ Users set up, inspect and revoke connections at `/settings/connections`. The lib
 - **Revocation** deletes the grant and keeps the client, because Claude Code reconnects with its earlier ID. Revoking a connection that is already gone succeeds.
 - **Last use** is the time of the last request `/mcp` accepted. It is written in the background, at most every 15 minutes per connection, so it can be that far behind. An active client already writes a renewal that often. Renewing alone does not count as use, and neither does a refused request.
 - **Activity** lists what agents changed in the last 30 days and lets the user undo it, including after revocation. See [how changes are recorded](adr/0004-agent-tag-changes.md#how-it-is-stored).
+- **Requests that need an answer** have their own page at `/settings/confirmations/<id>`, bound to the session in the same way. Another account gets the same answer as for a link that does not exist. See [how confirmation works](adr/0004-agent-tag-changes.md#how-confirmation-works).
 - **No GitHub requests:** The page reads only Hoshino's own data and never starts a sync.
 
 These are the setup commands the page shows:

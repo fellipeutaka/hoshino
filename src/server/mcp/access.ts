@@ -65,6 +65,11 @@ export function agentAccess({
   };
 }
 
+/** Match connections whose latest approval includes a permission. */
+export function hasPermission(permission: Permission) {
+  return sql`exists (select 1 from json_each(${oauthConsent.scopes}) where value = ${permission})`;
+}
+
 /**
  * Select the connection if it still exists and has this permission when the
  * query runs. A request authenticated before a revocation can still be busy.
@@ -80,7 +85,7 @@ export function liveConnection(
       and(
         eq(oauthConsent.id, connectionId),
         eq(oauthConsent.userId, userId),
-        sql`exists (select 1 from json_each(${oauthConsent.scopes}) where value = ${permission})`
+        hasPermission(permission)
       )
     );
 }
