@@ -107,7 +107,7 @@ function selectMatches(
   access: LibraryAccess,
   { tagIds, includeUntagged }: FilterSelection,
   where?: SQL,
-  id: SQLiteColumn = star.githubRepoId
+  id: SQLiteColumn | SQL = star.githubRepoId
 ) {
   const matches = db.select({
     total: count().as("total"),
@@ -132,15 +132,20 @@ function selectMatches(
     .where(and(eq(star.id, tagged.starId), readableStars(access), where));
 }
 
-/** Internal IDs of every readable match right now, in no particular order. */
-export async function findMatchIds(
+/** Both IDs of every readable match, in a stable order for batching. */
+export async function findMatches(
   access: LibraryAccess,
   selection: FilterSelection
 ) {
   const where = await matchesSelection(access, selection);
-  const [{ ids }] = await selectMatches(access, selection, where, star.id);
+  const id = sql`json_array(${star.id}, ${star.githubRepoId})`;
+  const [{ ids }] = await selectMatches(access, selection, where, id);
 
-  return z.array(z.string()).parse(JSON.parse(ids));
+  return z
+    .array(z.tuple([z.string(), z.int()]))
+    .parse(JSON.parse(ids))
+    .toSorted(([, a], [, b]) => a - b)
+    .map(([starId, githubRepoId]) => ({ starId, githubRepoId }));
 }
 
 /**
@@ -150,13 +155,21 @@ export async function findMatchIds(
 export async function matchesExactly(
   access: LibraryAccess,
   selection: FilterSelection,
-  starIds: string[]
+  expected: { starIds: string[] } | { githubRepoIds: number[] }
 ) {
   const where = await matchesSelection(access, selection);
-  const matches = selectMatches(access, selection, where, star.id);
+  const byGitHubId = "githubRepoIds" in expected;
+  const ids = byGitHubId ? expected.githubRepoIds : expected.starIds;
+
+  const matches = selectMatches(
+    access,
+    selection,
+    where,
+    byGitHubId ? star.githubRepoId : star.id
+  );
 
   // Neither list repeats an ID, so the same number and none missing is equal.
-  return sql`(select matches.total = ${starIds.length} and (select count(*) from json_each(matches.ids) where value in ${valueList(starIds)}) = ${starIds.length} from ${matches} as matches)`;
+  return sql`(select matches.total = ${ids.length} and (select count(*) from json_each(matches.ids) where value in ${valueList(ids)}) = ${ids.length} from ${matches} as matches)`;
 }
 
 /**

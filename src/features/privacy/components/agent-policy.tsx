@@ -92,6 +92,19 @@ export function AgentPolicy({ agentAccess }: { agentAccess: boolean }) {
           while longer.
         </p>
         <p>
+          A preview saves the proposed changes, filters, selected repository IDs
+          and tag details in D1 for up to five minutes of use. Applying it,
+          rejecting it after a change or revoking access erases it. Cleanup
+          erases expired previews.
+        </p>
+        <p>
+          For a tag change that takes several batches, D1 saves the selected
+          GitHub repository IDs, tag IDs and names, and the agent’s progress.
+          Only that connection can resume the change, for 24 hours. Hoshino
+          erases the selection when the last batch finishes or during cleanup
+          after expiry. Revoking access erases it immediately.
+        </p>
+        <p>
           When an agent deletes a tag with your approval, its record keeps the
           tag’s name and every repository that had it, including private and
           inactive ones, so that you can restore the tag. The same 30 days

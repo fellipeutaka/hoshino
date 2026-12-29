@@ -15,6 +15,7 @@ import {
 } from "./access.ts";
 import type { AgentConnection } from "./access.ts";
 import type { ResolvedAssignmentPlan } from "./assignment-plan.ts";
+import { frozenSelectionSchema } from "./continuations.ts";
 import { applicable, previewExpired, previewLifetime } from "./retention.ts";
 import { tagSchema } from "./tags.ts";
 import { permissionRequired, ToolError } from "./tools/tool-error.ts";
@@ -34,6 +35,16 @@ const storedPlanSchema = z.object({
   /** Repository, its requested tags that are missing and those it has. */
   targets: z.array(z.tuple([z.string(), positions, positions])),
   selection: filterSelectionSchema.optional(),
+  batch: z
+    .object({
+      continuationId: z.string(),
+      createdAt: z.coerce.date(),
+      total: z.int(),
+      from: z.int(),
+      to: z.int(),
+      selection: frozenSelectionSchema.optional(),
+    })
+    .optional(),
   names: z.array(z.tuple([z.string(), z.string()])),
 });
 
@@ -44,6 +55,7 @@ async function describePlan({
   targets,
   newTags,
   selection,
+  batch,
   names,
   revisions,
 }: ResolvedAssignmentPlan): Promise<StoredPlan> {
@@ -101,6 +113,7 @@ async function describePlan({
       return [target.starId, missing, present];
     }),
     selection,
+    batch,
     names,
   };
 }
@@ -148,7 +161,7 @@ export async function storePreview(
   const stored = await describePlan(plan);
 
   const allowed = and(
-    targetsReadableNow(connection, plan.targets),
+    targetsReadableNow(connection, plan.targets, plan.batch?.selection),
     filterPermission(plan.selection, connection)
   );
 
@@ -251,9 +264,8 @@ export async function openPreview(
     throw previewNotFound();
   }
 
-  const { tags, newTags, targets, selection, names } = storedPlanSchema.parse(
-    JSON.parse(row.plan)
-  );
+  const { tags, newTags, targets, selection, names, batch } =
+    storedPlanSchema.parse(JSON.parse(row.plan));
 
   const tagsAt = (list: number[]) => list.map((position) => tags[position][0]);
 
@@ -274,6 +286,8 @@ export async function openPreview(
         tagIds: [...target.missing, ...target.present],
       })),
       newTags,
+      // The continuation lifetime begins with the first committed batch.
+      batch: batch?.selection ? { ...batch, createdAt: new Date() } : batch,
     },
     unchanged: and(
       filterPermission(selection, connection),
@@ -311,7 +325,7 @@ export async function openPreview(
         (await matchesExactly(
           agentAccess(connection),
           selection,
-          links.map(({ starId }) => starId)
+          batch?.selection ?? { starIds: links.map(({ starId }) => starId) }
         ))
     ),
     discard: db.delete(agentPreview).where(eq(agentPreview.id, previewId)),

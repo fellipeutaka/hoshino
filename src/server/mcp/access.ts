@@ -121,19 +121,32 @@ export function starsReadableNow(connection: AgentConnection) {
 /** Every repository in a batch still has to be readable, even for a preview. */
 export function targetsReadableNow(
   connection: AgentConnection,
-  targets: { starId: string }[]
+  targets: { starId: string }[],
+  selection?: { githubRepoIds: number[] }
 ) {
   const ids = targets.map(({ starId }) => starId);
 
-  return notExists(
-    db
-      .select({ id: star.id })
-      .from(sql`json_each(${JSON.stringify(ids)}) as target`)
-      .leftJoin(
-        star,
-        and(eq(star.id, sql`target.value`), starsReadableNow(connection))
-      )
-      .where(isNull(star.id))
+  const allReadable = (
+    column: typeof star.id | typeof star.githubRepoId,
+    values: string[] | number[]
+  ) =>
+    notExists(
+      db
+        .select({ id: star.id })
+        .from(sql`json_each(${JSON.stringify(values)}) as target`)
+        .leftJoin(
+          star,
+          and(eq(column, sql`target.value`), starsReadableNow(connection))
+        )
+        .where(isNull(star.id))
+    );
+
+  // The first result also reports the size of the saved selection. Protect
+  // that count if access to a later repository changed during planning.
+  return and(
+    allReadable(star.id, ids),
+    selection &&
+      allReadable(star.githubRepoId, selection.githubRepoIds.slice(ids.length))
   );
 }
 

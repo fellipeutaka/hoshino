@@ -22,6 +22,7 @@ import {
   agentChangeAssignment,
   agentChangeTag,
   agentConfirmation,
+  agentContinuation,
   agentPreview,
   agentWriteReceipt,
   oauthConsent,
@@ -31,7 +32,13 @@ import {
 import { isTagNameConflict } from "#/server/tags/user-tag.ts";
 
 import type { AgentConnection } from "./access.ts";
-import { answerable, expired, previewExpired, retained } from "./retention.ts";
+import {
+  abandoned,
+  answerable,
+  expired,
+  previewExpired,
+  retained,
+} from "./retention.ts";
 import { restoreDeletedTag } from "./tag-deletion.ts";
 import { undoAssignments } from "./undo-assignments.ts";
 
@@ -411,6 +418,7 @@ export function removeExpiredHistory() {
           not(answerable(agentConfirmation.createdAt))
         )
       ),
+    db.delete(agentContinuation).where(abandoned(agentContinuation.createdAt)),
     db.delete(agentPreview).where(previewExpired(agentPreview.createdAt)),
     db.delete(agentChange).where(expired(agentChange.createdAt)),
     db.delete(agentWriteReceipt).where(expired(agentWriteReceipt.createdAt)),

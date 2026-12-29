@@ -10,6 +10,7 @@ export type ToolErrorCode =
   | "ambiguous_repository"
   | "idempotency_key_reused"
   | "internal_error"
+  | "invalid_continuation"
   | "invalid_cursor"
   | "invalid_input"
   | "not_found"
@@ -18,15 +19,12 @@ export type ToolErrorCode =
   | "preview_outdated"
   | "tag_exists"
   | "tag_not_found"
-  | "too_many_repositories";
+  | "unavailable_repositories";
 
 /** Facts the agent can act on. Include only what the connection may read. */
 interface ToolErrorDetails {
   candidates?: z.infer<typeof repositorySchema>[];
   tag?: UserTagSummary;
-  /** Repositories the filters match, and how many one call can change. */
-  total?: number;
-  limit?: number;
   /** References the agent sent. Hidden and missing ones look the same. */
   unknownRepositories?: (number | string)[];
   /** References the agent sent, never names it did not know. */

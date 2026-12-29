@@ -1,8 +1,10 @@
+import { lt } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "#/db/index.ts";
 import {
   agentChange,
+  agentContinuation,
   agentPreview,
   agentWriteReceipt,
   oauthClient,
@@ -228,16 +230,135 @@ describe("a batch planned on a library that changed before it committed", () => 
     await expect(db.select().from(agentChange)).resolves.toStrictEqual([]);
   });
 
-  it("selects by filter again when a match was hidden", async () => {
-    const result = await assignAfter(
+  it("rejects a filter batch if a selected repository was hidden", async () => {
+    await expect(
+      assignAfter(
+        async () => {
+          await db.update(star).set({ visibility: "internal" });
+        },
+        { filters: { untagged: true }, tags: ["Reading"] }
+      )
+    ).rejects.toThrow(expect.objectContaining({ code: "not_found" }));
+    await expect(db.select().from(starTag)).resolves.toStrictEqual([]);
+  });
+});
+
+const batchState = async () => ({
+  links: await db.$count(starTag),
+  changes: await db.$count(agentChange),
+  receipts: await db.$count(agentWriteReceipt),
+  progress: await db
+    .select({ position: agentContinuation.position })
+    .from(agentContinuation),
+});
+
+describe("a continued batch that lost its access before it committed", () => {
+  const everything: Partial<AssignmentsInput> = {
+    filters: { isFork: false },
+    tags: ["Reading"],
+  };
+
+  beforeEach(async () => {
+    await connectOwner();
+    const [original] = await db.select().from(star);
+
+    const copies = Array.from({ length: 500 }, (_, index) => ({
+      ...original,
+      id: `copy-${index}`,
+      githubRepoId: index + 2,
+    }));
+
+    // D1 takes 100 values per statement.
+    const [first, ...rest] = copies.map((copy) => db.insert(star).values(copy));
+    await db.batch([first, ...rest]);
+  });
+
+  it.each<[string, () => Promise<void>, string]>([
+    [
+      "a repository was unstarred",
       async () => {
-        await db.update(star).set({ visibility: "internal" });
+        await db.update(star).set({ isStarred: false });
       },
-      { filters: { untagged: true }, tags: ["Reading"] }
+      "unavailable_repositories",
+    ],
+    [
+      "private access was withdrawn",
+      async () => {
+        await scopes("stars:read", "tags:read", "tags:write");
+      },
+      "unavailable_repositories",
+    ],
+    [
+      "the tag was deleted",
+      async () => {
+        await db.delete(userTag);
+      },
+      "tag_not_found",
+    ],
+    [
+      "managing tags was withdrawn",
+      async () => {
+        await scopes("stars:read", "stars:read:private", "tags:read");
+      },
+      "permission_required",
+    ],
+    [
+      "the selection expired",
+      async () => {
+        await db.update(agentContinuation).set({ createdAt: new Date(0) });
+      },
+      "invalid_continuation",
+    ],
+  ])("stays where it was when %s", async (_, meanwhile, code) => {
+    const first = await changeAssignments(
+      "assign_tags",
+      { ...everything, idempotencyKey: "first" },
+      connection
     );
 
-    expect(result).toMatchObject({ matched: 0, operationId: null });
-    await expect(db.select().from(starTag)).resolves.toStrictEqual([]);
+    const continuation = first.progress?.continuation ?? undefined;
+    const { links: _links, ...before } = await batchState();
+
+    await expect(assignAfter(meanwhile, { continuation })).rejects.toThrow(
+      expect.objectContaining({ name: "ToolError", code })
+    );
+    await expect(batchState()).resolves.toMatchObject({
+      ...before,
+      progress: [{ position: 500 }],
+    });
+  });
+
+  it("withholds the selection total if only a later batch loses private access", async () => {
+    await db
+      .update(star)
+      .set({ isPrivate: false, visibility: "public" })
+      .where(lt(star.githubRepoId, 501));
+
+    await expect(
+      assignAfter(async () => {
+        await scopes("stars:read", "tags:read", "tags:write");
+      }, everything)
+    ).rejects.toThrow(expect.objectContaining({ code: "not_found" }));
+    await expect(batchState()).resolves.toStrictEqual({
+      links: 0,
+      changes: 0,
+      receipts: 0,
+      progress: [],
+    });
+  });
+
+  it("saves nothing when the connection was revoked during the first batch", async () => {
+    await expect(
+      assignAfter(async () => {
+        await db.delete(oauthConsent);
+      }, everything)
+    ).rejects.toThrow(expect.objectContaining({ code: "permission_required" }));
+    await expect(batchState()).resolves.toStrictEqual({
+      links: 0,
+      changes: 0,
+      receipts: 0,
+      progress: [],
+    });
   });
 });
 

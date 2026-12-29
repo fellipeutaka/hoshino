@@ -76,6 +76,22 @@ describe("public privacy policy", () => {
     ).toBeDefined();
   });
 
+  it("explains when previews and saved selections are erased", () => {
+    readPolicy();
+
+    expect(
+      screen.getByText(/preview saves.*five minutes.*cleanup/iu)
+    ).toBeDefined();
+    expect(
+      screen.getByText(
+        /several batches.*repository IDs.*24 hours.*revoking access/iu
+      )
+    ).toBeDefined();
+    expect(
+      screen.getByText(/deletion ends.*saved selections.*immediately/iu)
+    ).toBeDefined();
+  });
+
   it("says what a connected agent receives and what it never does", () => {
     readPolicy();
 

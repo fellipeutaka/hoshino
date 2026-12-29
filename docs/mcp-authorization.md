@@ -58,13 +58,14 @@ Registration requests, token requests and opening Activity trigger cleanup in th
 | Clients no signed-in user ever answered | After 7 days without an authorization attempt |
 | History of agent changes and results kept for retries | 30 days after the change |
 | Batch previews | On use, changed impact or revocation, or with the next preview or cleanup after five minutes |
+| Saved selections for large changes | At completion, with the connection or during cleanup after 24 hours |
 | Requests to rename or delete a tag | 30 days after the agent asked, or with the connection |
 | The affected repositories stored with such a request | When the user answers, or at the next cleanup after it expires |
 | Other clients without a connection | A year after a user last answered them or they last received tokens |
 
 The last rule is long because Claude Code keeps its client ID after losing access. In a rehearsal it could not reconnect once that ID was gone. Codex registers again each time.
 
-Account deletion removes grants, tokens, approval records, waiting requests and the history of agent changes in D1 and unredeemed codes in AuthStorage.
+Account deletion removes grants, tokens, approval records, waiting requests, saved selections and the history of agent changes in D1 and unredeemed codes in AuthStorage.
 
 ## Connected apps
 

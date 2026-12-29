@@ -427,18 +427,6 @@ void test("a batch stops at 500 repositories", async (t) => {
   const token = await connect(manage);
   await rpc.tags.create({ name: "Reading" });
 
-  const refused = await changeBatchError(app, token, "assign_tags", {
-    filters: { untagged: true },
-    tags: ["Reading", "Fresh"],
-    createMissingTags: true,
-  });
-
-  assert.partialDeepStrictEqual(refused, {
-    code: "too_many_repositories",
-    total: 501,
-    limit: 500,
-  });
-
   const { code } = await changeBatchError(app, token, "assign_tags", {
     repositories: Array.from({ length: 501 }, (_, index) => index + 1),
     tags: ["Reading"],
@@ -446,15 +434,14 @@ void test("a batch stops at 500 repositories", async (t) => {
 
   assert.equal(code, "invalid_input");
   assert.deepEqual(await page.changes(), []);
-  assert.deepEqual(names(await rpc.tags.list()), ["Reading"]);
 
-  assert.partialDeepStrictEqual(
-    await changeBatch(app, token, "assign_tags", {
-      filters: { untagged: true, languages: ["Rust"] },
-      tags: ["Reading"],
-    }),
-    { matched: 500, changed: 500 }
-  );
+  const { progress, ...counts } = await changeBatch(app, token, "assign_tags", {
+    filters: { untagged: true, languages: ["Rust"] },
+    tags: ["Reading"],
+  });
+
+  assert.partialDeepStrictEqual(counts, { matched: 500, changed: 500 });
+  assert.equal(progress, undefined);
 });
 
 void test("a selection has to be explicit and complete", async (t) => {

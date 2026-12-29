@@ -115,8 +115,8 @@ export function PrivacyPolicy({ agentAccess }: { agentAccess: boolean }) {
           in. If prompted, sign in again and confirm. Successful deletion ends
           all sessions and removes your profile, stored credentials, active and
           inactive repositories, tags and assignments from D1. It also removes
-          agent connections and every record of agent changes immediately.
-          Signing in again starts an empty library.
+          agent connections, saved selections and every record of agent changes
+          immediately. Signing in again starts an empty library.
         </p>
         <p>
           If Hoshino can’t confirm deletion, your data may remain. You may need

@@ -123,7 +123,10 @@ Every tool reports errors as a result with `isError: true` and this JSON as text
 | `ambiguous_repository` | Several readable repositories have the name. `candidates` lists them in `compact` mode. |
 | `permission_required` | The request needs a permission the user has not granted to this connection. |
 | `tag_not_found` | Tags in the request match nothing in the user's catalog. `unknownTags` lists them. Requires `tags:read`. |
-| `too_many_repositories` | The filters of a write match more than `limit` repositories. `total` counts the matches. |
+| `invalid_continuation` | No live continuation for this connection and tool. |
+| `unavailable_repositories` | The next batch needs a repository the connection cannot access. The batch stays pending. |
+| `preview_not_found` | No unused, unexpired preview for this connection and tool. |
+| `preview_outdated` | The proposed change or batch position changed. Make a new preview. |
 | `tag_exists` | The user already has a tag with this name, or another tag has the new name. `tag` has its ID and spelling. |
 | `idempotency_key_reused` | The connection already used this key for a different change. |
 | `internal_error` | Hoshino failed. The message never includes details of the failure. |
@@ -294,7 +297,7 @@ Each entry of `assignments` has 1 to 20 `tags`. The repository is a GitHub ID or
 The counts are repositories. One with some new and some existing tags counts as changed, and only the new ones become part of the change. If nothing changed, `operationId` is `null` and Activity has no entry. For a batch, the owner can open **Show repositories** in Activity to see which tags changed on each repository. Repository names follow the latest sync. Tag names are the ones recorded at the time of the change.
 
 - **All or nothing:** if one tag or repository does not resolve, nothing changes and no tag is created. Repositories are checked first, so the answer for one the connection cannot read is always the same `not_found`, whichever tags exist.
-- **Checked again on commit:** if a repository was hidden, a tag deleted or a permission withdrawn in the meantime, nothing is written. For direct writes Hoshino then resolves the request again, so it either applies completely to the library as it is now or fails with the reason.
+- **Checked again on commit:** if a repository was hidden, a tag deleted or a permission withdrawn in the meantime, nothing is written. For direct writes, Hoshino can resolve the tags again after a concurrent edit. The selected repositories stay fixed.
 - **Retries** follow the same rules as [`create_tag`](#create-a-tag). A retry returns the first result even if the names no longer resolve, and it does not repeat a change the user has edited or undone since.
 
 ### Change many repositories
@@ -306,6 +309,7 @@ One call changes up to 500 repositories. Send exactly one of these:
 | `assignments` | Each repository has its own `tags`. |
 | `repositories`, a list of IDs or full names | The same `tags` for all. |
 | `filters`, as in [`search_stars`](#search-and-filter) | The same `tags` for every match. |
+| `continuation` from [a previous batch](#large-selections-and-retries) | Uses the original tags. Omit `tags` and `createMissingTags`. |
 
 ```json
 {
@@ -319,7 +323,7 @@ One call changes up to 500 repositories. Send exactly one of these:
 - **Matches are fixed before anything changes.** Tagging untagged repositories does not shrink the selection halfway. A retry with the same key returns the first result and does not select again.
 - **A repository named twice counts once** and gets the tags of all its entries.
 - **At least one filter is required, and none may be blank.** `{}`, an empty `search` or an empty `languages` is inactive in a search. In a write it would silently widen the change, up to the whole library, so it is refused with `invalid_input`. To mean everything, say so with `"visibility": "public"`, and `"private"` in a second call.
-- **More than 500 matches are refused** with `too_many_repositories` before anything is written. Narrow the filters, or read the IDs of all matches with `search_stars` first and send them as `repositories` in several calls.
+- **More than 500 matches** start a series of batches. Explicit lists still have a limit of 500 entries.
 - **No match is a success** with `matched: 0`. It creates no tags.
 
 #### Create missing tags
@@ -332,23 +336,45 @@ With `createMissingTags: true`, `assign_tags` creates the tags whose names do no
 
 ### Large selections and retries
 
-Continuing a selection of more than 500 repositories is not available yet. It will use the continuation identifier from the previous batch to resume the original set of repository IDs. Each batch commits independently and rechecks access. For example, a selection of 2,300 untagged repositories takes five batches even as applied tags shrink the live search results.
+For a filter with 2,300 matches, the first call processes 500 repositories and saves the original selection. The next four calls process 500, 500, 500 and 300, even when tagging previously untagged repositories changes the live results. Later matches never join.
 
-Supply an `idempotencyKey` on writes and reuse it when retrying the same request. Adding an existing assignment or removing an absent assignment leaves it unchanged. A completed batch can report the following result.
+Each result counts just that batch. Only a selection larger than 500 also reports cumulative `progress`. For example, the first result might be
 
 ```json
 {
-  "matched": 150,
-  "changed": 120,
+  "matched": 500,
+  "changed": 470,
   "unchanged": 30,
   "createdTags": [],
-  "operationId": "op_123"
+  "operationId": "op_123",
+  "progress": {
+    "total": 2300,
+    "completed": 500,
+    "remaining": 1800,
+    "continuation": "d5a75838-ddf8-489a-9938-c12686fe726b",
+    "expiresAt": "2026-12-30T12:00:00.000Z"
+  }
 }
 ```
+
+Use the same connection and tool for the next batch. Send only the continuation and a **new** key for each new batch.
+
+```json
+{
+  "continuation": "d5a75838-ddf8-489a-9938-c12686fe726b",
+  "idempotencyKey": "565ffd79-e459-45dd-8eea-01819bfe0bcd"
+}
+```
+
+- **After an interruption**, retry the exact request with the same key to recover its result, including the continuation. A new key asks to process the next batch. Stop when `progress.continuation` is `null`. Each changed batch has a separate Activity entry and undo. Undo does not rewind progress.
+- **If a repository becomes unavailable**, the entire current batch fails with `unavailable_repositories`. Earlier batches stand. Retry when access returns. Hoshino never skips or replaces a target. Renaming a tag keeps its identity. Deleting one stops the operation with `tag_not_found`, even if another tag takes its name.
+- **A continuation lasts 24 hours** from the first batch. Expiry, a different connection or tool, and using a search cursor all give `invalid_continuation`. Revoking access or deleting the account erases the saved selection. To start over after expiry, review the current filters and use a new key.
 
 ### Preview a classification
 
 For either `assign_tags` or `unassign_tags`, add `"dryRun": true` to any batch. The same permissions and limits apply. A dry run needs no idempotency key and creates no tags, assignments or Activity entries. You can still write directly without a preview.
+
+A dry run previews **one batch**. For a large filter, applying its first preview checks the entire original selection and returns the first continuation. For each later batch, send `{"continuation": "...", "dryRun": true}` to preview the next targets without advancing. Apply with just `previewId` and a new `idempotencyKey`. If another call advances first, the preview expires or the impact changes, review a fresh preview. A retry with the same key recovers the original progress.
 
 For example, preview these assignments with `assign_tags`.
 

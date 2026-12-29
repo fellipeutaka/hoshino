@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { findMatchIds } from "#/server/stars/search.ts";
+import { findMatches } from "#/server/stars/search.ts";
 import type { FilterSelection } from "#/server/stars/selection.ts";
 import type { UserTagSummary } from "#/server/tags/user-tag.ts";
 
@@ -9,7 +9,6 @@ import type { AgentConnection } from "./access.ts";
 import { resolveFilters, writeFiltersSchema } from "./filters.ts";
 import { findRepositories, repositoryReferenceSchema } from "./repositories.ts";
 import { findOrPlanTags, tagReferenceSchema } from "./tags.ts";
-import { ToolError } from "./tools/tool-error.ts";
 import { idempotencyKeySchema } from "./writes.ts";
 
 /** Repositories one request can change. Provisional until #121 measures it. */
@@ -37,7 +36,7 @@ const selection = z.strictObject({
     .max(batchLimit, batchLimitError)
     .optional()
     .describe(
-      `Up to ${batchLimit} repositories, each with its own tags. Send either this, repositories or filters.`
+      `Up to ${batchLimit} repositories, each with its own tags. Choose one of assignments, repositories, filters or continuation.`
     ),
   repositories: z
     .array(repositoryReferenceSchema)
@@ -48,12 +47,20 @@ const selection = z.strictObject({
   filters: writeFiltersSchema
     .optional()
     .describe(
-      `Selects every match, as in search_stars, for the same tags. Needs at least one filter and at most ${batchLimit} matches. Matches are fixed before anything changes.`
+      `Selects every match, as in search_stars, for the same tags. Needs at least one filter. Matches are fixed before anything changes. With more than ${batchLimit}, this call changes the first ${batchLimit} and progress has the continuation for the rest.`
     ),
   tags: tagsSchema
     .optional()
     .describe(
       "1 to 20 tags by ID or name for all repositories or filters. Not used with assignments."
+    ),
+  continuation: z
+    .string()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe(
+      `Changes the next ${batchLimit} repositories of an earlier filters request, with the same tags. Take it from progress and send a new idempotencyKey for each batch. Do not repeat filters or tags.`
     ),
   dryRun: z
     .boolean()
@@ -88,13 +95,16 @@ function checkSelection(
     repositories,
     filters,
     tags,
+    continuation,
     dryRun,
     previewId,
     createMissingTags: createsTags,
   }: z.output<typeof selection> & { createMissingTags?: boolean },
   ctx: z.RefinementCtx
 ) {
-  const selections = [assignments, repositories, filters].filter(Boolean);
+  const selections = [assignments, repositories, filters, continuation].filter(
+    Boolean
+  );
 
   if (previewId !== undefined) {
     if (selections.length || tags || dryRun || createsTags !== undefined) {
@@ -109,8 +119,17 @@ function checkSelection(
     ctx.addIssue({
       code: "custom",
       message:
-        "Send exactly one of assignments, repositories or filters, or a previewId.",
+        "Send exactly one of assignments, repositories, filters, continuation or previewId.",
     });
+  } else if (continuation) {
+    if (tags || createsTags !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["continuation"],
+        message:
+          "A continuation keeps the tags of its first batch. Leave out tags and createMissingTags.",
+      });
+    }
   } else if (assignments ? tags : !tags) {
     ctx.addIssue({
       code: "custom",
@@ -141,6 +160,8 @@ export interface AssignmentPlan {
   targets: { starId: string; tagIds: string[] }[];
   /** Tags to create first. Targets already use their IDs. */
   newTags: UserTagSummary[];
+  /** Only when the selection takes more than one batch. */
+  batch?: SelectionBatch;
 }
 
 /** The inputs that have to keep their meaning when applying a preview. */
@@ -152,24 +173,47 @@ export interface ResolvedAssignmentPlan extends AssignmentPlan {
   names: [string, string][];
 }
 
-/** Find the selected repositories, with the tags requested for each. */
-async function selectRepositories(
-  { assignments, repositories, tags = [] }: AssignmentsInput,
-  filters: FilterSelection | undefined,
+/** What one selection will change, whatever happens to its filters later. */
+export interface FrozenSelection {
+  githubRepoIds: number[];
+  tags: UserTagSummary[];
+}
+
+/** Where a batch stands in a selection that takes several. */
+export interface SelectionBatch {
+  continuationId: string;
+  createdAt: Date;
+  total: number;
+  /** Repositories behind the agent before and after this batch. */
+  from: number;
+  to: number;
+  /** Only in the first batch, which saves it. */
+  selection?: FrozenSelection;
+}
+
+/**
+ * Find the selected repositories, with the tags requested for each. Filters can
+ * match more than one batch can hold.
+ */
+export async function selectRepositories(
+  { assignments, repositories, filters, tags = [] }: AssignmentsInput,
   connection: AgentConnection
 ) {
   if (filters) {
-    const matches = await findMatchIds(agentAccess(connection), filters);
+    const resolved = await resolveFilters(filters, connection);
 
-    if (matches.length > batchLimit) {
-      throw new ToolError(
-        "too_many_repositories",
-        `These filters match more than the ${batchLimit} repositories one call can change. Nothing changed. Narrow the filters, or read the IDs of all matches with search_stars first and send them as repositories in several calls.`,
-        { total: matches.length, limit: batchLimit }
-      );
-    }
+    const matches = await findMatches(
+      agentAccess(connection),
+      resolved.selection
+    );
 
-    return matches.map((starId) => ({ starId, tags, fullName: undefined }));
+    return {
+      filters: resolved,
+      selected: matches
+        .slice(0, batchLimit)
+        .map(({ starId }) => ({ starId, tags, fullName: undefined })),
+      githubRepoIds: matches.map(({ githubRepoId }) => githubRepoId),
+    };
   }
 
   const requested =
@@ -182,12 +226,15 @@ async function selectRepositories(
     connection
   );
 
-  return requested.map((entry, index) => ({
-    starId: starIds[index],
-    fullName:
-      "fullName" in entry.repository ? entry.repository.fullName : undefined,
-    tags: entry.tags,
-  }));
+  return {
+    filters: undefined,
+    selected: requested.map((entry, index) => ({
+      starId: starIds[index],
+      fullName:
+        "fullName" in entry.repository ? entry.repository.fullName : undefined,
+      tags: entry.tags,
+    })),
+  };
 }
 
 /**
@@ -196,18 +243,13 @@ async function selectRepositories(
  */
 export async function planAssignments(
   input: AssignmentsInput,
-  connection: AgentConnection
+  connection: AgentConnection,
+  {
+    filters,
+    selected,
+    githubRepoIds = [],
+  }: Awaited<ReturnType<typeof selectRepositories>>
 ): Promise<ResolvedAssignmentPlan> {
-  // First, so a repository out of reach gives one answer whichever tags exist.
-  const filters =
-    input.filters && (await resolveFilters(input.filters, connection));
-
-  const selected = await selectRepositories(
-    input,
-    filters?.selection,
-    connection
-  );
-
   const { tags, revisions, newTags } = await findOrPlanTags(
     input.tags ?? selected.flatMap((entry) => entry.tags),
     connection,
@@ -244,6 +286,22 @@ export async function planAssignments(
     })),
     // Without a match there is nothing to assign them to.
     newTags: targets.size ? newTags : [],
+    ...(githubRepoIds.length > batchLimit && {
+      batch: {
+        continuationId: crypto.randomUUID(),
+        createdAt: new Date(),
+        total: githubRepoIds.length,
+        from: 0,
+        to: batchLimit,
+        selection: {
+          githubRepoIds,
+          // Names that differ only in case share a tag.
+          tags: [
+            ...new Map([...tags.values()].map((tag) => [tag.id, tag])).values(),
+          ],
+        },
+      },
+    }),
     revisions,
     selection: filters?.selection,
     names: selected.flatMap<[string, string]>(({ starId, fullName }) =>
