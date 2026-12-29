@@ -88,7 +88,6 @@ async function removeUnusable() {
   const now = new Date();
 
   await db.batch([
-    ...removeExpiredHistory(),
     db.delete(oauthConsent).where(connectionEnded()),
     db.delete(oauthAccessToken).where(lt(oauthAccessToken.expiresAt, now)),
     // Rotated tokens stay until they expire. Finding one again means it was
@@ -127,12 +126,23 @@ async function removeUnusable() {
   ]);
 }
 
+/** Commit authorization cleanup first. A history backlog must never roll it back. */
+export async function cleanUpAgentData() {
+  // Failed D1 queries can include account IDs. Report only the affected work.
+  await removeUnusable().catch(() => {
+    console.error("[Agent authorization] Cleanup failed");
+  });
+  await removeExpiredHistory().catch(() => {
+    console.error("[Agent history] Cleanup failed");
+  });
+}
+
 let nextCleanup = 0;
 
 /**
  * Remove expired history and authorization data nothing can use, at most hourly
- * per isolate. Requests that create or show it call this, so no scheduled job is
- * needed. Nothing depends on it: every read checks expiry and the grant itself.
+ * per isolate in addition to the scheduled run. Every read checks expiry
+ * and the grant itself, independently of cleanup.
  */
 export function scheduleCleanup() {
   if (Date.now() < nextCleanup) {
@@ -140,12 +150,7 @@ export function scheduleCleanup() {
   }
 
   nextCleanup = Date.now() + hour;
-  waitUntil(
-    removeUnusable().catch(() => {
-      // Failed D1 queries carry account IDs.
-      console.error("[Agent authorization] Cleanup failed");
-    })
-  );
+  waitUntil(cleanUpAgentData());
 }
 
 /**

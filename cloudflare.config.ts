@@ -1,4 +1,4 @@
-import { bindings, defineConfig, exports } from "cf/config";
+import { bindings, defineConfig, exports, triggers } from "cf/config";
 import { z } from "zod";
 
 import { localDatabaseId } from "./src/config/local-d1.ts";
@@ -32,9 +32,9 @@ const writeLimits = writeLimitsSchema.parse(
 );
 
 // What production lets agents do. A name of its own keeps a development shell
-// from releasing anything, and no value releases writes yet.
+// from releasing anything. Writes require an explicit opt-in.
 const agentRelease = z
-  .enum(["off", "read"])
+  .enum(["off", "read", "write"])
   .default("off")
   .parse(process.env.HOSHINO_MCP_RELEASE);
 
@@ -59,6 +59,10 @@ export default defineConfig(({ mode }) => ({
       "unhandled_rejection_after_microtask_checkpoint",
     ],
     entrypoint: maintenanceMode ? maintenance : entrypoint,
+    // Retention continues through either MCP rollback, including without traffic.
+    triggers: maintenanceMode
+      ? []
+      : [triggers.scheduled({ schedule: "17 * * * *" })],
     exports: {
       AuthStorage: exports.durableObject({ storage: "sqlite" }),
     },
@@ -75,12 +79,12 @@ export default defineConfig(({ mode }) => ({
       // Release checks: docs/mcp-release.md.
       HOSHINO_MCP:
         (mode === "production"
-          ? agentRelease === "read"
+          ? agentRelease !== "off"
           : process.env.HOSHINO_MCP === "1") && bindings.text("1"),
       HOSHINO_MCP_WRITES:
-        mode !== "production" &&
-        process.env.HOSHINO_MCP_WRITES === "1" &&
-        bindings.text("1"),
+        (mode === "production"
+          ? agentRelease === "write"
+          : process.env.HOSHINO_MCP_WRITES === "1") && bindings.text("1"),
       HOSHINO_MCP_WRITE_LIMITS: bindings.json(writeLimits),
       HOSHINO_MCP_READ_LIMITS: bindings.json(readLimits),
       BETTER_AUTH_URL: bindings.secret(),

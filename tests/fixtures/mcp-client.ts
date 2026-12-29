@@ -286,7 +286,7 @@ export async function callMcp(
   token: string | undefined,
   { headers, tool }: CallOptions = {}
 ) {
-  return await app.dispatchFetch(resource, {
+  const response = await app.dispatchFetch(resource, {
     method: "POST",
     headers: {
       accept: "application/json, text/event-stream",
@@ -303,6 +303,11 @@ export async function callMcp(
         : { method: "tools/list" }),
     }),
   });
+
+  assert.match(response.headers.get("cache-control") ?? "", /\bno-store\b/u);
+  assert.equal(response.headers.get("x-robots-tag"), "noindex");
+
+  return response;
 }
 
 /** Read a JSON-RPC result from either response shape Streamable HTTP allows. */

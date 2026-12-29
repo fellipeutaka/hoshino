@@ -4,7 +4,7 @@ import { createIsomorphicFn } from "@tanstack/react-start";
 import { env } from "#/config/env.ts";
 
 /** Whether the server marked this document. Only the browser can call it. */
-export function documentHasAgentAccess() {
+function documentHasAgentAccess() {
   return document.documentElement.dataset.agentAccess === "1";
 }
 

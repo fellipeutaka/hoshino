@@ -1,12 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { ConnectedApps } from "#/features/connections/components/connected-apps.tsx";
-import { requireAgentAccess } from "#/lib/agent-access.ts";
+import { agentAccessEnabled } from "#/lib/agent-access.ts";
 import { publicOrigin } from "#/lib/page-metadata.ts";
 
 export const Route = createFileRoute("/settings/connections")({
   component: Connections,
-  beforeLoad: requireAgentAccess,
   loader: () => publicOrigin(),
   head: ({ loaderData }) => ({
     // publicOrigin reads this link when the loader runs again in the browser.
@@ -21,5 +20,9 @@ export const Route = createFileRoute("/settings/connections")({
 });
 
 function Connections() {
-  return <ConnectedApps endpoint={`${Route.useLoaderData()}/mcp`} />;
+  const origin = Route.useLoaderData();
+
+  return (
+    <ConnectedApps endpoint={agentAccessEnabled() ? `${origin}/mcp` : null} />
+  );
 }

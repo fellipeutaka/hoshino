@@ -103,8 +103,7 @@ export function ConnectionList({ sessionId }: { sessionId: string }) {
           <EmptyHeader>
             <EmptyTitle>No agents connected</EmptyTitle>
             <EmptyDescription>
-              Follow the steps above. The agent appears here after you approve
-              it.
+              Only agents you approve can access your library.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -145,7 +144,7 @@ export function ConnectionList({ sessionId }: { sessionId: string }) {
 }
 
 function ConnectionItem({
-  connection: { clientName, permissions, connectedAt, lastUsedAt },
+  connection: { clientName, permissions, paused, connectedAt, lastUsedAt },
   onRevoke,
 }: {
   connection: Connection;
@@ -161,12 +160,26 @@ function ConnectionItem({
           className="[&_dt]:text-muted-foreground grid gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]"
           id={details}
         >
-          <dt>Can access</dt>
-          <dd>
-            {permissions
-              .map((permission) => permissionDescriptions[permission].label)
-              .join(", ")}
-          </dd>
+          {permissions.length > 0 && (
+            <>
+              <dt>Can access</dt>
+              <dd>
+                {permissions
+                  .map((permission) => permissionDescriptions[permission].label)
+                  .join(", ")}
+              </dd>
+            </>
+          )}
+          {paused.length > 0 && (
+            <>
+              <dt>Paused</dt>
+              <dd>
+                {paused
+                  .map((permission) => permissionDescriptions[permission].label)
+                  .join(", ")}
+              </dd>
+            </>
+          )}
           <dt>Connected</dt>
           <dd>
             <UtcTime value={connectedAt} />

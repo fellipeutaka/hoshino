@@ -241,7 +241,7 @@ void test("connections that ended are not listed", async (t) => {
   );
 });
 
-void test("only permissions this release honors are shown", async (t) => {
+void test("paused grants are separate from active permissions", async (t) => {
   const app = await startAgentWorker(t, { writes: true });
   const page = await openPage(app);
   const clientId = await registerClient(app, "Organizer");
@@ -255,6 +255,7 @@ void test("only permissions this release honors are shown", async (t) => {
 
   const reader = await find(page, "Organizer");
   assert.deepEqual(reader.permissions, ["stars:read", "tags:read"]);
+  assert.deepEqual(reader.paused, ["tags:write"]);
 });
 
 void test("last use follows accepted requests, at most every 15 minutes", async (t) => {
@@ -303,14 +304,15 @@ void test("last use follows accepted requests, at most every 15 minutes", async 
   assert.equal(await lastUse(page, "Laptop"), latest);
 });
 
-void test("connections cannot be reached while the feature is off", async (t) => {
+void test("owner controls still require the current session while agents are off", async (t) => {
   const app = await startWorker(canonical, t);
   const { rpc, sessionId } = await openPage(app);
-
-  assert.equal(await errorStatus(rpc.list({ sessionId })), 404);
+  assert.deepEqual(await rpc.list({ sessionId }), []);
+  const stale = { sessionId: "another session" };
+  assert.equal(await errorStatus(rpc.list(stale)), 403);
   assert.equal(
-    await errorStatus(rpc.revoke({ sessionId, connectionId: "synthetic" })),
-    404
+    await errorStatus(rpc.revoke({ ...stale, connectionId: "synthetic" })),
+    403
   );
 });
 
@@ -457,7 +459,7 @@ void test("a phone and keyboard can do everything without contacting GitHub", as
   assert.deepEqual(contacted, []);
 });
 
-void test("a keyboard can inspect every repository in a batch on a phone", async (t) => {
+void test("a keyboard can inspect and undo a batch on a phone after shutdown", async (t) => {
   const ids = Array.from({ length: 51 }, (_, i) => i + 1);
   const stars = ids.map((id) => starred(id, `acme/${"long".repeat(15)}-${id}`));
   const { app, connect: authorize } = await startTagWorker(t, ...stars);
@@ -466,12 +468,16 @@ void test("a keyboard can inspect every repository in a batch on a phone", async
     tags: ["Reading"],
     createMissingTags: true,
   });
-  await app.setOptions(
-    workerOptions(local, stars, undefined, { mcp: true, writes: true })
-  );
+  await app.setOptions(workerOptions(local, stars));
   const { cookie } = await signIn(app, local);
   const page = await openBrowser(t, app, cookie);
   await page.goto(`${local}/settings/connections`);
+  await page.getByText(/Agent access is paused/u).waitFor();
+  await page.getByText(/Manage tags/u).waitFor();
+  assert.equal(
+    await page.getByRole("heading", { name: "Connect an agent" }).count(),
+    0
+  );
   await page.getByRole("button", { name: "Show repositories" }).press("Enter");
   const list = page.getByRole("list", { name: "Changed repositories" });
   const more = page.getByRole("button", { name: "Show more repositories" });
@@ -491,4 +497,10 @@ void test("a keyboard can inspect every repository in a batch on a phone", async
   await assertFits(page);
   await page.getByRole("button", { name: "Hide repositories" }).press("Enter");
   assert.equal(await list.count(), 0);
+  await page.getByRole("button", { name: "Undo" }).press("Enter");
+  await page
+    .locator(":focus")
+    .filter({ hasText: /Undone.*51/u })
+    .waitFor();
+  await assertFits(page);
 });

@@ -11,7 +11,7 @@ export function AgentPolicy({ agentAccess }: { agentAccess: boolean }) {
           your library.{" "}
           {agentAccess
             ? "It gets access only after you approve it, and you choose how much."
-            : "Connecting one is not generally available yet. This section and the next apply once you can."}
+            : "Agent access is paused. You can still revoke connections and undo changes. Unexpired permissions resume when access returns."}
         </p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
@@ -27,7 +27,7 @@ export function AgentPolicy({ agentAccess }: { agentAccess: boolean }) {
           <li>
             If you let it read tags, it sees every tag name in your library,
             including unused tags and tags you gave only to private
-            repositories.
+            repositories. A tag name can reveal personal information.
           </li>
           <li>
             An agent never receives your email address, GitHub credentials,
@@ -47,18 +47,13 @@ export function AgentPolicy({ agentAccess }: { agentAccess: boolean }) {
         </p>
         <p>
           Signing out does not disconnect an agent. Revoke it in{" "}
-          {agentAccess ? (
-            // A measured homepage visit must not continue into a private page.
-            <Link
-              className="text-primary underline underline-offset-4"
-              reloadDocument
-              to="/settings/connections"
-            >
-              Connected apps
-            </Link>
-          ) : (
-            <strong>Connected apps</strong>
-          )}{" "}
+          <Link
+            className="text-primary underline underline-offset-4"
+            reloadDocument
+            to="/settings/connections"
+          >
+            Connected apps
+          </Link>{" "}
           to refuse its next request. An agent also loses access after 90 days
           without use and when you delete your account.
         </p>
@@ -87,14 +82,14 @@ export function AgentPolicy({ agentAccess }: { agentAccess: boolean }) {
           You can use each record for 30 days from the change, even if you
           revoke the agent’s access. During that time the record keeps the name
           of a tag you have since renamed, deleted or undone. After 30 days
-          Hoshino stops showing and using the record. It is erased by a cleanup
-          that runs when someone uses agent access, so it can stay stored a
-          while longer.
+          Hoshino stops showing and using the record. Hourly cleanup runs even
+          when agent access is paused. It erases expired data in batches, so
+          records can stay stored a while longer.
         </p>
         <p>
-          A preview saves the proposed changes, filters, selected repository IDs
-          and tag details in D1 for up to five minutes of use. Applying it,
-          rejecting it after a change or revoking access erases it. Cleanup
+          A preview saves the proposed changes, filter text, repository names
+          and IDs and tag details in D1 for up to five minutes of use. Applying
+          it, rejecting it after a change or revoking access erases it. Cleanup
           erases expired previews.
         </p>
         <p>
@@ -114,9 +109,9 @@ export function AgentPolicy({ agentAccess }: { agentAccess: boolean }) {
           When an agent asks to rename or delete a tag, D1 keeps the request
           with the tag’s name, any new name and your answer. Until you answer,
           it also keeps which repositories had the tag, and a cleanup erases
-          that list after the request expires. The agent never receives the
-          list. The same 30 days apply, and revoking the agent erases its
-          requests immediately.
+          that list after the request expires in 15 minutes. The agent never
+          receives the list. The same 30 days apply, and revoking the agent
+          erases its requests immediately.
         </p>
         <p>
           To avoid repeating a change when an agent retries a request, D1 also

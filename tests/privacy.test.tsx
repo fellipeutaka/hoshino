@@ -70,7 +70,11 @@ describe("public privacy policy", () => {
         /asks to rename or delete a tag.*never receives the list/iu
       )
     ).toBeDefined();
-    expect(screen.getByText(/can stay stored a while longer/iu)).toBeDefined();
+    expect(
+      screen.getByText(
+        /Hourly cleanup.*paused.*can stay stored a while longer/iu
+      )
+    ).toBeDefined();
     expect(
       screen.getByText(/every record of agent changes immediately/iu)
     ).toBeDefined();
@@ -80,7 +84,9 @@ describe("public privacy policy", () => {
     readPolicy();
 
     expect(
-      screen.getByText(/preview saves.*five minutes.*cleanup/iu)
+      screen.getByText(
+        /preview saves.*filter text.*repository names.*five minutes.*cleanup/iu
+      )
     ).toBeDefined();
     expect(
       screen.getByText(
@@ -99,7 +105,9 @@ describe("public privacy policy", () => {
       screen.getByText(/public repositories.*names, descriptions/iu)
     ).toBeDefined();
     expect(
-      screen.getByText(/every tag name.*private repositories/iu)
+      screen.getByText(
+        /every tag name.*private repositories.*personal information/iu
+      )
     ).toBeDefined();
     expect(
       screen.getByText(/never receives.*email address.*GitHub credentials/iu)
@@ -129,11 +137,15 @@ describe("public privacy policy", () => {
     expect(screen.getByText(/request counters.*24 hours/iu)).toBeDefined();
   });
 
-  it("links to connection controls only where agents can connect", () => {
+  it("links to connection controls even while agent access is paused", () => {
     readPolicy();
 
-    expect(screen.queryByRole("link", { name: "Connected apps" })).toBeNull();
-    expect(screen.getByText(/not generally available yet/iu)).toBeDefined();
+    expect(
+      screen.getByRole("link", { name: "Connected apps" }).getAttribute("href")
+    ).toBe("/settings/connections");
+    expect(
+      screen.getByText(/agent access is paused.*still revoke/iu)
+    ).toBeDefined();
 
     cleanup();
     readPolicy({ agentAccess: true });
@@ -141,7 +153,9 @@ describe("public privacy policy", () => {
     expect(
       screen.getByRole("link", { name: "Connected apps" }).getAttribute("href")
     ).toBe("/settings/connections");
-    expect(screen.queryByText(/not generally available yet/iu)).toBeNull();
+    expect(
+      screen.queryByText(/agent access is paused.*still revoke/iu)
+    ).toBeNull();
   });
 
   it("explains the sign-in delay and how to retry an unconfirmed deletion", () => {

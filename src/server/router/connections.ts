@@ -14,7 +14,11 @@ import {
   listChanges,
   undoChange,
 } from "#/server/mcp/history.ts";
-import { enabledPermissions, usablePermissions } from "#/server/mcp/scopes.ts";
+import {
+  enabledPermissions,
+  permissions,
+  usablePermissions,
+} from "#/server/mcp/scopes.ts";
 import { undoRename } from "#/server/mcp/undo-rename.ts";
 import { authorized } from "#/server/middleware/auth.ts";
 
@@ -65,10 +69,6 @@ export function assertCurrentPage(
   { sessionId }: z.infer<typeof pageSchema>,
   session: { id: string }
 ) {
-  if (env.HOSHINO_MCP !== "1") {
-    throw new ORPCError("NOT_FOUND");
-  }
-
   if (sessionId !== session.id) {
     throw new ORPCError("FORBIDDEN");
   }
@@ -99,11 +99,21 @@ export const list = authorized
       )
       .orderBy(desc(oauthConsent.createdAt), desc(oauthConsent.id));
 
-    return connections.map(({ granted, clientName, ...connection }) => ({
-      ...connection,
-      clientName: clientName ?? "Unnamed client",
-      permissions: usablePermissions(scopeListSchema.parse(granted)),
-    }));
+    return connections.map(({ granted, clientName, ...connection }) => {
+      const scopes = new Set(scopeListSchema.parse(granted));
+      const active = env.HOSHINO_MCP === "1" ? usablePermissions(scopes) : [];
+
+      const current = new Set(active);
+
+      return {
+        ...connection,
+        clientName: clientName ?? "Unnamed client",
+        permissions: active,
+        paused: permissions.filter(
+          (name) => scopes.has(name) && !current.has(name)
+        ),
+      };
+    });
   });
 
 /** End a connection, unless it is already gone. Its tokens go with it. */

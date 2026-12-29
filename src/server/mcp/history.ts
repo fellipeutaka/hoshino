@@ -404,9 +404,9 @@ export async function undoChange(
   }
 }
 
-/** Erase what no read returns anymore. */
-export function removeExpiredHistory() {
-  return [
+/** Erase expired plans and receipts separately from potentially large changes. */
+export async function removeExpiredHistory() {
+  await db.batch([
     db.delete(agentConfirmation).where(expired(agentConfirmation.createdAt)),
     // An unanswered request needs its list of repositories only while it is open.
     db
@@ -420,7 +420,38 @@ export function removeExpiredHistory() {
       ),
     db.delete(agentContinuation).where(abandoned(agentContinuation.createdAt)),
     db.delete(agentPreview).where(previewExpired(agentPreview.createdAt)),
-    db.delete(agentChange).where(expired(agentChange.createdAt)),
     db.delete(agentWriteReceipt).where(expired(agentWriteReceipt.createdAt)),
-  ] as const;
+  ]);
+
+  // A single global deletion can have more links than an entire batch.
+  // Drain the oldest changes in chunks before allowing the final cascade.
+  const oldest = db
+    .select({ id: agentChange.id })
+    .from(agentChange)
+    .where(expired(agentChange.createdAt))
+    .orderBy(agentChange.createdAt)
+    .limit(10);
+
+  const links = db
+    .select({ id: sql<number>`rowid` })
+    .from(agentChangeAssignment)
+    .where(inArray(agentChangeAssignment.changeId, oldest))
+    .limit(1000);
+
+  await db.batch([
+    db.delete(agentChangeAssignment).where(inArray(sql`rowid`, links)),
+    db
+      .delete(agentChange)
+      .where(
+        and(
+          inArray(agentChange.id, oldest),
+          notExists(
+            db
+              .select({ id: agentChangeAssignment.changeId })
+              .from(agentChangeAssignment)
+              .where(eq(agentChangeAssignment.changeId, agentChange.id))
+          )
+        )
+      ),
+  ]);
 }

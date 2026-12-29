@@ -68,6 +68,7 @@ export function connectRpc(app: Miniflare, origin: string, cookie: string) {
       });
 
       assertNoStore(response);
+      assert.equal(response.headers.get("x-robots-tag"), "noindex");
 
       return new Response(await response.text(), {
         status: response.status,

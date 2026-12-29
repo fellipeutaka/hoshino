@@ -6,8 +6,11 @@ import { chromium } from "playwright-core";
 import type { Page, Request } from "playwright-core";
 import { z } from "zod";
 
-import { startWorker } from "./fixtures/app-worker.ts";
+import { requestRename } from "./fixtures/agent-confirmations.ts";
+import { createTag, manage } from "./fixtures/agent-tags.ts";
+import { startWorker, workerOptions } from "./fixtures/app-worker.ts";
 import {
+  approve,
   authorize,
   connect,
   registerClient,
@@ -41,7 +44,12 @@ async function visit(t: TestContext, origin = canonical, mcp = false) {
     await context.unrouteAll({ behavior: "wait" });
     await context.close();
   });
-  const app = await startWorker(origin, t, undefined, undefined, { mcp });
+
+  const app = await startWorker(origin, t, undefined, undefined, {
+    mcp,
+    writes: mcp,
+  });
+
   page.setDefaultTimeout(10_000);
   const analytics: Request[] = [];
   page.on("request", (request) => {
@@ -375,6 +383,10 @@ void test("agent approval and connection details stay out of analytics", async (
   await connect(app, cookie, "Private laptop");
   const client = await registerClient(app, "Private desktop");
   const approval = await authorize(app, client, cookie);
+  const writer = await registerClient(app, "Private organizer");
+  const { access_token: token } = await approve(app, writer, cookie, manage);
+  const { tag } = await createTag(app, token, "Sensitive label");
+  const pending = await requestRename(app, token, tag.id, "Personal label");
   await page.context().addCookies(
     cookie.split("; ").map((pair) => {
       const [name, ...value] = pair.split("=");
@@ -387,6 +399,19 @@ void test("agent approval and connection details stay out of analytics", async (
   await page.getByText("Private desktop").waitFor();
   await page.getByRole("link", { name: "Connected apps" }).press("Enter");
   await page.getByRole("heading", { name: "Private laptop" }).waitFor();
+  await page.goto(pending.url);
+  await page.getByRole("button", { name: "Approve rename" }).press("Enter");
+  await page.getByText(/^Approved\./u).waitFor();
+  await page.waitForLoadState("networkidle");
+  await app.setOptions(workerOptions(canonical));
+  await page.goto(`${canonical}/settings/connections`);
+
+  const change = page.getByRole("listitem").filter({
+    has: page.getByRole("heading", { name: /Renamed tag.*Personal label/u }),
+  });
+
+  await change.getByRole("button", { name: "Undo" }).press("Enter");
+  await change.getByText(/Undone.*Sensitive label/u).waitFor();
   await page.getByRole("link", { name: "Privacy policy" }).press("Enter");
   await page.waitForURL(`${canonical}/privacy`);
   await page.waitForLoadState("networkidle");

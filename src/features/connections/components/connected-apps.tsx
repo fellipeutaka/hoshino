@@ -10,7 +10,7 @@ import { ActivityList } from "./activity-list.tsx";
 import { ConnectionList } from "./connection-list.tsx";
 import { SetupInstructions } from "./setup-instructions.tsx";
 
-export function ConnectedApps({ endpoint }: { endpoint: string }) {
+export function ConnectedApps({ endpoint }: { endpoint: string | null }) {
   const { user, retainedUserId, sessionId, isPending, retry } = useSession();
 
   const checking = isPending && (
@@ -34,8 +34,9 @@ export function ConnectedApps({ endpoint }: { endpoint: string }) {
           Connected apps
         </h1>
         <p className="max-w-prose">
-          Let an agent search the repositories you starred, and choose what each
-          one can access.
+          {endpoint
+            ? "Let an agent search the repositories you starred, and choose what each one can access."
+            : "Agent access is paused. You can still revoke connections and undo changes. Unexpired connections will resume when access returns."}
         </p>
         <Link
           className={buttonVariants({
@@ -51,7 +52,7 @@ export function ConnectedApps({ endpoint }: { endpoint: string }) {
       {!retainedUserId && checking}
       {!isPending && !retry && !user && (
         <div className="flex flex-col items-start gap-4">
-          <p>Sign in to connect an agent or manage your connections.</p>
+          <p>Sign in to manage your connections.</p>
           <Button
             className="min-h-11"
             onClick={signInAndReturn}
@@ -66,28 +67,31 @@ export function ConnectedApps({ endpoint }: { endpoint: string }) {
       {/* Setup shows nothing private, so it stays while the session is checked. */}
       {retainedUserId && (
         <>
-          <section className="space-y-4">
-            <h2 className="text-xl font-semibold tracking-tight">
-              Connect an agent
-            </h2>
-            <SetupInstructions endpoint={endpoint} />
-            <h3 className="font-medium">If something is missing</h3>
-            <ul className="max-w-prose list-disc space-y-2 pl-5">
-              <li>
-                Hoshino limits how much an agent can read. One that starts over
-                the limit has no Hoshino tools and does not say why. Wait a
-                minute, then start a new session. A daily limit can take up to
-                24 hours to reset.
-              </li>
-              <li>
-                If the agent still has no tools, sign in again from its client.
-              </li>
-              <li>
-                Agents read your last sync and cannot start one. If results look
-                old, sync your library, then ask again.
-              </li>
-            </ul>
-          </section>
+          {endpoint && (
+            <section className="space-y-4">
+              <h2 className="text-xl font-semibold tracking-tight">
+                Connect an agent
+              </h2>
+              <SetupInstructions endpoint={endpoint} />
+              <h3 className="font-medium">If something is missing</h3>
+              <ul className="max-w-prose list-disc space-y-2 pl-5">
+                <li>
+                  Hoshino limits how much an agent can read or change. One that
+                  starts over the limit has no Hoshino tools and does not say
+                  why. Wait a minute, then start a new session. A daily limit
+                  can take up to 24 hours to reset.
+                </li>
+                <li>
+                  If the agent still has no tools, sign in again from its
+                  client.
+                </li>
+                <li>
+                  Agents read your last sync and cannot start one. If results
+                  look old, sync your library, then ask again.
+                </li>
+              </ul>
+            </section>
+          )}
           <section className="space-y-4">
             <h2 className="text-xl font-semibold tracking-tight">
               Your connections

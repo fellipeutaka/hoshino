@@ -12,7 +12,6 @@ import { DemoLibrary } from "#/features/stars/components/demo-library.tsx";
 import { StarList } from "#/features/stars/components/star-list.tsx";
 import { SyncButton } from "#/features/stars/components/sync-button.tsx";
 import { starsSyncMutationOptions } from "#/features/stars/queries.ts";
-import { documentHasAgentAccess } from "#/lib/agent-access.ts";
 import { pageMetadata, publicOrigin } from "#/lib/page-metadata.ts";
 
 export const Route = createFileRoute("/")({
@@ -74,7 +73,7 @@ function Home() {
           >
             Privacy policy
           </Link>
-          {verifiedUser && documentHasAgentAccess() && (
+          {verifiedUser && (
             <Link
               className={buttonVariants({
                 className: "min-h-11",

@@ -126,7 +126,8 @@ function responsesReply(
  * Stand in for the model behind each client. The clients stay real, and the
  * stub needs no account, so their MCP requests can be observed offline.
  */
-export async function startModel(calls: ModelCall[]) {
+export async function startModel(initial: ModelCall[]) {
+  let calls = initial;
   const requests: string[] = [];
 
   const server = createServer((request, response) => {
@@ -163,6 +164,9 @@ export async function startModel(calls: ModelCall[]) {
     url: `http://127.0.0.1:${address.port}`,
     /** What each client sent its model, including tool results. */
     requests,
+    plan: (next: ModelCall[]) => {
+      calls = next;
+    },
     stop: () => {
       server.closeAllConnections();
       server.close();

@@ -23,7 +23,7 @@ import { setTimeout } from "node:timers/promises";
 import { readD1Migrations } from "@cloudflare/vitest-plugin";
 import { Miniflare } from "miniflare";
 import { chromium } from "playwright-core";
-import type { BrowserContext } from "playwright-core";
+import type { BrowserContext, Page } from "playwright-core";
 import { z } from "zod";
 
 import { starred } from "./fixtures/agent-library.ts";
@@ -48,6 +48,42 @@ const readCalls: ModelCall[] = [
     arguments: { repository },
   },
 ];
+
+const organize: ModelCall[] = [
+  {
+    name: "create_tag",
+    arguments: { name: "Triage", idempotencyKey: "create" },
+  },
+  {
+    name: "assign_tags",
+    arguments: {
+      repositories: [repository],
+      tags: ["Triage", "Reading"],
+      idempotencyKey: "add",
+    },
+  },
+  {
+    name: "unassign_tags",
+    arguments: {
+      repositories: [repository],
+      tags: ["Reading"],
+      idempotencyKey: "remove",
+    },
+  },
+  {
+    name: "rename_tag",
+    arguments: { tag: "Reading", name: "Books", idempotencyKey: "rename" },
+  },
+  {
+    name: "delete_tag",
+    arguments: { tag: "Triage", idempotencyKey: "delete" },
+  },
+];
+
+const statusTool = "get_confirmation_status";
+const firstCalls = [...readCalls, ...organize];
+const firstTools = firstCalls.map(({ name }) => name);
+const available = [...firstTools, statusTool];
 
 interface Exchange {
   line: string;
@@ -250,7 +286,7 @@ function clientEnv(home: string) {
   };
 }
 
-type Answer = "Approve" | "Decline";
+type Answer = "Approve" | "Decline" | "Manage";
 
 /** Answer in the browser and return the callback URL the client receives. */
 async function answerInBrowser(
@@ -260,7 +296,11 @@ async function answerInBrowser(
 ) {
   const page = await context.newPage();
   await page.goto(url);
-  const button = page.getByRole("button", { name: answer });
+
+  const button = page.getByRole("button", {
+    name: answer === "Manage" ? "Approve" : answer,
+  });
+
   const signIn = page.getByRole("button", { name: "Sign in with GitHub" });
   await button.or(signIn).waitFor();
 
@@ -275,7 +315,7 @@ async function answerInBrowser(
   );
 
   // Approving a smaller grant must work with either real client.
-  if (answer === "Approve") {
+  if (answer !== "Decline") {
     const tags = page.getByRole("checkbox", { name: "Read tags" });
     await tags.waitFor();
     assert.equal(await tags.isChecked(), false);
@@ -285,7 +325,15 @@ async function answerInBrowser(
         .isChecked(),
       false
     );
-    await tags.press("Space");
+
+    if (answer === "Manage") {
+      const manage = page.getByRole("checkbox", { name: "Manage tags" });
+      assert.equal(await manage.isChecked(), false);
+      await manage.press("Space");
+      assert.ok(await tags.isChecked());
+    } else {
+      await tags.press("Space");
+    }
   }
 
   await button.click();
@@ -306,7 +354,8 @@ const clients: Client[] = [
   {
     command: "codex",
     terminal: ["codex"],
-    // `codex mcp add` opens a browser on its own, so write its config instead.
+    // `codex mcp add` opens the default browser. In this temporary config
+    // alone, allow the two destructive tools that noninteractive exec skips.
     prepare({ home, origin, model }) {
       writeFileSync(
         path.join(home, "codex", "config.toml"),
@@ -320,10 +369,14 @@ base_url = "${model}/v1"
 wire_api = "responses"
 [mcp_servers.hoshino]
 url = "${origin}/mcp"
+[mcp_servers.hoshino.tools.unassign_tags]
+approval_mode = "approve"
+[mcp_servers.hoshino.tools.delete_tag]
+approval_mode = "approve"
 `
       );
     },
-    call: ["exec", "--skip-git-repo-check", "Read my library."],
+    call: ["exec", "--skip-git-repo-check", "Organize my synthetic library."],
   },
   {
     command: "claude",
@@ -339,18 +392,18 @@ url = "${origin}/mcp"
         env: clientEnv(home),
       });
 
-      assert.equal(added.status, 0, added.stderr);
+      assert.equal(added.status, 0, "Claude Code setup failed");
     },
     call: [
       "-p",
-      "Read my library.",
+      "Organize my synthetic library.",
       "--allowedTools",
-      readCalls.map(({ name }) => `mcp__hoshino__${name}`).join(","),
+      available.map((name) => `mcp__hoshino__${name}`).join(","),
     ],
   },
 ];
 
-/** The read tools that answered with a result, in the order of the calls. */
+/** The tools that answered with a result, in the order of the calls. */
 function answeredTools(steps: Exchange[]) {
   return steps.flatMap(({ body, response }) => {
     const { data: request } = z
@@ -365,7 +418,57 @@ function answeredTools(steps: Exchange[]) {
   });
 }
 
-const allTools = readCalls.map(({ name }) => name);
+const readTools = readCalls.map(({ name }) => name);
+
+async function approveChanges(
+  page: Page,
+  origin: string,
+  steps: Exchange[],
+  results: string
+) {
+  const pending = z.object({
+    result: z.object({
+      structuredContent: z.object({
+        url: z.url(),
+        confirmationId: z.uuid(),
+        status: z.literal("pending_confirmation"),
+      }),
+    }),
+  });
+
+  async function approveTool(name: string, label: string) {
+    const exchange = steps.find(
+      ({ body }) => body.includes('"tools/call"') && body.includes(name)
+    );
+
+    assert.ok(exchange);
+
+    const json =
+      /^data: (?<json>.+)$/mu.exec(exchange.response)?.groups?.json ??
+      exchange.response;
+
+    const { url, confirmationId } = pending.parse(JSON.parse(json)).result
+      .structuredContent;
+
+    assert.ok(url === `${origin}/settings/confirmations/${confirmationId}`);
+    assert.ok(results.includes(confirmationId));
+    await page.goto(url);
+
+    if (name === "delete_tag") {
+      await page.getByText(repository).waitFor();
+    }
+
+    await page.getByRole("button", { name: label }).press("Enter");
+    await page.getByText(/^Approved\./u).waitFor();
+
+    return { name: statusTool, arguments: { confirmationId } };
+  }
+
+  return [
+    await approveTool("rename_tag", "Approve rename"),
+    await approveTool("delete_tag", "Delete tag"),
+  ];
+}
 
 /** Requests that counted or were refused. Without a token nobody pays. */
 const limitedStatuses = (steps: Exchange[]) =>
@@ -383,7 +486,7 @@ function renewed(steps: Exchange[], status: number) {
 }
 
 for (const { command, terminal, prepare, call } of clients) {
-  void test(`${command} reads the library, recovers after throttling and loses access on revocation and deletion`, async (t) => {
+  void test(`${command} uses all eleven tools, recovers after throttling and loses access on revocation and deletion`, async (t) => {
     const home = createHome(t);
 
     const version = spawnSync(command, ["--version"], {
@@ -395,7 +498,7 @@ for (const { command, terminal, prepare, call } of clients) {
     assert.equal(version.status, 0, `Install ${command} to run the rehearsal`);
 
     const [{ origin, exchanges, expireTokens, release }, context, model] =
-      await Promise.all([startApp(t), startBrowser(t), startModel(readCalls)]);
+      await Promise.all([startApp(t), startBrowser(t), startModel(firstCalls)]);
 
     t.after(model.stop);
     prepare({ home, origin, model: model.url });
@@ -488,14 +591,16 @@ for (const { command, terminal, prepare, call } of clients) {
       async () => await login("Decline")
     );
 
-    assert.doesNotMatch(declined.output, /Successfully|Authenticated with/u);
+    assert.ok(!/Successfully|Authenticated with/u.test(declined.output));
+
+    await release({ writes: true });
 
     const approved = await traced(
       "approved",
-      async () => await login("Approve")
+      async () => await login("Manage")
     );
 
-    assert.match(approved.output, /Successfully|Authenticated with/u);
+    assert.ok(/Successfully|Authenticated with/u.test(approved.output));
 
     const registration = exchanges.find(({ line }) =>
       line.includes("/oauth2/register")
@@ -518,10 +623,42 @@ for (const { command, terminal, prepare, call } of clients) {
     await page.getByRole("button", { name: "Delete Reading" }).waitFor();
 
     const first = await traced("tool calls", async () => await run(call));
-    assert.deepEqual(answeredTools(first.steps), allTools, first.output);
+    assert.deepEqual(answeredTools(first.steps), firstTools);
     const results = model.requests.at(-1) ?? "";
-    assert.match(results, /Reading/u);
+    assert.ok(results.includes("Reading"));
     assert.ok(results.includes(repository));
+
+    // The agent gives the owner a link for each request. Only the owner
+    // acts on it. Keep the links and IDs out of the rehearsal transcript.
+    const checks = await approveChanges(page, origin, first.steps, results);
+    model.plan(checks);
+
+    const confirmed = await traced(
+      "owner approvals",
+      async () => await run(call)
+    );
+
+    assert.deepEqual(answeredTools(confirmed.steps), [statusTool, statusTool]);
+    assert.equal(
+      confirmed.steps.filter(({ response }) =>
+        response.includes('"status":"approved"')
+      ).length,
+      2
+    );
+    assert.ok(model.requests.at(-1)?.includes("approved"));
+
+    model.plan(readCalls);
+    await page.goto(origin);
+    await page.getByRole("button", { name: "Delete Books" }).waitFor();
+    await release({ writes: false });
+
+    const limited = await traced(
+      "read-only rollback",
+      async () => await run(call)
+    );
+
+    assert.deepEqual(answeredTools(limited.steps), readTools);
+    assert.ok(!model.requests.at(-1)?.includes("assign_tags"));
 
     // Roll the release back and forward. Nobody signs in again.
     await release({ mcp: false });
@@ -532,28 +669,35 @@ for (const { command, terminal, prepare, call } of clients) {
     );
 
     assert.ok(off.steps.some(({ line }) => line.startsWith("404 POST /mcp ")));
-    assert.deepEqual(answeredTools(off.steps), [], off.output);
-    await release({ mcp: true });
+    assert.deepEqual(answeredTools(off.steps), []);
+    await release({ mcp: true, writes: true });
 
     const on = await traced(
       "tool calls after the feature is back",
       async () => await run(call)
     );
 
-    assert.deepEqual(answeredTools(on.steps), allTools, on.output);
+    assert.deepEqual(answeredTools(on.steps), readTools);
 
     // Sign out of the browser and age the access token past its lifetime.
     await page.getByRole("button", { name: /Sign out/u }).click();
     await page.getByRole("button", { name: "Sign in with GitHub" }).waitFor();
     await expireTokens();
 
+    model.plan([...readCalls, ...checks]);
+
     const later = await traced(
       "tool call after sign-out and expiry",
       async () => await run(call)
     );
 
-    assert.ok(renewed(later.steps, 200), later.output);
-    assert.deepEqual(answeredTools(later.steps), allTools, later.output);
+    assert.ok(renewed(later.steps, 200));
+    assert.deepEqual(answeredTools(later.steps), [
+      ...readTools,
+      statusTool,
+      statusTool,
+    ]);
+    model.plan(readCalls);
 
     await page.getByRole("button", { name: "Sign in with GitHub" }).click();
     await page.getByRole("button", { name: /Sign out/u }).waitFor();
@@ -562,7 +706,7 @@ for (const { command, terminal, prepare, call } of clients) {
     await page.goto(`${origin}/settings/connections`);
     const revoke = page.getByRole("button", { name: /^Revoke /u });
     await revoke.waitFor();
-    t.diagnostic(`  ${await revoke.getAttribute("aria-label")}`);
+    t.diagnostic("  owner revokes the connection");
     assert.equal(await page.getByText("Not used yet").count(), 0);
     await revoke.click();
     await page.getByRole("button", { name: "Revoke access" }).click();
@@ -574,8 +718,19 @@ for (const { command, terminal, prepare, call } of clients) {
       async () => await run(call)
     );
 
-    assert.ok(renewed(blocked.steps, 400), blocked.output);
+    assert.ok(renewed(blocked.steps, 400));
     assert.deepEqual(answeredTools(blocked.steps), []);
+
+    await release({ mcp: false });
+    await page.goto(`${origin}/settings/connections`);
+
+    const deletion = page.getByRole("listitem").filter({
+      has: page.getByRole("heading", { name: /Deleted tag “Triage”/u }),
+    });
+
+    await deletion.getByRole("button", { name: "Undo" }).press("Enter");
+    await deletion.getByText(/“Triage” is back on 1 repository/u).waitFor();
+    await release({ mcp: true });
 
     // Claude Code reuses its client ID here, so revocation must keep it.
     const returned = await traced(
@@ -583,14 +738,15 @@ for (const { command, terminal, prepare, call } of clients) {
       async () => await login("Approve")
     );
 
-    assert.match(returned.output, /Successfully|Authenticated with/u);
+    assert.ok(/Successfully|Authenticated with/u.test(returned.output));
 
     const last = await traced(
       "tool call on the new connection",
       async () => await run(call)
     );
 
-    assert.deepEqual(answeredTools(last.steps), allTools, last.output);
+    assert.deepEqual(answeredTools(last.steps), readTools);
+    assert.ok(model.requests.at(-1)?.includes("Triage"));
 
     // Leave room for one whole run and all but the last tool call of the next.
     const perRun = limitedStatuses(last.steps).length;
@@ -602,7 +758,7 @@ for (const { command, terminal, prepare, call } of clients) {
       async () => await run(call)
     );
 
-    assert.deepEqual(answeredTools(within.steps), allTools, within.output);
+    assert.deepEqual(answeredTools(within.steps), readTools);
 
     const throttled = await traced(
       "tool call over the limit",
@@ -610,7 +766,7 @@ for (const { command, terminal, prepare, call } of clients) {
     );
 
     const told = model.requests.at(-1) ?? "";
-    assert.match(told, /Hoshino read limit reached\. Wait \d+ seconds/u);
+    assert.ok(/Hoshino read limit reached\. Wait \d+ seconds/u.test(told));
     t.diagnostic(
       `  the model reads: ${/[^"]*Hoshino read limit[^"]*"/u.exec(told)?.[0]}`
     );
@@ -637,11 +793,7 @@ for (const { command, terminal, prepare, call } of clients) {
       async () => await run(call)
     );
 
-    assert.deepEqual(
-      answeredTools(recovered.steps),
-      allTools,
-      recovered.output
-    );
+    assert.deepEqual(answeredTools(recovered.steps), readTools);
 
     // The new connection must also stop if the owner leaves Hoshino.
     await page.goto(origin);
@@ -656,7 +808,7 @@ for (const { command, terminal, prepare, call } of clients) {
       async () => await run(call)
     );
 
-    assert.ok(renewed(deleted.steps, 400), deleted.output);
+    assert.ok(renewed(deleted.steps, 400));
     assert.deepEqual(answeredTools(deleted.steps), []);
 
     assert.ok(

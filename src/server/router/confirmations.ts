@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 
+import { env } from "#/config/env.ts";
 import {
   approveConfirmation,
   declineConfirmation,
@@ -23,6 +24,10 @@ function confirmationProcedure(
   return authorized
     .input(pageSchema.extend({ confirmationId: z.string() }))
     .handler(async ({ context, input }) => {
+      if (env.HOSHINO_MCP !== "1") {
+        throw new ORPCError("NOT_FOUND");
+      }
+
       assertCurrentPage(input, context.session);
 
       const confirmation = await run(context.user.id, input.confirmationId);

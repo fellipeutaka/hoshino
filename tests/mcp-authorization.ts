@@ -39,12 +39,19 @@ const metadataUrl = `${canonical}/.well-known/oauth-protected-resource/mcp`;
 const agentPaths = [
   "/mcp",
   "/connect",
-  "/settings/connections",
   "/settings/confirmations/synthetic",
   "/.well-known/oauth-protected-resource/mcp",
   "/.well-known/oauth-authorization-server/api/auth",
   "/api/auth/oauth2/authorize",
   "/api/auth/oauth2/token",
+];
+
+const ownerPaths = [
+  "/settings/connections",
+  "/api/rpc/connections/activity",
+  "/api/rpc/connections/changedRepositories",
+  "/api/rpc/connections/undo",
+  "/api/rpc/confirmations/approve",
 ];
 
 function assertPrivate(response: WorkerResponse) {
@@ -1087,11 +1094,12 @@ void test("the retired host never serves agent endpoints", async (t) => {
     });
 
     assert.equal(response.status, 410, path);
+    assertPrivate(response);
     assert.equal(response.headers.get("location"), null);
     assert.equal(await response.text(), "");
   }
 
-  await Promise.all(agentPaths.map(assertRetired));
+  await Promise.all([...agentPaths, ...ownerPaths].map(assertRetired));
 });
 
 void test("agent endpoints do not exist while the feature is off", async (t) => {
@@ -1103,10 +1111,19 @@ void test("agent endpoints do not exist while the feature is off", async (t) => 
     });
 
     assert.equal(response.status, 404, path);
+    assertPrivate(response);
     await response.text();
   }
 
   await Promise.all(agentPaths.map(assertMissing));
+
+  const management = await app.dispatchFetch(
+    `${canonical}/settings/connections`
+  );
+
+  assert.equal(management.status, 200);
+  assertPrivate(management);
+  await management.text();
 
   const registration = await post(app, "/oauth2/register", {
     redirect_uris: ["http://127.0.0.1:1/callback"],

@@ -88,6 +88,7 @@ const codex: Connection = {
   clientName: "Codex",
   permissions: ["stars:read", "tags:read"],
   connectedAt: new Date("2026-12-20T09:30:00Z"),
+  paused: [],
   lastUsedAt: new Date("2026-12-28T17:05:00Z"),
 };
 
@@ -96,6 +97,7 @@ const claude: Connection = {
   clientName: "Claude Code",
   permissions: ["stars:read"],
   connectedAt: new Date("2026-12-10T12:00:00Z"),
+  paused: [],
   lastUsedAt: null,
 };
 
@@ -1139,12 +1141,14 @@ describe("the way to connected apps from the library", () => {
     expect(screen.queryByRole("link", { name })).toBeNull();
   });
 
-  it("does not appear while agent access is off", async () => {
+  it("leads to recovery while agent access is off", async () => {
     serve({ user: ada, connections: {} });
     render(HomeRoute, "/");
     checkSession();
     await screen.findByRole("button", { name: "Sign out (Ada)" });
 
-    expect(screen.queryByRole("link", { name })).toBeNull();
+    expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(
+      "/settings/connections"
+    );
   });
 });
