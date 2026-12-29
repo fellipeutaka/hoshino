@@ -1,6 +1,6 @@
 # Hoshino MCP tools
 
-This document describes the tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint, its [authorization](mcp-authorization.md), `get_star`, `list_filters`, `list_tags` and `search_stars` work behind a disabled flag. The other tools are still in design.
+This document describes the tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint, its [authorization](mcp-authorization.md), `get_star`, `list_filters`, `list_tags` and `search_stars` work behind a disabled flag. `create_tag` needs a second one for writes. The other tools are still in design.
 
 ## Reading the library
 
@@ -97,6 +97,8 @@ Every tool reports errors as a result with `isError: true` and this JSON as text
 | `ambiguous_repository` | Several readable repositories have the name. `candidates` lists them in `compact` mode. |
 | `permission_required` | The request needs a permission the user has not granted to this connection. |
 | `tag_not_found` | Tags in the request match nothing in the user's catalog. `unknownTags` lists them. Requires `tags:read`. |
+| `tag_exists` | The user already has a tag with this name. `tag` has its ID and spelling. |
+| `idempotency_key_reused` | The connection already used this key for a different change. |
 | `internal_error` | Hoshino failed. The message never includes details of the failure. |
 
 Requests over the [read limits](mcp-limits.md) get HTTP 429 with a `Retry-After` header instead of a tool result.
@@ -166,6 +168,23 @@ Writes require `tags:write`. Accept tag IDs or names and repository IDs or full 
 | `get_confirmation_status` | Check the outcome of a pending rename or deletion requested by this connection. |
 
 Assignment changes can target an explicit repository selection or a filter selection. A single [atomic batch](adr/0004-agent-tag-changes.md) can also specify different tags per repository. Missing tags are created only when `assign_tags` receives `createMissingTags: true`. The default is `false`. Assigning `frontend` reuses an existing `Frontend` tag with its spelling intact. An explicit `create_tag` call for the same name returns a conflict with the existing tag ID.
+
+### Create a tag
+
+`create_tag` takes a `name` of 1 to 50 characters after trimming and a required `idempotencyKey` of up to 100.
+
+```json
+{
+  "name": "Front end",
+  "idempotencyKey": "6f1c0c5e-7d0b-4c55-9d5e-3a1f0f0f5a11"
+}
+```
+
+The result has the new `tag` and an `operationId`, which identifies the change in the user's Activity. A name that differs only in case from an existing tag returns `tag_exists`.
+
+Repeating the request with the same key returns the first result for 30 days, even if the user has since renamed, deleted or undone the tag. The key belongs to one connection and one exact request, including the spelling of the name. A failed request changes nothing and leaves its key free.
+
+The user can [review and undo](adr/0004-agent-tag-changes.md#recovery) the change at `/settings/connections` for 30 days. Agents cannot.
 
 ### Large selections and retries
 

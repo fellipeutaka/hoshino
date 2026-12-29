@@ -6,6 +6,7 @@ import { SessionCheckError } from "#/features/auth/components/session-check-erro
 import { useSession } from "#/features/auth/hooks/use-session.ts";
 import { signInAndReturn } from "#/features/auth/lib/session.ts";
 
+import { ActivityList } from "./activity-list.tsx";
 import { ConnectionList } from "./connection-list.tsx";
 import { SetupInstructions } from "./setup-instructions.tsx";
 
@@ -80,6 +81,16 @@ export function ConnectedApps({ endpoint }: { endpoint: string }) {
             {checking}
             {!isPending && user && sessionId && (
               <ConnectionList key={sessionId} sessionId={sessionId} />
+            )}
+          </section>
+          <section className="space-y-4">
+            <h2 className="text-xl font-semibold tracking-tight">Activity</h2>
+            <p className="max-w-prose">
+              Review what agents changed and undo it within 30 days, even after
+              you revoke their access. Undo never discards an edit made since.
+            </p>
+            {!isPending && user && sessionId && (
+              <ActivityList key={sessionId} sessionId={sessionId} />
             )}
           </section>
         </>

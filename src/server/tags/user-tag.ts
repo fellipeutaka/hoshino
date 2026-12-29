@@ -1,5 +1,7 @@
-import { and, asc, DrizzleQueryError, eq, inArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { z } from "zod";
 
+import { failedConstraint } from "#/db/failed-constraint.ts";
 import { db } from "#/db/index.ts";
 import { userTag } from "#/db/schema.ts";
 import { valueList } from "#/db/value-list.ts";
@@ -35,17 +37,41 @@ export class UserTagNameConflictError extends Error {
   }
 }
 
+/** The name of a tag, wherever the user or an agent enters it. */
+export const tagNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Tag names cannot be empty.")
+  .max(50, "Tag names must be 50 characters or fewer.");
+
 export function normalizeUserTagName(name: string): string {
   return name.trim().toLowerCase();
 }
 
-function isTagNameConflict(error: Error) {
-  return (
-    error instanceof DrizzleQueryError &&
-    error.cause?.message.includes(
-      "UNIQUE constraint failed: user_tag.user_id, user_tag.normalized_name"
-    )
+export function isTagNameConflict(error: Error) {
+  return failedConstraint(
+    error,
+    "UNIQUE constraint failed: user_tag.user_id, user_tag.normalized_name"
   );
+}
+
+/** Create a tag. Can run in a D1 batch with the rest of a change. */
+export function insertUserTag(userId: string, tag: UserTagSummary) {
+  return db.insert(userTag).values({
+    ...tag,
+    userId,
+    normalizedName: normalizeUserTagName(tag.name),
+  });
+}
+
+/** Find the user's tag with this name, whatever its capitalization. */
+export async function findUserTag(userId: string, name: string) {
+  return await db.query.userTag.findFirst({
+    where: and(
+      eq(userTag.userId, userId),
+      eq(userTag.normalizedName, normalizeUserTagName(name))
+    ),
+  });
 }
 
 export const databaseUserTagStore: UserTagStore = {
@@ -57,15 +83,10 @@ export const databaseUserTagStore: UserTagStore = {
 
   create: async (userId, name) => {
     try {
-      const [tag] = await db
-        .insert(userTag)
-        .values({
-          id: crypto.randomUUID(),
-          userId,
-          name,
-          normalizedName: normalizeUserTagName(name),
-        })
-        .returning();
+      const [tag] = await insertUserTag(userId, {
+        id: crypto.randomUUID(),
+        name,
+      }).returning();
 
       if (!tag) {
         throw new Error("The user tag could not be created.");
@@ -88,6 +109,7 @@ export const databaseUserTagStore: UserTagStore = {
         .set({
           name,
           normalizedName: normalizeUserTagName(name),
+          revision: sql`${userTag.revision} + 1`,
           updatedAt: new Date(),
         })
         .where(and(eq(userTag.id, tagId), eq(userTag.userId, userId)))

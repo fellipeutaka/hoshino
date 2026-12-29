@@ -11,7 +11,7 @@ export function PrivacyPolicy() {
           Privacy policy
         </h1>
         <p>
-          Effective <time dateTime="2026-12-28">December 28, 2026</time>
+          Effective <time dateTime="2026-12-29">December 29, 2026</time>
         </p>
       </header>
 
@@ -84,6 +84,35 @@ export function PrivacyPolicy() {
       </section>
 
       <section className="space-y-3">
+        <h2 className="text-xl font-semibold">Changes made by agents</h2>
+        <p>
+          Connecting an agent to your library is not generally available yet.
+          This section applies once you connect one and let it manage tags.
+        </p>
+        <p>
+          D1 keeps a record of each change an agent makes so you can review and
+          undo it in <strong>Connected apps</strong>. The record includes the
+          agent’s name, when you connected it, what it changed, the names of the
+          affected tags and when the change was made or undone. Only you can see
+          it.
+        </p>
+        <p>
+          You can use each record for 30 days from the change, even if you
+          revoke the agent’s access. During that time the record keeps the name
+          of a tag you have since renamed, deleted or undone. After 30 days
+          Hoshino stops showing and using the record. It is erased by a cleanup
+          that runs when someone uses agent access, so it can stay stored a
+          while longer.
+        </p>
+        <p>
+          To avoid repeating a change when an agent retries a request, D1 also
+          keeps the request’s key, a fingerprint of its contents and its result,
+          including tag names. The same 30 days apply, and revoking the agent
+          erases this copy immediately.
+        </p>
+      </section>
+
+      <section className="space-y-3">
         <h2 className="text-xl font-semibold">
           Sign out, revoke access or delete your account
         </h2>
@@ -109,8 +138,9 @@ export function PrivacyPolicy() {
           library and confirm in the same session within five minutes of signing
           in. If prompted, sign in again and confirm. Successful deletion ends
           all sessions and removes your profile, stored credentials, active and
-          inactive repositories, tags and assignments from D1. Signing in again
-          starts an empty library.
+          inactive repositories, tags and assignments from D1. It also removes
+          agent connections and every record of agent changes immediately.
+          Signing in again starts an empty library.
         </p>
         <p>
           If Hoshino can’t confirm deletion, your data may remain. You may need

@@ -19,6 +19,7 @@ import {
 import {
   approve,
   callMcp,
+  callTool,
   canonical,
   connect,
   days,
@@ -403,12 +404,28 @@ void test("a phone and keyboard can do everything without contacting GitHub", as
     return WorkerResponse.json(githubOAuthPayload(request.url));
   };
 
-  const options = { mcp: true };
+  const options = { mcp: true, writes: true };
   const app = await startWorker(canonical, t, undefined, github, options);
   const { cookie: agentCookie } = await openPage(app);
   const longName = `Agent${"-with-an-unbroken-name".repeat(6)}`;
   await connect(app, agentCookie, "Laptop");
   await connect(app, agentCookie, longName);
+
+  const organizer = await approve(
+    app,
+    await registerClient(app, longName),
+    agentCookie,
+    "stars:read tags:read tags:write"
+  );
+
+  const longTag = "Unbroken".repeat(6);
+
+  const created = await callTool(app, organizer.access_token, "create_tag", {
+    name: longTag,
+    idempotencyKey: "synthetic-key",
+  });
+
+  assert.equal(created.isError, false);
 
   await app.setOptions(workerOptions(local, undefined, github, options));
   const { cookie } = await signIn(app, local);
@@ -425,7 +442,7 @@ void test("a phone and keyboard can do everything without contacting GitHub", as
   await page.goto(local);
   await page.getByRole("link", { name: "Connected apps" }).press("Enter");
   await page.waitForURL(`${local}/settings/connections`);
-  await page.getByRole("heading", { name: longName }).waitFor();
+  await page.getByRole("heading", { name: longName }).first().waitFor();
   await assertFits(page);
 
   await page.getByText(`${local}/mcp`, { exact: true }).waitFor();
@@ -435,7 +452,20 @@ void test("a phone and keyboard can do everything without contacting GitHub", as
   await page.getByRole("tab", { name: "Claude Code" }).press("ArrowRight");
   await page.getByText(/dynamic client registration/u).waitFor();
 
-  const revoke = page.getByRole("button", { name: `Revoke ${longName}` });
+  const undo = page.getByRole("button", { name: "Undo" });
+  await undo.waitFor();
+  const undoBox = await undo.boundingBox();
+  assert.ok(undoBox && undoBox.height >= 44, "Expected a comfortable target");
+  await undo.press("Enter");
+  await page.getByText(/^Undone\. The tag/u).waitFor();
+  assert.match((await page.locator(":focus").textContent()) ?? "", /^Undone/u);
+  assert.equal(await undo.count(), 0);
+  await assertFits(page);
+
+  const revoke = page
+    .getByRole("button", { name: `Revoke ${longName}` })
+    .first();
+
   const box = await revoke.boundingBox();
   assert.ok(box && box.height >= 44, "Expected a comfortable touch target");
   await revoke.press("Enter");
@@ -461,7 +491,10 @@ void test("a phone and keyboard can do everything without contacting GitHub", as
 
   await page.reload();
   await page.getByRole("heading", { name: "Laptop" }).waitFor();
-  assert.equal(await page.getByRole("heading", { name: longName }).count(), 0);
+  await page
+    .getByRole("heading", { name: `Created tag “${longTag}”` })
+    .waitFor();
+  assert.equal(await page.getByRole("heading", { name: longName }).count(), 1);
 
   assert.deepEqual(problems, []);
   assert.deepEqual(contacted, []);

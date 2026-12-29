@@ -28,6 +28,7 @@ function createTag(id: string, ownerId: string, name: string): UserTagRecord {
     userId: ownerId,
     name,
     normalizedName: name.toLowerCase(),
+    revision: 1,
     createdAt: now,
     updatedAt: now,
   };

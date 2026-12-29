@@ -7,7 +7,12 @@ import { env } from "#/config/env.ts";
 import { db } from "#/db/index.ts";
 import { oauthClient, oauthConsent } from "#/db/schema.ts";
 import { scopeListSchema } from "#/server/mcp/access.ts";
-import { connectionEnded } from "#/server/mcp/connections.ts";
+import { connectionEnded, scheduleCleanup } from "#/server/mcp/connections.ts";
+import {
+  historyCursorSchema,
+  listChanges,
+  undoChange,
+} from "#/server/mcp/history.ts";
 import { enabledPermissions, usablePermissions } from "#/server/mcp/scopes.ts";
 import { authorized } from "#/server/middleware/auth.ts";
 
@@ -115,4 +120,30 @@ export const revoke = authorized
       );
   });
 
-export default { describeRequest, list, revoke };
+/** Page through what agents changed in the last 30 days, most recent first. */
+export const activity = authorized
+  .input(pageSchema.extend({ cursor: historyCursorSchema.optional() }))
+  .handler(async ({ context, input }) => {
+    assertCurrentPage(input, context.session);
+    // The owner may have no connection left to trigger it.
+    scheduleCleanup();
+
+    return await listChanges(context.user.id, input.cursor);
+  });
+
+/** Undo an agent's change, unless that would discard a later edit. */
+export const undo = authorized
+  .input(pageSchema.extend({ changeId: z.string() }))
+  .handler(async ({ context, input }) => {
+    assertCurrentPage(input, context.session);
+
+    const result = await undoChange(context.user.id, input.changeId);
+
+    if (!result) {
+      throw new ORPCError("NOT_FOUND");
+    }
+
+    return result;
+  });
+
+export default { activity, describeRequest, list, revoke, undo };
