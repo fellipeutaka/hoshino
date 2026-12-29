@@ -14,13 +14,11 @@ const metadataPaths = new Set([
 
 const oauthPrefix = "/api/auth/oauth2/";
 
-// Better Auth also exposes client management, introspection and logout. Agents
-// and Hoshino's own pages need only these.
+// Better Auth also exposes client and consent management, introspection and
+// logout. Agents and the approval page need only these.
 const oauthEndpoints = new Set([
   "authorize",
   "consent",
-  "delete-consent",
-  "get-consents",
   "register",
   "revoke",
   "token",

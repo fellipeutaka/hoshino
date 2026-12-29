@@ -4,6 +4,7 @@ import { test } from "node:test";
 import type { Miniflare, Response as WorkerResponse } from "miniflare";
 import { z } from "zod";
 
+import { connectRpc } from "./fixtures/app-session.ts";
 import { startWorker } from "./fixtures/app-worker.ts";
 import { secondGithub } from "./fixtures/github-oauth.ts";
 import {
@@ -42,7 +43,7 @@ const agentPaths = [
   "/.well-known/oauth-protected-resource/mcp",
   "/.well-known/oauth-authorization-server/api/auth",
   "/api/auth/oauth2/authorize",
-  "/api/auth/oauth2/get-consents",
+  "/api/auth/oauth2/token",
 ];
 
 function assertPrivate(response: WorkerResponse) {
@@ -76,18 +77,31 @@ async function assertConnected(app: Miniflare, token: string) {
   await resultOf(await callMcp(app, token));
 }
 
+/**
+ * Read the stored connections of the signed-in user, also ended ones. The site
+ * lists only live ones, so nothing else can tell whether cleanup removed any.
+ */
 async function connections(app: Miniflare, cookie: string) {
-  const response = await app.dispatchFetch(
-    `${canonical}/api/auth/oauth2/get-consents`,
-    { headers: { cookie } }
-  );
+  const session = await app.dispatchFetch(`${canonical}/api/auth/get-session`, {
+    headers: { cookie },
+  });
 
-  assert.equal(response.status, 200);
-  assertPrivate(response);
+  const { user } = z
+    .object({ user: z.object({ id: z.string() }) })
+    .parse(await session.json());
+
+  const db = await app.getD1Database("DB");
+
+  const { results } = await db
+    .prepare(
+      "SELECT id, client_id AS clientId FROM oauth_consent WHERE user_id = ?"
+    )
+    .bind(user.id)
+    .all();
 
   return z
     .array(z.object({ id: z.string(), clientId: z.string() }))
-    .parse(await response.json());
+    .parse(results);
 }
 
 async function connectionOf(app: Miniflare, cookie: string, clientId: string) {
@@ -102,11 +116,18 @@ async function connectionOf(app: Miniflare, cookie: string, clientId: string) {
   return connection.id;
 }
 
-async function revoke(app: Miniflare, cookie: string, clientId: string) {
-  const id = await connectionOf(app, cookie, clientId);
-  const response = await post(app, "/oauth2/delete-consent", { id }, cookie);
+async function revokeConnection(app: Miniflare, cookie: string, id: string) {
+  const sessionId = (await sessionOf(app, cookie)) ?? "";
+  const { connections: site } = connectRpc(app, canonical, cookie);
+  await site.revoke({ sessionId, connectionId: id });
+}
 
-  assert.equal(response.status, 200, await response.text());
+async function revoke(app: Miniflare, cookie: string, clientId: string) {
+  await revokeConnection(
+    app,
+    cookie,
+    await connectionOf(app, cookie, clientId)
+  );
 }
 
 async function advertisedPermissions(app: Miniflare) {
@@ -175,16 +196,13 @@ void test("an approved client completes an authenticated MCP exchange", async (t
   );
 
   const response = await callMcp(app, tokens.access_token, {
-    tool: { name: "get_connection", arguments: {} },
+    tool: { name: "get_library_summary", arguments: {} },
   });
 
   assertPrivate(response);
   assert.equal(response.headers.get("mcp-session-id"), null);
   assert.partialDeepStrictEqual(await resultOf(response), {
-    structuredContent: {
-      client: "Synthetic agent",
-      permissions: ["stars:read"],
-    },
+    structuredContent: { total: 0, visibility: { public: 0 } },
   });
 });
 
@@ -505,10 +523,7 @@ void test("two owners using the same two clients stay independent", async (t) =>
   const bobDesk = await approve(app, desk, bob);
   const [{ id }] = await connections(app, bob);
 
-  const foreign = await post(app, "/oauth2/delete-consent", { id }, alice);
-
-  assert.equal(foreign.status, 401);
-  await foreign.text();
+  await revokeConnection(app, alice, id);
   await revoke(app, alice, laptop);
   await assertRefused(await callMcp(app, aliceLaptop.access_token));
   await assertNotRenewed(await renew(app, laptop, aliceLaptop.refresh_token));
@@ -1021,6 +1036,35 @@ void test("the endpoint refuses other sites, sessions and streams", async (t) =>
   }
 
   await Promise.all(["GET", "DELETE"].map(assertNoSession));
+});
+
+void test("only the OAuth endpoints agents and Hoshino need exist", async (t) => {
+  const app = await startAgentWorker(t);
+  const cookie = await signInBrowser(app);
+  const { clientId } = await connect(app, cookie);
+
+  await Promise.all(
+    [
+      "get-consents",
+      "get-clients",
+      `get-client?client_id=${clientId}`,
+      "introspect",
+      "userinfo",
+    ].map(async (endpoint) => {
+      const response = await app.dispatchFetch(
+        `${canonical}/api/auth/oauth2/${endpoint}`,
+        { headers: { cookie } }
+      );
+
+      await response.text();
+      assert.equal(response.status, 404, endpoint);
+    })
+  );
+
+  const [{ id }] = await connections(app, cookie);
+  const removal = await post(app, "/oauth2/delete-consent", { id }, cookie);
+  assert.equal(removal.status, 404);
+  assert.equal(await connectionOf(app, cookie, clientId), id);
 });
 
 void test("the retired host never serves agent endpoints", async (t) => {

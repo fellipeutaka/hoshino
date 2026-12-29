@@ -54,18 +54,8 @@ export async function githubCallback(
   return redirect;
 }
 
-export async function signIn(
-  app: Miniflare,
-  origin: string,
-  code = "synthetic-code"
-) {
-  const callback = await githubCallback(app, origin, { code });
-
-  assert.equal(callback.status, 302);
-  assert.equal(callback.headers.get("location"), "/");
-  const cookie = cookies(callback);
-  assert.ok(cookie);
-
+/** Call the web API as the browser that holds this cookie. */
+export function connectRpc(app: Miniflare, origin: string, cookie: string) {
   const link = new RPCLink({
     url: `${origin}/api/rpc`,
     headers: { origin, cookie },
@@ -86,7 +76,22 @@ export async function signIn(
     },
   });
 
-  return { cookie, rpc: createORPCClient<typeof client>(link) };
+  return createORPCClient<typeof client>(link);
+}
+
+export async function signIn(
+  app: Miniflare,
+  origin: string,
+  code = "synthetic-code"
+) {
+  const callback = await githubCallback(app, origin, { code });
+
+  assert.equal(callback.status, 302);
+  assert.equal(callback.headers.get("location"), "/");
+  const cookie = cookies(callback);
+  assert.ok(cookie);
+
+  return { cookie, rpc: connectRpc(app, origin, cookie) };
 }
 
 export type Rpc = Awaited<ReturnType<typeof signIn>>["rpc"];

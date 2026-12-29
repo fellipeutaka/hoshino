@@ -1,6 +1,5 @@
 import { assignTags } from "./assign-tags.ts";
 import { createTag } from "./create-tag.ts";
-import { getConnection } from "./get-connection.ts";
 import { getLibrarySummary } from "./get-library-summary.ts";
 import { getStar } from "./get-star.ts";
 import { listFilters } from "./list-filters.ts";
@@ -10,7 +9,6 @@ import { unassignTags } from "./unassign-tags.ts";
 
 /** Every tool an agent can list and call. */
 export const tools = [
-  getConnection,
   getLibrarySummary,
   getStar,
   listFilters,
