@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
+import type { TestContext } from "node:test";
 
 import type { Miniflare, Response as WorkerResponse } from "miniflare";
 import { z } from "zod";
 
+import { startWorker } from "./app-worker.ts";
 import { cookies } from "./github-oauth.ts";
 
 export const canonical = "https://hoshino.fellipeutaka.com";
@@ -19,6 +21,11 @@ const tokenSchema = z.object({
 });
 
 export type Tokens = z.infer<typeof tokenSchema>;
+
+/** Start the built Worker with agent access turned on. */
+export async function startAgentWorker(t: TestContext) {
+  return await startWorker(canonical, t, undefined, undefined, { mcp: true });
+}
 
 function location(response: WorkerResponse) {
   const target = response.headers.get("location");

@@ -9,7 +9,7 @@ import {
   exists,
   inArray,
   isNull,
-  max,
+  ne,
   notExists,
   or,
   sql,
@@ -19,11 +19,16 @@ import { z } from "zod";
 
 import { db } from "#/db/index.ts";
 import { star, starTag } from "#/db/schema.ts";
+import type { RepositoryVisibility } from "#/db/schema.ts";
 import { authorized } from "#/server/middleware/auth.ts";
 import { GithubRateLimitError } from "#/server/stars/github-rate-limit-error.ts";
 import { manualStarSync as productionManualStarSync } from "#/server/stars/manual-sync-adapters.ts";
 import { GithubReconnectRequiredError } from "#/server/stars/manual-sync.ts";
 import type { ManualStarSync } from "#/server/stars/manual-sync.ts";
+import {
+  selectSyncOutcome,
+  toSyncOutcome,
+} from "#/server/stars/sync-outcome.ts";
 import { toUserTagSummary } from "#/server/tags/user-tag.ts";
 import type { UserTagSummary } from "#/server/tags/user-tag.ts";
 
@@ -129,7 +134,7 @@ export function createManualSyncProcedure(
           });
         }
 
-        // The star owner FK guards the entire D1 batch if deletion won the race.
+        // The owner FKs guard the entire D1 batch if deletion won the race.
         if (
           error instanceof Error &&
           error.message.includes("SQLITE_CONSTRAINT_FOREIGNKEY")
@@ -168,7 +173,10 @@ const starsListInputSchema = z.object({
     .optional(),
   includeUntagged: z.boolean().optional(),
   // FR-006: filter by repository attributes. Undefined leaves a filter inactive.
+  // The visibility filters read the classification, not the isPrivate flag.
+  isPublic: z.boolean().optional(),
   isPrivate: z.boolean().optional(),
+  isInternal: z.boolean().optional(),
   isFork: z.boolean().optional(),
   isSource: z.boolean().optional(),
   isTemplate: z.boolean().optional(),
@@ -247,6 +255,14 @@ async function searchFilter(userId: string, search: string) {
   );
 }
 
+// SQL comparisons with null never match, so unknown visibility satisfies
+// neither a required nor an excluded value.
+function visibilityFilter(value: RepositoryVisibility, selected?: boolean) {
+  const compare = selected ? eq : ne;
+
+  return selected === undefined ? undefined : compare(star.visibility, value);
+}
+
 const listStarsFromDatabase: ListStars = async ({
   page = 1,
   sort = "starred",
@@ -256,7 +272,9 @@ const listStarsFromDatabase: ListStars = async ({
   languages,
   tagIds,
   includeUntagged,
+  isPublic,
   isPrivate,
+  isInternal,
   isFork,
   isSource,
   isTemplate,
@@ -302,7 +320,9 @@ const listStarsFromDatabase: ListStars = async ({
       ? inArray(star.language, selectedValues(languages))
       : undefined,
     tagFilter,
-    isPrivate === undefined ? undefined : eq(star.isPrivate, isPrivate),
+    visibilityFilter("public", isPublic),
+    visibilityFilter("private", isPrivate),
+    visibilityFilter("internal", isInternal),
     isFork === undefined ? undefined : eq(star.isFork, isFork),
     isSource === undefined ? undefined : eq(star.isFork, !isSource),
     isTemplate === undefined ? undefined : eq(star.isTemplate, isTemplate),
@@ -358,10 +378,11 @@ export function createListProcedure(
 export const list = createListProcedure();
 
 // Filter options describe the entire active library, independently of the page.
+// Freshness comes from the committed sync, which can leave that library empty.
 export const facets = authorized.handler(async ({ context }) => {
   const where = activeLibrary(context.user.id);
 
-  const [owners, languages, [{ lastSyncedAt }]] = await db.batch([
+  const [owners, languages, outcome] = await db.batch([
     db
       .selectDistinct({ owner: star.ownerLogin })
       .from(star)
@@ -372,10 +393,7 @@ export const facets = authorized.handler(async ({ context }) => {
       .from(star)
       .where(where)
       .orderBy(asc(star.language)),
-    db
-      .select({ lastSyncedAt: max(star.syncedAt) })
-      .from(star)
-      .where(where),
+    selectSyncOutcome(context.user.id),
   ]);
 
   return {
@@ -383,7 +401,7 @@ export const facets = authorized.handler(async ({ context }) => {
     languages: languages.flatMap(({ language }) =>
       language ? [language] : []
     ),
-    lastSyncedAt,
+    ...toSyncOutcome(outcome),
   };
 });
 

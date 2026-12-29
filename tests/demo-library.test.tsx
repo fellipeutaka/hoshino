@@ -183,6 +183,23 @@ describe("demo library", () => {
     expect(repositoryNames()).toHaveLength(9);
   });
 
+  it("filters the public snapshot by visibility and combines it with other filters", () => {
+    openDemo();
+    attribute("Public", "Only");
+    attribute("Internal", "Exclude");
+    attribute("Private", "Exclude");
+
+    expect(repositoryNames()).toHaveLength(9);
+
+    choose("primary language", "Python");
+
+    expect(repositoryNames()).toStrictEqual(["python/cpython"]);
+
+    attribute("Public", "Exclude");
+
+    expect(screen.getByText("No matching repositories")).toBeDefined();
+  });
+
   it("treats source and fork as complements and combines attribute choices", () => {
     openDemo();
     attribute("Source", "Exclude");

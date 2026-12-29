@@ -74,7 +74,10 @@ async function startApp(t: TestContext) {
   await once(proxy, "listening");
   const address = z.object({ port: z.number() }).parse(proxy.address());
   const origin = `http://localhost:${address.port}`;
-  const app = new Miniflare(workerOptions(origin, undefined, { mcp: true }));
+
+  const app = new Miniflare(
+    workerOptions(origin, undefined, undefined, { mcp: true })
+  );
 
   proxy.on("request", (incoming, outgoing) => {
     void (async () => {

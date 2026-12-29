@@ -22,6 +22,27 @@
       "when": 1798461694593,
       "tag": "0002_star_sort_search",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798569446234,
+      "tag": "0003_star_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798569885958,
+      "tag": "0004_sync_outcome",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798570932695,
+      "tag": "0005_agent_connections",
+      "breakpoints": true
     }
   ]
 }

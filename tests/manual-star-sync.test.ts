@@ -110,6 +110,7 @@ const syncedRepo = {
   htmlUrl: "https://github.com/fellipeutaka/hoshino",
   language: "TypeScript",
   isPrivate: false,
+  visibility: "public",
   isFork: false,
   isTemplate: false,
   isArchived: false,

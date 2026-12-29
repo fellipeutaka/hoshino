@@ -89,6 +89,10 @@ export const verification = sqliteTable(
   (table) => [index("verification_identifier_idx").on(table.identifier)]
 );
 
+const repositoryVisibilities = ["public", "private", "internal"] as const;
+
+export type RepositoryVisibility = (typeof repositoryVisibilities)[number];
+
 // FR-002: manual sync — GitHub starred repos, upserted per authenticated user.
 export const star = sqliteTable(
   "star",
@@ -106,7 +110,11 @@ export const star = sqliteTable(
     searchDescription: text("search_description"),
     htmlUrl: text("html_url").notNull(),
     language: text("language"),
+    // GitHub's raw flag, also set on internal repositories. Use visibility to
+    // decide who can see a repository.
     isPrivate: integer("is_private", { mode: "boolean" }).notNull(),
+    // Null until a manual sync supplies consistent evidence.
+    visibility: text("visibility", { enum: repositoryVisibilities }),
     isFork: integer("is_fork", { mode: "boolean" }).notNull(),
     isTemplate: integer("is_template", { mode: "boolean" }),
     isArchived: integer("is_archived", { mode: "boolean" }).notNull(),
@@ -147,6 +155,18 @@ export const star = sqliteTable(
     ),
   ]
 );
+
+// The outcome of the latest committed manual sync. No row means none recorded.
+export const syncOutcome = sqliteTable("sync_outcome", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  lastSyncStatus: text("last_sync_status", {
+    enum: ["complete", "partial"],
+  }).notNull(),
+  lastSyncedAt: timestamp("last_synced_at").notNull(),
+  lastCompleteSyncAt: timestamp("last_complete_sync_at"),
+});
 
 export const userTag = sqliteTable(
   "user_tag",

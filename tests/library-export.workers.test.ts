@@ -43,6 +43,8 @@ function repository(userId: string, githubRepoId: number) {
     description: "Café ☕\n星",
     language: "Rust",
     isPrivate: githubRepoId % 2 === 1,
+    visibility:
+      githubRepoId % 2 === 1 ? ("private" as const) : ("public" as const),
     isFork: false,
     isArchived: false,
     isMirror: false,
@@ -135,6 +137,7 @@ describe("library download", () => {
       description: "Café ☕\n星",
       language: "Rust",
       isPrivate: true,
+      visibility: "private",
       isFork: false,
       isTemplate: null,
       isArchived: false,
@@ -149,6 +152,7 @@ describe("library download", () => {
     expect(data.repositories[25]).toMatchObject({
       githubRepoId: 5_000_000_026,
       isPrivate: false,
+      visibility: "public",
     });
 
     const repeated = await download(alice.cookie);

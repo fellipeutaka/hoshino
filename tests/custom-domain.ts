@@ -2,20 +2,20 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { createORPCClient } from "@orpc/client";
-import { RPCLink } from "@orpc/client/fetch";
 import { JSDOM } from "jsdom";
 import type { Miniflare, Response as WorkerResponse } from "miniflare";
 import { z } from "zod";
 
-import type { client } from "#/lib/orpc.ts";
-
+import {
+  assertNoStore,
+  githubCallback,
+  signIn,
+} from "./fixtures/app-session.ts";
 import {
   startWorker,
   syncCooldownSeconds,
   workerOptions,
 } from "./fixtures/app-worker.ts";
-import { cookies } from "./fixtures/github-oauth.ts";
 import { githubStarredRepo } from "./fixtures/github-stars.ts";
 
 const legacy = "https://hoshino.fellipeutaka.workers.dev";
@@ -133,13 +133,6 @@ void test("a returning browser can navigate with an old host-only cookie", async
 
   await assertLegacyResponse(response, 302);
 });
-
-function assertNoStore(response: WorkerResponse) {
-  assert.match(
-    response.headers.get("cache-control") ?? "",
-    /(?:^|,)\s*no-store\s*(?:,|$)/iu
-  );
-}
 
 async function assertSignedOut(app: Miniflare, cookie = "") {
   const session = await app.dispatchFetch(`${canonical}/api/auth/get-session`, {
@@ -347,6 +340,7 @@ void test("self-hosted link previews stay public even with a session and private
     repo: {
       ...githubStarredRepo.repo,
       private: true,
+      visibility: "private",
       name: "secret-project",
       full_name: "fellipeutaka/secret-project",
       html_url: "https://github.com/fellipeutaka/secret-project",
@@ -533,43 +527,6 @@ void test("the server-rendered home head links the web manifest and matches its 
   assert.equal(theme?.groups?.color, manifest.theme_color);
 });
 
-async function githubCallback(
-  app: Miniflare,
-  origin: string,
-  result: { code: string } | { error: string }
-) {
-  const response = await app.dispatchFetch(
-    `${origin}/api/auth/sign-in/social`,
-    {
-      method: "POST",
-      redirect: "manual",
-      headers: { origin, "content-type": "application/json" },
-      body: JSON.stringify({ provider: "github", callbackURL: "/" }),
-    }
-  );
-
-  assert.equal(response.status, 200);
-  assertNoStore(response);
-  const { url } = z.object({ url: z.url() }).parse(await response.json());
-  const { searchParams } = new URL(url);
-  const callback = `${origin}/api/auth/callback/github`;
-  assert.equal(searchParams.get("redirect_uri"), callback);
-
-  const state = searchParams.get("state");
-  assert.ok(state);
-
-  const query = new URLSearchParams({ state, ...result });
-
-  const redirect = await app.dispatchFetch(`${callback}?${query}`, {
-    headers: { cookie: cookies(response) },
-    redirect: "manual",
-  });
-
-  assertNoStore(redirect);
-
-  return redirect;
-}
-
 for (const origin of [legacy, "http://localhost:3000", canonical]) {
   void test(`GitHub OAuth stays on the configured origin ${origin}`, async (t) => {
     const app = await startWorker(origin, t);
@@ -589,39 +546,6 @@ for (const origin of [legacy, "http://localhost:3000", canonical]) {
       `${origin}/api/auth/error?error=access_denied`
     );
   });
-}
-
-async function signIn(app: Miniflare, origin: string) {
-  const callback = await githubCallback(app, origin, {
-    code: "synthetic-code",
-  });
-
-  assert.equal(callback.status, 302);
-  assert.equal(callback.headers.get("location"), "/");
-  const cookie = cookies(callback);
-  assert.ok(cookie);
-
-  const link = new RPCLink({
-    url: `${origin}/api/rpc`,
-    headers: { origin, cookie },
-    fetch: async (request) => {
-      const response = await app.dispatchFetch(request.url, {
-        method: request.method,
-        headers: Object.fromEntries(request.headers),
-        body: await request.text(),
-        redirect: "manual",
-      });
-
-      assertNoStore(response);
-
-      return new Response(await response.text(), {
-        status: response.status,
-        headers: Object.fromEntries(response.headers),
-      });
-    },
-  });
-
-  return { cookie, rpc: createORPCClient<typeof client>(link) };
 }
 
 void test("a returning GitHub user keeps their tagged library on the new host", async (t) => {
@@ -668,6 +592,81 @@ void test("a returning GitHub user keeps their tagged library on the new host", 
   assert.equal(logout.status, 200);
   await assertSignedOut(app, cookie);
   await assert.rejects(rpc.stars.list({}), { status: 401 });
+});
+
+function starWithVisibility(
+  id: number,
+  isPrivate: boolean,
+  visibility: string
+) {
+  return {
+    ...githubStarredRepo,
+    repo: {
+      ...githubStarredRepo.repo,
+      id,
+      node_id: String(id),
+      private: isPrivate,
+      visibility,
+    },
+  };
+}
+
+void test("the library filters and exports each repository's visibility as of the last sync", async (t) => {
+  const stars = [
+    starWithVisibility(1, false, "public"),
+    starWithVisibility(2, true, "private"),
+    starWithVisibility(3, true, "internal"),
+    starWithVisibility(4, true, "public"),
+  ];
+
+  const app = await startWorker(canonical, t, stars);
+  const { cookie, rpc } = await signIn(app, canonical);
+
+  async function listed(filters: Parameters<typeof rpc.stars.list>[0]) {
+    const { items } = await rpc.stars.list(filters);
+
+    return items
+      .map(({ githubRepoId }) => githubRepoId)
+      .toSorted((a, b) => a - b);
+  }
+
+  assert.deepEqual(await rpc.stars.sync(), { count: 4, partial: false });
+  const cooldown = delay(syncCooldownSeconds * 1000);
+  assert.deepEqual(await listed({}), [1, 2, 3, 4]);
+  assert.deepEqual(await listed({ isPublic: true }), [1]);
+  assert.deepEqual(await listed({ isPublic: false }), [2, 3]);
+  assert.deepEqual(await listed({ isPrivate: true }), [2]);
+  assert.deepEqual(await listed({ isInternal: true, isPrivate: false }), [3]);
+
+  // GitHub made the first repository private and the last one is unstarred.
+  stars.splice(
+    0,
+    4,
+    starWithVisibility(1, true, "private"),
+    stars[1],
+    stars[2]
+  );
+  assert.deepEqual(await listed({ isPublic: true }), [1]);
+  await cooldown;
+  await rpc.stars.sync();
+  assert.deepEqual(await listed({ isPublic: true }), []);
+  assert.deepEqual(await listed({ isPrivate: true }), [1, 2]);
+
+  const download = await app.dispatchFetch(`${canonical}/api/library/export`, {
+    headers: { cookie },
+  });
+
+  assert.equal(download.status, 200);
+  assertNoStore(download);
+  assert.partialDeepStrictEqual(await download.json(), {
+    version: 1,
+    repositories: [
+      { githubRepoId: 1, visibility: "private", isPrivate: true },
+      { githubRepoId: 2, visibility: "private", isPrivate: true },
+      { githubRepoId: 3, visibility: "internal", isPrivate: true },
+      { githubRepoId: 4, visibility: null, isPrivate: true, isStarred: false },
+    ],
+  });
 });
 
 for (const path of [

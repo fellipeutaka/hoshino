@@ -17,6 +17,7 @@ import {
   starsFacetsQueryOptions,
   starsListQueryOptions,
 } from "#/features/stars/queries.ts";
+import { visibilityFilterKeys } from "#/features/stars/schemas.ts";
 import type { StarSortValue } from "#/features/stars/schemas.ts";
 import { TagManagementContainer } from "#/features/tags/components/tag-management-container.tsx";
 import { userTagsQueryOptions } from "#/features/tags/queries.ts";
@@ -27,6 +28,7 @@ import { EmptyStarList, StarFilters } from "./star-filters.tsx";
 import { StarPagination } from "./star-pagination.tsx";
 import { StarRepositoryCardContainer } from "./star-repository-card-container.tsx";
 import { StarSort } from "./star-sort.tsx";
+import { SyncStatus } from "./sync-status.tsx";
 
 function toStarsListInput(filters: StarListFilters) {
   return {
@@ -57,11 +59,11 @@ function hasActiveFilters(filters: StarListFilters) {
   );
 }
 
-const syncTime = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC",
-  dateStyle: "medium",
-  timeStyle: "short",
-});
+function hasVisibilityFilter({ attributeFilters }: StarListFilters) {
+  return visibilityFilterKeys.some(
+    (key) => attributeFilters[key] !== undefined
+  );
+}
 
 function useStarPage(filters: StarListFilters, sort: StarSortValue) {
   const [page, setPage] = useState(1);
@@ -169,11 +171,7 @@ export function StarList() {
 
   const facets = useQuery(starsFacetsQueryOptions());
 
-  const {
-    lastSyncedAt,
-    owners = [],
-    languages: languageOptions = [],
-  } = facets.data ?? {};
+  const { owners = [], languages: languageOptions = [] } = facets.data ?? {};
 
   const [sort, setSort] = useState<StarSortValue>("starred");
 
@@ -210,14 +208,7 @@ export function StarList() {
             language, or repository attribute.
           </p>
         </div>
-        {lastSyncedAt && (
-          <p className="text-muted-foreground shrink-0 text-xs">
-            Last synced{" "}
-            <time dateTime={lastSyncedAt.toISOString()}>
-              {syncTime.format(lastSyncedAt)} UTC
-            </time>
-          </p>
-        )}
+        {facets.data && <SyncStatus {...facets.data} />}
       </div>
 
       <StarFilters
@@ -261,6 +252,13 @@ export function StarList() {
           value={sort}
         />
       </ResultsBar>
+
+      {hasVisibilityFilter(filters) && (
+        <p className="text-muted-foreground text-sm">
+          Visibility filters leave out repositories with unknown visibility.
+          Sync starred repos to check them with GitHub.
+        </p>
+      )}
 
       {missingCreationDates && (
         <p className="text-muted-foreground text-sm">

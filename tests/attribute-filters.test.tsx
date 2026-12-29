@@ -25,7 +25,7 @@ describe("repository attribute controls", () => {
       />
     );
 
-    expect(screen.getAllByRole("radio")).toHaveLength(21);
+    expect(screen.getAllByRole("radio")).toHaveLength(27);
 
     const privateGroup = screen.getByRole("radiogroup", { name: "Private" });
 
@@ -62,5 +62,48 @@ describe("repository attribute controls", () => {
     expect(onValueChange).toHaveBeenNthCalledWith(2, {
       isSource: false,
     });
+  });
+
+  it.each([
+    { name: "Public", key: "isPublic" },
+    { name: "Private", key: "isPrivate" },
+    { name: "Internal", key: "isInternal" },
+  ])(
+    "filters by $name visibility and keeps other selections",
+    ({ name, key }) => {
+      const onValueChange = vi.fn<(value: RepositoryAttributeFilters) => void>(
+        () => {}
+      );
+
+      render(
+        <AttributeFilters
+          onValueChange={onValueChange}
+          value={{ isFork: false }}
+        />
+      );
+      const group = within(screen.getByRole("radiogroup", { name }));
+      fireEvent.click(group.getByRole("radio", { name: "Only" }));
+      fireEvent.click(group.getByRole("radio", { name: "Exclude" }));
+
+      expect(onValueChange.mock.calls).toStrictEqual([
+        [{ isFork: false, [key]: true }],
+        [{ isFork: false, [key]: false }],
+      ]);
+    }
+  );
+
+  it("explains that visibility comes from the snapshot and how unknown values behave", () => {
+    render(
+      <AttributeFilters
+        onValueChange={vi.fn<() => void>(() => {})}
+        value={{}}
+      />
+    );
+
+    expect(
+      screen.getByText(
+        /visibility.*stored snapshot.*changed on GitHub.*unknown.*neither Only nor Exclude/iu
+      )
+    ).toBeDefined();
   });
 });

@@ -22,10 +22,11 @@ pnpm run type-check
 pnpm run lint
 pnpm run build
 pnpm run test:domain
+pnpm run test:sync
 pnpm exec cf deploy --dry-run
 ```
 
-Worker tests apply D1 migrations to isolated local test databases and stub GitHub. Type checking refreshes the ignored declarations in `.cloudflare/types`. A build and dry run can use the local placeholder ID. Never publish that placeholder.
+`test:sync` runs the last build in local Miniflare and checks sync outcomes for two synthetic users. Worker tests apply D1 migrations to isolated local test databases and stub GitHub. Type checking refreshes the ignored declarations in `.cloudflare/types`. A build and dry run can use the local placeholder ID. Never publish that placeholder.
 
 ### Search and link previews
 

@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:domain": "node --test tests/custom-domain.ts",
+    "test:sync": "node --test tests/sync-outcome.ts",
     "test:analytics": "node --test tests/web-analytics.ts",
     "test:mcp": "node --test tests/mcp-authorization.ts",
     "rehearse:mcp": "node --test --test-concurrency=2 tests/mcp-clients.ts",

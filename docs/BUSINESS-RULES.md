@@ -21,6 +21,20 @@ During the cooldown, `stars.sync` returns HTTP 429 with `SYNC_COOLDOWN` and the 
 
 The sync button suggests the later of the two known deadlines, even if a second click hits the local cooldown. It keeps GitHub's deadline in memory for the current user only. This guidance never extends the local cooldown. Users can search, filter and edit tags while waiting. After the deadline they must click sync again.
 
+#### Sync outcome ([#104](https://github.com/fellipeutaka/hoshino/issues/104))
+
+Each complete or partial sync commits its outcome in the same D1 batch as the sync snapshot, even when GitHub returns no stars. `stars.facets` reports the owner's outcome alongside the filter options.
+
+| Field | Meaning |
+| --- | --- |
+| `lastSyncStatus` | `complete`, `partial` or `never`. |
+| `lastSyncedAt` | When the last complete or partial sync committed. `null` for `never`. |
+| `lastCompleteSyncAt` | When the last complete sync committed, even if a later one was partial. `null` until one completes. |
+
+A partial sync can leave older repositories active. A failed or throttled attempt changes neither the outcome nor the snapshot. Account deletion removes the outcome.
+
+Libraries synced before Hoshino recorded outcomes report `never` until the next manual sync. Their repository rows cannot show whether that sync was complete, so never infer an outcome from `syncedAt`.
+
 ## Auth & Session
 
 ### BR-002: Session invalidation must be immediate
@@ -45,3 +59,10 @@ The sync button suggests the later of the two known deadlines, even if a second 
 - **When**: User selects more than one language filter (e.g. TypeScript + Python).
 - **Then**: Results include repos matching ANY of the selected languages, not just the last one selected.
 - **Rationale**: This is the exact gap in GitHub's native star filter — selecting a second language currently replaces the first instead of combining.
+
+### BR-005: Visibility requires explicit evidence
+
+- **Issue**: [#102](https://github.com/fellipeutaka/hoshino/issues/102)
+- **When**: A manual sync reads a repository, or a user filters by Public, Private or Internal.
+- **Then**: Classify visibility only when GitHub's explicit value agrees with its private flag. Otherwise keep the repository in the library with unknown visibility. Unknown visibility matches neither Only nor Exclude. Repositories imported before this rule stay unknown until the user syncs.
+- **Rationale**: GitHub sets the same private flag on private and internal repositories, and its absence is not proof of public access. The classification describes the last sync and can change on GitHub at any time. See the [filtering semantics](adr/0001-repository-attribute-filtering.md#repository-visibility).

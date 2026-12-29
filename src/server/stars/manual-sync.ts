@@ -1,3 +1,5 @@
+import type { RepositoryVisibility } from "#/db/schema.ts";
+
 export interface StarredRepo {
   githubRepoId: number;
   name: string;
@@ -7,6 +9,7 @@ export interface StarredRepo {
   htmlUrl: string;
   language: string | null;
   isPrivate: boolean;
+  visibility: RepositoryVisibility | null;
   isFork: boolean;
   isTemplate: boolean | null;
   isArchived: boolean;

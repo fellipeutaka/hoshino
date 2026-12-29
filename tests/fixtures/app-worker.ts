@@ -30,19 +30,25 @@ const config = z
   })
   .parse(JSON.parse(readFileSync(`${output}/worker.config.json`, "utf-8")));
 
+type GithubStar = typeof githubStarredRepo;
+
 function githubResponse(
   request: WorkerRequest,
-  star: typeof githubStarredRepo
+  star: GithubStar | readonly GithubStar[]
 ) {
+  const stars = [star].flat();
   const { origin, pathname } = new URL(request.url);
 
   switch (origin + pathname) {
     case "https://api.github.com/user/starred": {
-      return WorkerResponse.json([star]);
+      return WorkerResponse.json(stars);
     }
 
     case "https://api.github.com/graphql": {
-      const nodes = [{ id: star.repo.node_id, hasSponsorshipsEnabled: false }];
+      const nodes = stars.map(({ repo }) => ({
+        id: repo.node_id,
+        hasSponsorshipsEnabled: false,
+      }));
 
       return WorkerResponse.json({ data: { nodes } });
     }
@@ -53,16 +59,20 @@ function githubResponse(
   }
 }
 
+type GithubHandler = (
+  request: WorkerRequest
+) => WorkerResponse | Promise<WorkerResponse>;
+
 export function workerOptions(
   origin: string,
-  star = githubStarredRepo,
-  { mcp = false, port }: { mcp?: boolean; port?: number } = {}
+  star: GithubStar | readonly GithubStar[] = githubStarredRepo,
+  github: GithubHandler = (request) => githubResponse(request, star),
+  { mcp = false }: { mcp?: boolean } = {}
 ): MiniflareOptions {
   const { mainModule } = config.manifest;
 
   return {
     cf: false,
-    port,
     workers: [
       {
         config: {
@@ -106,7 +116,7 @@ export function workerOptions(
         dev: {
           outboundService: {
             type: "fetcher",
-            handler: (request) => githubResponse(request, star),
+            handler: github,
           },
         },
       },
@@ -120,10 +130,11 @@ const migrationQueries = migrations.flatMap(({ queries }) => queries);
 export async function startWorker(
   origin: string,
   context: TestContext | typeof test = test,
-  star?: typeof githubStarredRepo,
-  options?: Parameters<typeof workerOptions>[2]
+  star?: GithubStar | readonly GithubStar[],
+  github?: GithubHandler,
+  options?: { mcp?: boolean }
 ) {
-  const app = new Miniflare(workerOptions(origin, star, options));
+  const app = new Miniflare(workerOptions(origin, star, github, options));
   context.after(async () => {
     await app.dispose();
   });

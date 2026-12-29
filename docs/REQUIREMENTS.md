@@ -29,7 +29,7 @@ Anyone can read the privacy policy at `/privacy` without signing in. The home he
 #### FR-002: Manual sync
 
 - **Issue**: [#3](https://github.com/fellipeutaka/hoshino/issues/3)
-- **Description**: User triggers sync via a button in the UI. Fetches all starred repos for the authenticated user from the GitHub API (paginated), commits the snapshot atomically to D1. No background/automatic resync.
+- **Description**: User triggers sync via a button in the UI. Fetches all starred repos for the authenticated user from the GitHub API (paginated), including their [explicit visibility](BUSINESS-RULES.md#br-005-visibility-requires-explicit-evidence), and commits the snapshot and its [outcome](BUSINESS-RULES.md#sync-outcome-104) atomically to D1. The library shows the last sync time, including for an empty library, and labels partial syncs. No background/automatic resync.
 
 ### Search & Filter
 
@@ -51,7 +51,7 @@ Anyone can read the privacy policy at `/privacy` without signing in. The home he
 #### FR-006: Repo attribute filters
 
 - **Implementation**: [PR #23](https://github.com/fellipeutaka/hoshino/pull/23)
-- **Description**: Filter by visibility/type: public, private, forks, sources, templates, archived repositories, mirrors, can-be-sponsored — mirroring GitHub's own popover filters, but combinable with owner/org and multi-language filters.
+- **Description**: Filter by visibility/type: public, private, internal ([#102](https://github.com/fellipeutaka/hoshino/issues/102)), forks, sources, templates, archived repositories, mirrors, can-be-sponsored — mirroring GitHub's own popover filters, but combinable with owner/org and multi-language filters.
 
 #### FR-007: User categorization (tags/lists)
 
@@ -73,7 +73,7 @@ Keep the filter selection in memory and discard it on exit. The demo never reque
 #### FR-008: Personal library download
 
 - **Issue**: [#72](https://github.com/fellipeutaka/hoshino/issues/72)
-- **Description**: Signed-in users can download their entire stored library as [JSON](../README.md#export-your-library) without a new sync. The download ignores filters and pagination and preserves public and private repository metadata, inactive records, all tags and their assignments. Warn users about private content, exclude credentials and account data, and prevent shared caching.
+- **Description**: Signed-in users can download their entire stored library as [JSON](../README.md#export-your-library) without a new sync. The download ignores filters and pagination and preserves repository metadata of any visibility, the stored visibility classification, inactive records, all tags and their assignments. Warn users about private content, exclude credentials and account data, and prevent shared caching.
 
 ### App Launch
 

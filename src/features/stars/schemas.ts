@@ -28,7 +28,9 @@ export const starsListInputSchema = z.object({
     .optional(),
   includeUntagged: z.boolean().optional(),
   // FR-006: filter by repository attributes. Undefined leaves a filter inactive.
+  isPublic: z.boolean().optional(),
   isPrivate: z.boolean().optional(),
+  isInternal: z.boolean().optional(),
   isFork: z.boolean().optional(),
   isSource: z.boolean().optional(),
   isTemplate: z.boolean().optional(),
@@ -37,8 +39,14 @@ export const starsListInputSchema = z.object({
   isSponsorable: z.boolean().optional(),
 });
 
-export const repositoryAttributeKeys = [
+export const visibilityFilterKeys = [
+  "isPublic",
   "isPrivate",
+  "isInternal",
+] as const;
+
+export const repositoryAttributeKeys = [
+  ...visibilityFilterKeys,
   "isFork",
   "isSource",
   "isTemplate",

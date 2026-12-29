@@ -1,5 +1,7 @@
 import {
+  GlobeIcon,
   LockKeyholeIcon,
+  Building2Icon,
   GitForkIcon,
   BookMarkedIcon,
   LayoutTemplateIcon,
@@ -29,7 +31,9 @@ interface AttributeFiltersProps {
 }
 
 const attributeDefinitions: readonly AttributeDefinition[] = [
+  { icon: GlobeIcon, key: "isPublic", label: "Public" },
   { icon: LockKeyholeIcon, key: "isPrivate", label: "Private" },
+  { icon: Building2Icon, key: "isInternal", label: "Internal" },
   { icon: GitForkIcon, key: "isFork", label: "Fork" },
   { icon: BookMarkedIcon, key: "isSource", label: "Source" },
   { icon: LayoutTemplateIcon, key: "isTemplate", label: "Template" },
@@ -94,7 +98,9 @@ export function AttributeFilters({
       <legend className="text-sm font-medium">Repository attributes</legend>
       <p className="text-muted-foreground text-xs">
         Any leaves an attribute unfiltered. Source means repositories that are
-        not forks.
+        not forks. Visibility comes from the stored snapshot and may have
+        changed on GitHub since. Repositories with unknown visibility match
+        neither Only nor Exclude.
       </p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {attributeDefinitions.map((attribute) => (

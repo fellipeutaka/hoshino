@@ -21,10 +21,10 @@ import {
   resultOf,
   sessionOf,
   signInBrowser,
+  startAgentWorker,
   tokensOf,
 } from "./fixtures/mcp-client.ts";
 
-const enabled = { mcp: true };
 const legacy = "https://hoshino.fellipeutaka.workers.dev";
 const metadataUrl = `${canonical}/.well-known/oauth-protected-resource/mcp`;
 
@@ -102,7 +102,7 @@ async function revoke(app: Miniflare, cookie: string, clientId: string) {
 }
 
 void test("a client discovers how to authorize from an unauthenticated request", async (t) => {
-  const app = await startWorker(canonical, t, undefined, enabled);
+  const app = await startAgentWorker(t);
   const challenge = await callMcp(app, undefined);
 
   assert.match(
@@ -141,7 +141,7 @@ void test("a client discovers how to authorize from an unauthenticated request",
 });
 
 void test("an approved client completes an authenticated MCP exchange", async (t) => {
-  const app = await startWorker(canonical, t, undefined, enabled);
+  const app = await startAgentWorker(t);
 
   const { tokens } = await connect(
     app,
@@ -164,7 +164,7 @@ void test("an approved client completes an authenticated MCP exchange", async (t
 });
 
 void test("a signed-out user signs in and resumes the same request", async (t) => {
-  const app = await startWorker(canonical, t, undefined, enabled);
+  const app = await startAgentWorker(t);
   const clientId = await registerClient(app);
   const { verifier, page } = await authorize(app, clientId, "");
 
@@ -194,7 +194,7 @@ void test("a signed-out user signs in and resumes the same request", async (t) =
 });
 
 void test("denying a request returns access_denied and grants nothing", async (t) => {
-  const app = await startWorker(canonical, t, undefined, enabled);
+  const app = await startAgentWorker(t);
   const cookie = await signInBrowser(app);
   const { page } = await authorize(app, await registerClient(app), cookie);
 
@@ -208,7 +208,7 @@ void test("denying a request returns access_denied and grants nothing", async (t
 });
 
 void test("the user can approve fewer permissions than the client requested", async (t) => {
-  const app = await startWorker(canonical, t, undefined, enabled);
+  const app = await startAgentWorker(t);
   const cookie = await signInBrowser(app);
   const clientId = await registerClient(app);
 
@@ -248,7 +248,7 @@ void test("the user can approve fewer permissions than the client requested", as
 });
 
 void test("a known client still needs approval each time it connects", async (t) => {
-  const app = await startWorker(canonical, t, undefined, enabled);
+  const app = await startAgentWorker(t);
   const cookie = await signInBrowser(app);
   const { clientId } = await connect(app, cookie);
 
@@ -267,7 +267,7 @@ void test("a known client still needs approval each time it connects", async (t)
 });
 
 void test("approval fails after another tab changes the session", async (t) => {
-  const app = await startWorker(canonical, t, undefined, enabled);
+  const app = await startAgentWorker(t);
   const cookie = await signInBrowser(app);
   const { page } = await authorize(app, await registerClient(app), cookie);
   const current = await signInBrowser(app);
@@ -282,7 +282,7 @@ void test("approval fails after another tab changes the session", async (t) => {
 });
 
 void test("codes need the original verifier and work once", async (t) => {
-  const app = await startWorker(canonical, t, undefined, enabled);
+  const app = await startAgentWorker(t);
   const cookie = await signInBrowser(app);
   const clientId = await registerClient(app);
 
@@ -311,7 +311,7 @@ void test("codes need the original verifier and work once", async (t) => {
 });
 
 void test("tokens cannot be requested for another resource", async (t) => {
-  const app = await startWorker(canonical, t, undefined, enabled);
+  const app = await startAgentWorker(t);
   const cookie = await signInBrowser(app);
 
   const { page } = await authorize(app, await registerClient(app), cookie, {
@@ -322,7 +322,7 @@ void test("tokens cannot be requested for another resource", async (t) => {
 });
 
 void test("browser sessions and agent tokens are not interchangeable", async (t) => {
-  const app = await startWorker(canonical, t, undefined, enabled);
+  const app = await startAgentWorker(t);
   const cookie = await signInBrowser(app);
   const { tokens } = await connect(app, cookie);
 
@@ -338,7 +338,7 @@ void test("browser sessions and agent tokens are not interchangeable", async (t)
 });
 
 void test("a connection keeps working and renewing after browser sign-out", async (t) => {
-  const app = await startWorker(canonical, t, undefined, enabled);
+  const app = await startAgentWorker(t);
   const cookie = await signInBrowser(app);
   const { clientId, tokens } = await connect(app, cookie);
   const { page } = await authorize(app, await registerClient(app), cookie);
@@ -364,7 +364,7 @@ void test("a connection keeps working and renewing after browser sign-out", asyn
 });
 
 void test("revocation blocks the next request and renewal of one client only", async (t) => {
-  const app = await startWorker(canonical, t, undefined, enabled);
+  const app = await startAgentWorker(t);
   const cookie = await signInBrowser(app);
   const lost = await connect(app, cookie, "Lost laptop");
   const kept = await connect(app, cookie, "Desk");
@@ -381,7 +381,7 @@ void test("revocation blocks the next request and renewal of one client only", a
 });
 
 void test("revocation cancels an approval the client has not redeemed", async (t) => {
-  const app = await startWorker(canonical, t, undefined, enabled);
+  const app = await startAgentWorker(t);
   const cookie = await signInBrowser(app);
   const clientId = await registerClient(app);
   const { verifier, page } = await authorize(app, clientId, cookie);
@@ -398,7 +398,7 @@ void test("revocation cancels an approval the client has not redeemed", async (t
 });
 
 void test("a renewal racing the revocation never leaves usable access", async (t) => {
-  const app = await startWorker(canonical, t, undefined, enabled);
+  const app = await startAgentWorker(t);
   const cookie = await signInBrowser(app);
 
   async function race(name: string) {
@@ -427,7 +427,7 @@ void test("a renewal racing the revocation never leaves usable access", async (t
 });
 
 void test("expired access is refused until the client renews it", async (t) => {
-  const app = await startWorker(canonical, t, undefined, enabled);
+  const app = await startAgentWorker(t);
   const { clientId, tokens } = await connect(app, await signInBrowser(app));
 
   assert.equal(tokens.expires_in, 15 * 60);
@@ -445,7 +445,7 @@ void test("expired access is refused until the client renews it", async (t) => {
 });
 
 void test("a client can end its own connection", async (t) => {
-  const app = await startWorker(canonical, t, undefined, enabled);
+  const app = await startAgentWorker(t);
   const { clientId, tokens } = await connect(app, await signInBrowser(app));
 
   const response = await app.dispatchFetch(
@@ -466,7 +466,7 @@ void test("a client can end its own connection", async (t) => {
 });
 
 void test("account deletion ends access and a later sign-in does not restore it", async (t) => {
-  const app = await startWorker(canonical, t, undefined, enabled);
+  const app = await startAgentWorker(t);
   const cookie = await signInBrowser(app);
   const { clientId, tokens } = await connect(app, cookie);
   const pending = await registerClient(app);
@@ -509,7 +509,7 @@ void test("account deletion ends access and a later sign-in does not restore it"
 });
 
 void test("the endpoint refuses other sites, sessions and streams", async (t) => {
-  const app = await startWorker(canonical, t, undefined, enabled);
+  const app = await startAgentWorker(t);
   const cookie = await signInBrowser(app);
   const { tokens } = await connect(app, cookie);
 
@@ -560,7 +560,7 @@ void test("the endpoint refuses other sites, sessions and streams", async (t) =>
 });
 
 void test("the retired host never serves agent endpoints", async (t) => {
-  const app = await startWorker(canonical, t, undefined, enabled);
+  const app = await startAgentWorker(t);
   const { tokens } = await connect(app, await signInBrowser(app));
 
   async function assertRetired(path: string) {
