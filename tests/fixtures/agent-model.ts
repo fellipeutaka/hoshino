@@ -4,7 +4,11 @@ import { text } from "node:stream/consumers";
 
 import { z } from "zod";
 
-const toolName = "get_connection";
+/** A tool the model calls, in the order given to `startModel`. */
+export interface ModelCall {
+  name: string;
+  arguments: object;
+}
 
 const toolSchema = z.looseObject({
   type: z.string().optional(),
@@ -20,18 +24,35 @@ const requestSchema = z.looseObject({
 
 type ModelRequest = z.infer<typeof requestSchema>;
 
-/** Claude Code's Messages API: call the tool once, then finish. */
-function messagesReply({ tools, messages }: ModelRequest) {
-  const answered = JSON.stringify(messages).includes('"tool_result"');
-  const tool = tools.find(({ name }) => name?.endsWith(toolName));
-  const call = tool && !answered;
+/** The client sends the whole conversation, so its results tell what is next. */
+function nextCall(
+  calls: ModelCall[],
+  conversation: NonNullable<ModelRequest["input"]>,
+  result: string
+) {
+  const answered = JSON.stringify(conversation).split(result).length - 1;
+
+  return { call: calls.at(answered), id: answered + 1 };
+}
+
+/** Claude Code's Messages API: make each call in turn, then finish. */
+function messagesReply(
+  { tools, messages = [] }: ModelRequest,
+  calls: ModelCall[]
+) {
+  const { call: next, id } = nextCall(calls, messages, '"type":"tool_result"');
+  const tool = next && tools.find(({ name }) => name?.endsWith(next.name));
+  const call = tool && next;
 
   const block = call
-    ? { type: "tool_use", id: "toolu_1", name: tool.name, input: {} }
+    ? { type: "tool_use", id: `toolu_${id}`, name: tool.name, input: {} }
     : { type: "text", text: "" };
 
   const delta = call
-    ? { type: "input_json_delta", partial_json: "{}" }
+    ? {
+        type: "input_json_delta",
+        partial_json: JSON.stringify(call.arguments),
+      }
     : { type: "text_delta", text: "done" };
 
   return [
@@ -60,23 +81,26 @@ function messagesReply({ tools, messages }: ModelRequest) {
   ];
 }
 
-/** Codex's Responses API: call the tool once, then finish. */
-function responsesReply({ tools, input }: ModelRequest) {
-  const answered = JSON.stringify(input).includes('"function_call_output"');
+/** Codex's Responses API: make each call in turn, then finish. */
+function responsesReply(
+  { tools, input = [] }: ModelRequest,
+  calls: ModelCall[]
+) {
+  const { call, id } = nextCall(calls, input, '"function_call_output"');
 
   const namespace = tools.find((tool) =>
-    tool.tools?.some(({ name }) => name === toolName)
+    tool.tools?.some(({ name }) => name === call?.name)
   );
 
   const item =
-    namespace && !answered
+    namespace && call
       ? {
           type: "function_call",
-          id: "fc_1",
-          call_id: "call_1",
+          id: `fc_${id}`,
+          call_id: `call_${id}`,
           namespace: namespace.name,
-          name: toolName,
-          arguments: "{}",
+          name: call.name,
+          arguments: JSON.stringify(call.arguments),
         }
       : {
           type: "message",
@@ -102,7 +126,7 @@ function responsesReply({ tools, input }: ModelRequest) {
  * Stand in for the model behind each client. The clients stay real, and the
  * stub needs no account, so their MCP requests can be observed offline.
  */
-export async function startModel() {
+export async function startModel(calls: ModelCall[]) {
   const requests: string[] = [];
 
   const server = createServer((request, response) => {
@@ -119,8 +143,8 @@ export async function startModel() {
       const parsed = requestSchema.parse(JSON.parse(body));
 
       const events: { type: string }[] = request.url?.includes("/messages")
-        ? messagesReply(parsed)
-        : responsesReply(parsed);
+        ? messagesReply(parsed, calls)
+        : responsesReply(parsed, calls);
 
       const stream = events.map(
         (event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`

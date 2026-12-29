@@ -37,6 +37,15 @@ export function ConnectedApps({ endpoint }: { endpoint: string }) {
           Let an agent search the repositories you starred, and choose what each
           one can access.
         </p>
+        <Link
+          className={buttonVariants({
+            className: "-ml-2.5 min-h-11",
+            variant: "link",
+          })}
+          to="/privacy"
+        >
+          Privacy policy
+        </Link>
       </header>
       {!isPending && retry && <SessionCheckError retry={retry} />}
       {!retainedUserId && checking}
@@ -62,6 +71,22 @@ export function ConnectedApps({ endpoint }: { endpoint: string }) {
               Connect an agent
             </h2>
             <SetupInstructions endpoint={endpoint} />
+            <h3 className="font-medium">If something is missing</h3>
+            <ul className="max-w-prose list-disc space-y-2 pl-5">
+              <li>
+                Hoshino limits how much an agent can read. One that starts over
+                the limit has no Hoshino tools and does not say why. Wait a
+                minute, then start a new session. A daily limit can take up to
+                24 hours to reset.
+              </li>
+              <li>
+                If the agent still has no tools, sign in again from its client.
+              </li>
+              <li>
+                Agents read your last sync and cannot start one. If results look
+                old, sync your library, then ask again.
+              </li>
+            </ul>
           </section>
           <section className="space-y-4">
             <h2 className="text-xl font-semibold tracking-tight">

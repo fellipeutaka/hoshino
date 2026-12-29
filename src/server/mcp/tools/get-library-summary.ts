@@ -62,6 +62,11 @@ export const getLibrarySummary = defineTool({
       "When the last complete sync finished, even if a later one was partial"
     ),
   }),
+  // Allow three assignments per repository, plus the catalog and sync outcome.
+  cost: (_input, { permissions }) => ({
+    passes: permissions.includes("tags:read") ? 4 : 1,
+    rows: permissions.includes("tags:read") ? 100 : 0,
+  }),
   run: async (_input, connection) => {
     const { permissions } = connection;
 

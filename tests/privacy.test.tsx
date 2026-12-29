@@ -3,12 +3,14 @@
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { Route } from "#/routes/privacy.tsx";
+import { PrivacyPolicy } from "#/features/privacy/components/privacy-policy.tsx";
 
 import { renderRoute } from "./render-route.tsx";
 
-function readPolicy() {
-  renderRoute("/privacy", Route);
+function readPolicy({ agentAccess = false } = {}) {
+  renderRoute("/privacy", {
+    options: { component: () => <PrivacyPolicy agentAccess={agentAccess} /> },
+  });
 }
 
 describe("public privacy policy", () => {
@@ -72,6 +74,58 @@ describe("public privacy policy", () => {
     expect(
       screen.getByText(/every record of agent changes immediately/iu)
     ).toBeDefined();
+  });
+
+  it("says what a connected agent receives and what it never does", () => {
+    readPolicy();
+
+    expect(
+      screen.getByText(/public repositories.*names, descriptions/iu)
+    ).toBeDefined();
+    expect(
+      screen.getByText(/every tag name.*private repositories/iu)
+    ).toBeDefined();
+    expect(
+      screen.getByText(/never receives.*email address.*GitHub credentials/iu)
+    ).toBeDefined();
+    expect(
+      screen.getByText(/last sync.*changed on GitHub since/iu)
+    ).toBeDefined();
+  });
+
+  it("separates signing out from revoking and warns about copies", () => {
+    readPolicy();
+
+    expect(
+      screen.getByText(/signing out does not disconnect.*90 days/iu)
+    ).toBeDefined();
+    expect(
+      screen.getByText(/AI provider.*own terms.*cannot erase/iu)
+    ).toBeDefined();
+  });
+
+  it("discloses what connections store and what outlasts them", () => {
+    readPolicy();
+
+    expect(
+      screen.getByText(/when it was last used.*15 minutes/iu)
+    ).toBeDefined();
+    expect(screen.getByText(/request counters.*24 hours/iu)).toBeDefined();
+  });
+
+  it("links to connection controls only where agents can connect", () => {
+    readPolicy();
+
+    expect(screen.queryByRole("link", { name: "Connected apps" })).toBeNull();
+    expect(screen.getByText(/not generally available yet/iu)).toBeDefined();
+
+    cleanup();
+    readPolicy({ agentAccess: true });
+
+    expect(
+      screen.getByRole("link", { name: "Connected apps" }).getAttribute("href")
+    ).toBe("/settings/connections");
+    expect(screen.queryByText(/not generally available yet/iu)).toBeNull();
   });
 
   it("explains the sign-in delay and how to retry an unconfirmed deletion", () => {

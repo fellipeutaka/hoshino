@@ -27,6 +27,7 @@ export const listFilters = defineTool({
       .array(attributeFilterSchema)
       .describe("Names of filters that take true or false"),
   }),
+  cost: () => ({ passes: 1, rows: 100 }),
   run: async (_input, connection) => {
     const { userId, permissions } = connection;
 

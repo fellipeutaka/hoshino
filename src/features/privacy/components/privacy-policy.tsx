@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
 
-export function PrivacyPolicy() {
+import { AgentPolicy } from "./agent-policy.tsx";
+
+export function PrivacyPolicy({ agentAccess }: { agentAccess: boolean }) {
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-8 px-4 py-6 sm:px-6 lg:py-10">
       <header className="border-border space-y-3 border-b pb-6">
@@ -61,10 +63,11 @@ export function PrivacyPolicy() {
           filtering, including IDs, owners, names, descriptions, links,
           languages, visibility, repository attributes, star counts, creation
           dates and when you starred and synced each repository. It also keeps
-          the time and result of your latest sync and the time of your last
-          complete sync until you delete your account. Hoshino also asks GitHub
-          about sponsorship eligibility. Your browser requests owner avatars
-          directly from GitHub when you use the owner filter.
+          the time and result of your latest sync, how many repositories it left
+          in your library and the time of your last complete sync until you
+          delete your account. Hoshino also asks GitHub about sponsorship
+          eligibility. Your browser requests owner avatars directly from GitHub
+          when you use the owner filter.
         </p>
         <p>
           After you unstar a repository or lose access, its details can stay
@@ -83,48 +86,7 @@ export function PrivacyPolicy() {
         </p>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold">Changes made by agents</h2>
-        <p>
-          Connecting an agent to your library is not generally available yet.
-          This section applies once you connect one and let it manage tags.
-        </p>
-        <p>
-          D1 keeps a record of each change an agent makes so you can review and
-          undo it in <strong>Connected apps</strong>. The record includes the
-          agent’s name, when you connected it, what it changed, the names of the
-          affected tags, which repositories gained or lost them and when the
-          change was made or undone. Only you can see it.
-        </p>
-        <p>
-          You can use each record for 30 days from the change, even if you
-          revoke the agent’s access. During that time the record keeps the name
-          of a tag you have since renamed, deleted or undone. After 30 days
-          Hoshino stops showing and using the record. It is erased by a cleanup
-          that runs when someone uses agent access, so it can stay stored a
-          while longer.
-        </p>
-        <p>
-          When an agent deletes a tag with your approval, its record keeps the
-          tag’s name and every repository that had it, including private and
-          inactive ones, so that you can restore the tag. The same 30 days
-          apply, and only you can see or restore it.
-        </p>
-        <p>
-          When an agent asks to rename or delete a tag, D1 keeps the request
-          with the tag’s name, any new name and your answer. Until you answer,
-          it also keeps which repositories had the tag, and a cleanup erases
-          that list after the request expires. The agent never receives the
-          list. The same 30 days apply, and revoking the agent erases its
-          requests immediately.
-        </p>
-        <p>
-          To avoid repeating a change when an agent retries a request, D1 also
-          keeps the request’s key, a fingerprint of its contents and its result,
-          including tag names. The same 30 days apply, and revoking the agent
-          erases this copy immediately.
-        </p>
-      </section>
+      <AgentPolicy agentAccess={agentAccess} />
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold">
@@ -197,6 +159,11 @@ export function PrivacyPolicy() {
             The per-user sync cooldown lasts 60 seconds by default and can be
             configured for up to 24 hours.
           </li>
+          <li>
+            Agent request counters, kept under internal account and connection
+            IDs to enforce limits, last up to 24 hours. They say how much was
+            read, not what.
+          </li>
         </ul>
         <p>
           When deletion starts, AuthStorage blocks new sessions for the old
@@ -236,7 +203,9 @@ export function PrivacyPolicy() {
         <p>
           The maintainer checks standard Cloudflare Workers Free metrics for
           traffic, errors and resource use. Manual sync reports an outcome such
-          as success or failure. Persistent Workers Logs are disabled.
+          as success or failure. Agent requests report only whether a limit
+          refused them, and which one, or that a tool failed. Persistent Workers
+          Logs are disabled.
         </p>
         <p>
           Deleted data can remain in Cloudflare’s recovery history. D1 Time

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { searchStars, starSortSchema } from "#/server/stars/search.ts";
+import type { StarSort } from "#/server/stars/search.ts";
 
 import { agentAccess } from "../access.ts";
 import { readCursor, verifyCursor, writeCursor } from "../cursor.ts";
@@ -10,7 +11,35 @@ import {
   repositorySchema,
   responseModeSchema,
 } from "../repositories.ts";
+import { enabledPermissions } from "../scopes.ts";
 import { defineTool } from "./define-tool.ts";
+
+// A 100-result page with three tags each took 1,030 rows beyond the scans.
+// Allow for the page boundary and tag lookup even on a one-result page.
+const rowsPerResult = 10;
+const pageOverhead = 100;
+
+/** How often one page may read the library to find and count its matches. */
+function passesOf({
+  filters,
+  sort,
+  cursor,
+}: {
+  filters: z.output<typeof agentFiltersSchema>;
+  sort: StarSort;
+  cursor?: string;
+}) {
+  if (filters.tags || filters.untagged) {
+    return 4;
+  }
+
+  // Rare matches take a whole pass to find. So can a creation date, because
+  // unknown dates keep SQLite from starting at the cursor.
+  const finding =
+    Object.keys(filters).length > 0 || (cursor && sort.startsWith("created"));
+
+  return (finding ? 1 : 0) + (cursor ? 0 : 1);
+}
 
 export const searchStarsTool = defineTool({
   name: "search_stars",
@@ -27,7 +56,11 @@ export const searchStarsTool = defineTool({
       .string()
       .optional()
       .describe(
-        "nextCursor of the previous page. Repeat the same filters and sort. limit and mode can change. Stops working when the user syncs or, with tags or untagged, when tag changes alter the matches. To tag all matches, send the same filters to assign_tags instead of reading pages. Otherwise read every page before changing tags, or search again without a cursor afterwards."
+        `nextCursor of the previous page. Repeat the same filters and sort. limit and mode can change. Stops working when the user syncs or, with tags or untagged, when tag changes alter the matches.${
+          enabledPermissions.includes("tags:write")
+            ? " To tag all matches, send the same filters to assign_tags instead of reading pages. Otherwise read every page before changing tags, or search again without a cursor afterwards."
+            : ""
+        }`
       ),
   }),
   output: z.object({
@@ -38,6 +71,10 @@ export const searchStarsTool = defineTool({
       .string()
       .nullable()
       .describe("Send as cursor for the next page. Null on the last one."),
+  }),
+  cost: ({ limit, ...page }) => ({
+    passes: passesOf(page),
+    rows: pageOverhead + limit * rowsPerResult,
   }),
   run: async ({ filters, sort, limit, mode, cursor }, connection) => {
     const access = agentAccess(connection);

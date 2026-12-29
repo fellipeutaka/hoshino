@@ -25,7 +25,7 @@ import {
   startAgentWorker,
 } from "./fixtures/mcp-client.ts";
 
-const tool = { name: "get_connection", arguments: {} };
+const tool = { name: "get_library_summary", arguments: {} };
 
 /** Read how long a refused call must wait, checking every place that says it. */
 async function waitOf(response: WorkerResponse) {
@@ -214,6 +214,89 @@ void test("a refused repository lookup never reaches the library", async (t) => 
   assert.equal(isError, true);
 });
 
+void test("reading the library uses a budget of rows that grows with its size", async (t) => {
+  const day = 86_400;
+
+  const { app, alice, bob } = await startLibraryWorker(t, {
+    readLimits: {
+      connection: [
+        { requests: 100, seconds: day },
+        { rows: 6500, seconds: day },
+      ],
+      user: [{ rows: 9500, seconds: day }],
+    },
+  });
+
+  const small = await alice(starred(1, "acme/rocket"));
+
+  const large = await bob(
+    ...Array.from({ length: 2001 }, (_, id) => starred(id + 1, `acme/r${id}`))
+  );
+
+  const status = async (token: string, name: string, args = {}) => {
+    const response = await callMcp(app, token, {
+      tool: { name, arguments: args },
+    });
+
+    await response.text();
+
+    return response.status;
+  };
+
+  const summarize = async (token: string, times: number) => {
+    const responses = [];
+
+    for (let call = 0; call < times; call += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- The order decides who is refused.
+      responses.push(await status(token, "get_library_summary"));
+    }
+
+    return responses;
+  };
+
+  // Up to 1,000 repositories cost the same, so small libraries stay unknown.
+  const [first, second] = [await small.connect(), await small.connect()];
+  assert.deepEqual(await summarize(first, 7), [
+    ...Array.from({ length: 6 }, () => 200),
+    429,
+  ]);
+
+  // Cheap lookups still fit in what is left.
+  assert.equal(await status(first, "get_star", { repository: 1 }), 200);
+
+  // The connections of one user share a second budget.
+  assert.deepEqual(await summarize(second, 4), [200, 200, 200, 429]);
+
+  // This library has three times as much to read.
+  const reader = await large.connect();
+  assert.deepEqual(await summarize(reader, 3), [200, 200, 429]);
+
+  // A text search may read it twice, so it no longer fits either.
+  const search = { filters: { search: "rocket" } };
+  assert.equal(await status(reader, "search_stars", search), 429);
+  assert.equal(await status(reader, "get_star", { repository: 1 }), 200);
+});
+
+void test("a library too large for the budget can still be read once", async (t) => {
+  const { app, alice } = await startLibraryWorker(t, {
+    readLimits: {
+      connection: [{ rows: 500, seconds: 60 }],
+      user: [{ rows: 500, seconds: 60 }],
+    },
+  });
+
+  const owner = await alice(starred(1, "acme/rocket"));
+  const token = await owner.connect();
+
+  assert.deepEqual(
+    [
+      await callMcp(app, token, { tool }),
+      await callMcp(app, token, { tool }),
+    ].map(({ status }) => status),
+    [200, 429]
+  );
+});
+
 void test("one request cannot carry several calls", async (t) => {
   const app = await startAgentWorker(t);
   const { tokens } = await connect(app, await signInBrowser(app));
@@ -324,9 +407,19 @@ void test("the log counts requests without saying whose they are", async (t) => 
     // The complete output, so nothing else can hide in it.
     assert.deepEqual(logs, [
       inspect(accepted),
-      inspect({ ...throttled, scope: "connection", seconds: 60 }),
+      inspect({
+        ...throttled,
+        scope: "connection",
+        unit: "requests",
+        seconds: 60,
+      }),
       inspect(accepted),
-      inspect({ ...throttled, scope: "user", seconds: 3600 }),
+      inspect({
+        ...throttled,
+        scope: "user",
+        unit: "requests",
+        seconds: 3600,
+      }),
     ]);
   });
 });

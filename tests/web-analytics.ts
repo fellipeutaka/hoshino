@@ -7,6 +7,12 @@ import type { Page, Request } from "playwright-core";
 import { z } from "zod";
 
 import { startWorker } from "./fixtures/app-worker.ts";
+import {
+  authorize,
+  connect,
+  registerClient,
+  signInBrowser,
+} from "./fixtures/mcp-client.ts";
 
 const canonical = "https://hoshino.fellipeutaka.com";
 const script = "https://static.cloudflareinsights.com/beacon.min.js";
@@ -27,7 +33,7 @@ function isAppRequest(request: Request, origin: string) {
   return url.origin === origin && !url.pathname.startsWith("/cdn-cgi/");
 }
 
-async function visit(t: TestContext, origin = canonical) {
+async function visit(t: TestContext, origin = canonical, mcp = false) {
   const context = await browser.newContext({ serviceWorkers: "block" });
   const page = await context.newPage();
   t.after(async () => {
@@ -35,7 +41,7 @@ async function visit(t: TestContext, origin = canonical) {
     await context.unrouteAll({ behavior: "wait" });
     await context.close();
   });
-  const app = await startWorker(origin, t);
+  const app = await startWorker(origin, t, undefined, undefined, { mcp });
   page.setDefaultTimeout(10_000);
   const analytics: Request[] = [];
   page.on("request", (request) => {
@@ -97,7 +103,7 @@ async function visit(t: TestContext, origin = canonical) {
     });
   });
 
-  return { page, analytics };
+  return { app, page, analytics };
 }
 
 async function waitForSignedOut(page: Page) {
@@ -362,3 +368,30 @@ void test(
     assert.equal(analytics.filter((r) => r.url() === script).length, 1);
   }
 );
+
+void test("agent approval and connection details stay out of analytics", async (t) => {
+  const { app, page, analytics } = await visit(t, canonical, true);
+  const cookie = await signInBrowser(app);
+  await connect(app, cookie, "Private laptop");
+  const client = await registerClient(app, "Private desktop");
+  const approval = await authorize(app, client, cookie);
+  await page.context().addCookies(
+    cookie.split("; ").map((pair) => {
+      const [name, ...value] = pair.split("=");
+
+      return { name, value: value.join("="), url: canonical };
+    })
+  );
+
+  await page.goto(approval.page.href);
+  await page.getByText("Private desktop").waitFor();
+  await page.getByRole("link", { name: "Connected apps" }).press("Enter");
+  await page.getByRole("heading", { name: "Private laptop" }).waitFor();
+  await page.getByRole("link", { name: "Privacy policy" }).press("Enter");
+  await page.waitForURL(`${canonical}/privacy`);
+  await page.waitForLoadState("networkidle");
+  assert.deepEqual(
+    analytics.map((request) => request.url()),
+    []
+  );
+});

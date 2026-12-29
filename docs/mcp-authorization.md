@@ -2,7 +2,7 @@
 
 Hoshino authorizes agents with Better Auth's OAuth provider, running as a second Better Auth instance that serves only the OAuth endpoints. Browser sign-in keeps its own instance and configuration. This document records why, what was verified and what is still missing. It covers tickets [#105](https://github.com/fellipeutaka/hoshino/issues/105), [#106](https://github.com/fellipeutaka/hoshino/issues/106) and [#107](https://github.com/fellipeutaka/hoshino/issues/107). The [authorization ADR](adr/0003-agent-authorization.md) defines the permissions.
 
-The feature is off. `cloudflare.config.ts` never binds these variables in a production build.
+The feature defaults to off. Production builds accept `HOSHINO_MCP_RELEASE=read` for the [read-only release](mcp-release.md). The following switches apply only in development.
 
 | Variable | Effect of `1` |
 | --- | --- |
@@ -38,6 +38,8 @@ The feature is off. `cloudflare.config.ts` never binds these variables in a prod
 - **Requests for `tags:write`** also ask for `tags:read`, so the approval page can show both.
 - **Current access** is what the token was issued with, limited to what the user last approved and this release enables. Approving fewer permissions also narrows tokens issued earlier.
 - **Turning writes off** removes `tags:write` from discovery, new requests and existing connections. The stored approval stays, so turning writes on again restores it only where the user had granted it. The `scope` in a token response can still name it meanwhile.
+
+The 401 challenge names every enabled permission so clients can request the optional ones. Only public stars are selected by default. A 403 for a token missing the required permission still names only `stars:read`. The authorization metadata omits the provider’s unsupported introspection endpoint.
 
 ## Expiry and cleanup
 
@@ -134,7 +136,7 @@ Better Auth meets the guarantees this way, so we did not evaluate another provid
 | Responses are `no-store` and `noindex`. The retired host answers 410. | Pass |
 | With the flag off, every agent path returns 404 | Pass |
 
-The Worker bundle grew from 929 kB to 1,202 kB gzipped.
+The read-only Worker bundle measured 1,258 kB gzipped in the local release rehearsal.
 
 ### Codex and Claude Code
 
@@ -149,10 +151,10 @@ Results from December 29, 2026:
 | Registration | Dynamic, public | Dynamic, public |
 | Callback | `http://127.0.0.1:<port>/callback` | `http://localhost:<port>/callback` |
 | MCP protocol | 2025-06-18 with `initialize` | 2026-07-28 with `server/discover` |
-| Requested scopes | All four and `offline_access` | All four and `offline_access` |
-| Accepts a smaller grant (`stars:read`) | Yes | Yes |
+| Permissions offered in the read release | Public stars, private stars and tags | Public stars, private stars and tags |
+| Accepts a smaller grant (`stars:read` and `tags:read`) | Yes | Yes |
 | After a denial | Registers again and asks once more, then fails | Fails with `access_denied` |
-| Calls a tool with the granted token | Yes | Yes |
+| Calls all five read tools with the granted token | Yes | Yes |
 | Renews after sign-out and expiry | Yes | Yes |
 | After revocation | Renewal gets `invalid_grant` and the tool is unavailable | Renewal gets `invalid_grant` and the tool is unavailable |
 | Reconnects after revocation | Yes, with a new registration | Yes, with its earlier client ID |
@@ -186,6 +188,4 @@ Codex renews the same way:
 - **Open registration.** Anyone can register a client and choose its name. Better Auth limits this to 5 per minute per IP address in production. Codex registers on every sign-in. Cleanup bounds how long unused clients stay.
 - **Cleanup needs traffic.** Without registrations, token requests or visits to Activity, expired data stays in D1. It still grants nothing and is never shown.
 - **Forgotten client IDs.** Claude Code cannot reconnect with an ID that cleanup removed. The user has to clear its Hoshino sign-in first.
-- **Extra metadata.** Discovery names an introspection endpoint that Hoshino does not serve.
 - **Failed account deletion** signs out browsers but keeps agent connections, because the account still exists.
-- **Provisional surface.** `get_connection` is a placeholder outside the planned tools.

@@ -250,19 +250,29 @@ export async function connect(app: Miniflare, cookie: string, name?: string) {
   return { clientId, tokens: await approve(app, clientId, cookie) };
 }
 
-/** Read what a connection may do now, as its own agent sees it. */
+/**
+ * Tell what a connection may do now from how its tools behave: the summary has
+ * a field for each permission to read, and creating a tag names a missing one.
+ */
 export async function permissionsOf(app: Miniflare, token: string) {
-  const result = await resultOf(
-    await callMcp(app, token, {
-      tool: { name: "get_connection", arguments: {} },
-    })
-  );
+  const { body } = await callTool(app, token, "get_library_summary");
 
-  return z
-    .object({
-      structuredContent: z.object({ permissions: z.array(z.string()) }),
-    })
-    .parse(result).structuredContent.permissions;
+  const { visibility } = z
+    .object({ visibility: z.looseObject({}) })
+    .parse(body);
+
+  const write = await callMcp(app, token, {
+    tool: { name: "create_tag", arguments: {} },
+  });
+
+  const reply = await write.text();
+
+  return [
+    "stars:read",
+    ...("private" in visibility ? ["stars:read:private"] : []),
+    ...("topTags" in body ? ["tags:read"] : []),
+    ...(reply.includes("invalid_input") ? ["tags:write"] : []),
+  ];
 }
 
 interface CallOptions {

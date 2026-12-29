@@ -158,6 +158,10 @@ export const star = sqliteTable(
       table.githubCreatedAt,
       table.githubRepoId
     ),
+    // Empty after a sync, so a text search finds no unfolded names for free.
+    index("star_user_unfolded_idx")
+      .on(table.userId, table.isStarred)
+      .where(sql`${table.searchName} is null`),
   ]
 );
 
@@ -171,6 +175,9 @@ export const syncOutcome = sqliteTable("sync_outcome", {
   }).notNull(),
   lastSyncedAt: timestamp("last_synced_at").notNull(),
   lastCompleteSyncAt: timestamp("last_complete_sync_at"),
+  // Active repositories after that sync, whatever their visibility. Tells what
+  // reading the library costs. Null until a sync records it.
+  repositoryCount: integer("repository_count"),
 });
 
 export const userTag = sqliteTable(

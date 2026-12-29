@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import { env } from "#/config/env.ts";
 
 import { authorizationResponse } from "./authorization-server.ts";
@@ -6,21 +8,21 @@ import { mcpResponse } from "./endpoint.ts";
 import { requestedScopes } from "./scopes.ts";
 import { mcpResource } from "./tokens.ts";
 
+const serverMetadata = "/.well-known/oauth-authorization-server/api/auth";
+
 const metadataPaths = new Set([
   "/.well-known/oauth-protected-resource",
   "/.well-known/oauth-protected-resource/mcp",
-  "/.well-known/oauth-authorization-server/api/auth",
+  serverMetadata,
 ]);
 
 const oauthPrefix = "/api/auth/oauth2/";
 
-// Better Auth also exposes client management, introspection and logout. Agents
-// and Hoshino's own pages need only these.
+// Better Auth also exposes client and consent management, introspection and
+// logout. Agents and the approval page need only these.
 const oauthEndpoints = new Set([
   "authorize",
   "consent",
-  "delete-consent",
-  "get-consents",
   "register",
   "revoke",
   "token",
@@ -48,18 +50,41 @@ function authorizeRequest(request: Request) {
 
 /** Answer agent requests, or return null for the web app to handle. */
 export async function agentAccessResponse(request: Request) {
-  if (env.HOSHINO_MCP !== "1") {
-    return null;
-  }
-
   const { pathname } = new URL(request.url);
+
+  if (env.HOSHINO_MCP !== "1") {
+    // The page router would answer 406, which reads like a protocol error.
+    return pathname === mcpResource.pathname
+      ? new Response(null, { status: 404 })
+      : null;
+  }
 
   if (pathname === mcpResource.pathname) {
     return await mcpResponse(request);
   }
 
   if (metadataPaths.has(pathname)) {
-    return await authorizationResponse(request);
+    const response = await authorizationResponse(request);
+
+    if (
+      pathname !== serverMetadata ||
+      !response.ok ||
+      request.method !== "GET"
+    ) {
+      return response;
+    }
+
+    // Better Auth advertises token introspection even though we do not serve it.
+    const metadata = z.looseObject({}).parse(await response.json());
+
+    const advertised = Object.entries(metadata).filter(
+      ([key]) => !key.startsWith("introspection_")
+    );
+
+    const headers = new Headers(response.headers);
+    headers.delete("content-length");
+
+    return Response.json(Object.fromEntries(advertised), { headers });
   }
 
   if (!pathname.startsWith(oauthPrefix)) {

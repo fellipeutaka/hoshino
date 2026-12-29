@@ -23,6 +23,13 @@ const readLimits = agentLimitsSchema.parse(
     : defaultReadLimits
 );
 
+// What production lets agents do. A name of its own keeps a development shell
+// from releasing anything, and no value releases writes yet.
+const agentRelease = z
+  .enum(["off", "read"])
+  .default("off")
+  .parse(process.env.HOSHINO_MCP_RELEASE);
+
 const maintenanceMode = process.env.HOSHINO_MAINTENANCE === "1";
 
 export default defineConfig(({ mode }) => ({
@@ -57,11 +64,11 @@ export default defineConfig(({ mode }) => ({
               : localDatabaseId,
         }),
       MANUAL_SYNC_COOLDOWN_SECONDS: bindings.json(syncCooldownSeconds),
-      // Agent access stays off in production until its release checks pass.
+      // Release checks: docs/mcp-release.md.
       HOSHINO_MCP:
-        mode !== "production" &&
-        process.env.HOSHINO_MCP === "1" &&
-        bindings.text("1"),
+        (mode === "production"
+          ? agentRelease === "read"
+          : process.env.HOSHINO_MCP === "1") && bindings.text("1"),
       HOSHINO_MCP_WRITES:
         mode !== "production" &&
         process.env.HOSHINO_MCP_WRITES === "1" &&

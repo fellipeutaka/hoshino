@@ -14,6 +14,8 @@ See the [monitoring runbook](monitoring.md) for failure checks, usage thresholds
 
 Optional [public homepage analytics](web-analytics.md) is off by default. The guide covers local verification, operator activation and how to disable collection.
 
+[Agent access](mcp-release.md) is off by default. Check the release blockers and rollback procedure before enabling it.
+
 ## Verify a build
 
 ```sh
