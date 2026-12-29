@@ -7,7 +7,10 @@ import { afterAll, afterEach, vi } from "vitest";
 
 import { Route } from "#/routes/index.tsx";
 
+import { cleanSessionStore } from "./fixtures/clean-session.ts";
 import { renderRoute } from "./render-route.tsx";
+
+afterAll(cleanSessionStore);
 
 // Better Auth captures fetch when creating the client.
 const request = vi.hoisted(() => {

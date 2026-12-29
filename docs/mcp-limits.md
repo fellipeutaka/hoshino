@@ -28,18 +28,18 @@ export HOSHINO_MCP_READ_LIMITS='{
 
 **Keep production writes off.** These defaults bound one client's loop on the measured workload. The database and Worker allowances are shared across accounts. See [write costs](#write-costs) and the [release checks](mcp-release.md).
 
-| Unit | Window | One connection | All connections of one user |
-| --- | --- | ---: | ---: |
-| `requests` | 1 minute | 60 | 90 |
-| `requests` | 24 hours | 120 | 180 |
-| `bytes` | 1 minute | 524,288 | 786,432 |
-| `repositories` | 24 hours | 10,000 | 15,000 |
-| `links` | 24 hours | 8,000 | 10,000 |
-| `newTags` | 24 hours | 800 | 1,000 |
-| `previews` | 5 minutes | 10 | 15 |
-| `previewLinks` | 24 hours | 8,000 | 10,000 |
-| `confirmations` | 15 minutes | 10 | 15 |
-| `confirmations` | 24 hours | 12 | 20 |
+| Unit            | Window     | One connection | All connections of one user |
+| --------------- | ---------- | -------------: | --------------------------: |
+| `requests`      | 1 minute   |             60 |                          90 |
+| `requests`      | 24 hours   |            120 |                         180 |
+| `bytes`         | 1 minute   |        524,288 |                     786,432 |
+| `repositories`  | 24 hours   |         10,000 |                      15,000 |
+| `links`         | 24 hours   |          8,000 |                      10,000 |
+| `newTags`       | 24 hours   |            800 |                       1,000 |
+| `previews`      | 5 minutes  |             10 |                          15 |
+| `previewLinks`  | 24 hours   |          8,000 |                      10,000 |
+| `confirmations` | 15 minutes |             10 |                          15 |
+| `confirmations` | 24 hours   |             12 |                          20 |
 
 The Worker charges authorized calls to `create_tag`, `assign_tags`, `unassign_tags`, `rename_tag` and `delete_tag` against the write budgets. Each admitted request costs one request and the UTF-8 bytes of the entire JSON body. Failures, no-ops and idempotent retries still cost work. Session setup, reads, calls without write permission and `get_confirmation_status` use only the read budgets. The owner's web requests, including confirmation and undo, use neither.
 
@@ -181,7 +181,7 @@ Local measurements on December 29, 2026 used migrated, isolated D1 and 5,000 syn
 A link is one requested tag on one repository. Batches below use GitHub IDs. The wide case cycles through 100 new multibyte names in individual tag sets, about 120 KB per request. The existing-tag stress case uses 100 distinct IDs per batch and 50-character names in the catalog.
 
 | Operation | D1 reads | D1 writes | Local CPU ms | Net bytes |
-| --- | ---: | ---: | ---: | ---: |
+| --- | --: | --: | --: | --: |
 | Assign 1 × 1 | 231 | 16 | 5.6 | 719 |
 | Assign 500 × 1 | 6,219 | 2,511 | 15 | 135,472 |
 | Assign 500 × 2 | 9,226 | 5,013 | 19 | 270,574 |
@@ -202,7 +202,7 @@ The filter CPU run used ten previews, one application and nine continuations. A 
 The largest retained page here has 50 changes of 1,000 links each with 100 distinct tags per change. To reproduce cleanup, age the synthetic change and receipt timestamps past 30 days, restart the local Worker, open Activity and wait for the expired rows to disappear. The cleanup CPU measurements include that request and the completion check. The rows below count just the history cleanup statements. A second run used 50 one-link changes. The D1 fixture for small cleanup also included one removal, while the CPU and storage fixture included a removal for each addition.
 
 | Operation | D1 reads | D1 writes | Local CPU ms | Net bytes |
-| --- | ---: | ---: | ---: | ---: |
+| --- | --: | --: | --: | --: |
 | Activity with 50 one-link changes | 249 | 0 | 5.5 | 0 |
 | Activity with 50 full batches | 5,199 | 0 | 72 | 0 |
 | First detail page of a full batch | 412 | 0 | 8 | 0 |

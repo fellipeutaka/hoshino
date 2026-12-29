@@ -14,7 +14,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { ConnectedApps } from "#/features/connections/components/connected-apps.tsx";
@@ -22,6 +22,7 @@ import { authClient } from "#/lib/auth-client.ts";
 import type { client } from "#/lib/orpc.ts";
 import { Route as HomeRoute } from "#/routes/index.tsx";
 
+import { cleanSessionStore } from "./fixtures/clean-session.ts";
 import { renderRoute } from "./render-route.tsx";
 
 type Connection = Awaited<ReturnType<typeof client.connections.list>>[number];
@@ -339,6 +340,8 @@ function reset() {
 
 describe("connected apps", () => {
   afterEach(reset);
+
+  afterAll(cleanSessionStore);
 
   it("gives setup steps for each client", async () => {
     serve({ user: ada, connections: {} });
@@ -677,6 +680,8 @@ async function askToUndoChange(title: string) {
 
 describe("agent activity", () => {
   afterEach(reset);
+
+  afterAll(cleanSessionStore);
 
   it("shows which connection changed what and when", async () => {
     serve({
@@ -1121,6 +1126,8 @@ describe("agent activity", () => {
 
 describe("the way to connected apps from the library", () => {
   afterEach(reset);
+
+  afterAll(cleanSessionStore);
 
   const name = "Connected apps";
 

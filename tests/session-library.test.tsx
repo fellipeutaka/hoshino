@@ -2,13 +2,17 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+
+import { cleanSessionStore } from "./fixtures/clean-session.ts";
 
 describe("session library", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
   });
+
+  afterAll(cleanSessionStore);
 
   it("clears the library on account changes and sign-out", async () => {
     const request = vi
