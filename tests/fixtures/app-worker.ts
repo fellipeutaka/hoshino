@@ -32,7 +32,10 @@ const config = z
 
 type Json = z.infer<ReturnType<typeof z.json>>;
 
-/** A starred repository as GitHub reports it. Facts can be missing. */
+/**
+ * A starred repository as GitHub reports it. Facts can be missing. GitHub
+ * reports sponsorship elsewhere, so `sponsorable` stands in for that answer.
+ */
 export interface GithubStar {
   starred_at: string;
   repo: { node_id: string } & Record<string, Json | undefined>;
@@ -53,7 +56,7 @@ export async function githubResponse(
     case "https://api.github.com/graphql": {
       const nodes = stars.map(({ repo }) => ({
         id: repo.node_id,
-        hasSponsorshipsEnabled: false,
+        hasSponsorshipsEnabled: repo.sponsorable === true,
       }));
 
       return WorkerResponse.json({ data: { nodes } });

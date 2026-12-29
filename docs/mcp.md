@@ -1,6 +1,6 @@
 # Hoshino MCP tools
 
-This document describes the tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint, its [authorization](mcp-authorization.md) and `get_star` work behind a disabled flag. The other tools are still in design.
+This document describes the tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint, its [authorization](mcp-authorization.md), `get_star`, `list_filters` and `search_stars` work behind a disabled flag. The other tools are still in design.
 
 ## Reading the library
 
@@ -28,6 +28,36 @@ The result is `{ "repository": { ... } }` with the fields of the selected [respo
 
 A name can match several repositories when a partial sync keeps an entry whose name another repository has since taken. The agent then receives the matches it can read and has to call again with an ID. Matches outside its permissions are never mentioned or counted.
 
+### Search and filter
+
+Every argument of `search_stars` is optional.
+
+```json
+{
+  "filters": {
+    "search": "router",
+    "languages": ["TypeScript", "Rust"],
+    "isArchived": false
+  },
+  "sort": "stars-desc",
+  "limit": 50
+}
+```
+
+| Filter | Matches |
+| --- | --- |
+| `search` | Text in the name or description, ignoring case. |
+| `ownerLogin` | The exact owner or organization. |
+| `languages` | Any of these primary languages. |
+| `visibility` | `public` or `private`. |
+| `isFork`, `isSource`, `isTemplate`, `isArchived`, `isMirror`, `isSponsorable` | `true` requires the attribute and `false` excludes it. Unknown values match neither. |
+
+`sort` is `starred` (most recent first, the default), `stars-desc`, `stars-asc`, `created-desc` or `created-asc`. Repositories without a known creation date come last in both directions. The GitHub repository ID breaks ties in the direction of the sort.
+
+`list_filters` takes no arguments. It returns the `ownerLogin`, `languages` and `visibility` values found in the repositories this connection can read, and the names of the `attributes` that take `true` or `false`. Selecting an owner, name or language that is hidden gives the same empty page as one that does not exist.
+
+Filtering by tag is not available yet. `search_stars` refuses tag filters with `invalid_input` and never ignores them. Asking for `private` without `stars:read:private` is refused with `permission_required`, because an empty page would suggest that the library has none.
+
 ### Errors
 
 Every tool reports errors as a result with `isError: true` and this JSON as text:
@@ -38,9 +68,11 @@ Every tool reports errors as a result with `isError: true` and this JSON as text
 
 | Code | Meaning |
 | --- | --- |
+| `invalid_cursor` | The cursor does not continue this search. Search again without one. See [what a cursor promises](#search-pagination). |
 | `invalid_input` | An argument is missing, malformed or not supported. |
 | `not_found` | Nothing this connection can read matches. Hidden, inactive and missing repositories give the same answer. |
 | `ambiguous_repository` | Several readable repositories have the name. `candidates` lists them in `compact` mode. |
+| `permission_required` | The request needs a permission the user has not granted to this connection. |
 | `internal_error` | Hoshino failed. The message never includes details of the failure. |
 
 ### Sync information
@@ -55,7 +87,19 @@ Every tool reports errors as a result with `isError: true` and this JSON as text
 
 ### Search pagination
 
-`search_stars` returns 25 repositories by default and accepts up to 100 per page. Responses include `total`, `hasMore` and `nextCursor`. Use the cursor with the same filters and sort order for the next page. A search cursor is separate from the continuation of a batch change.
+`search_stars` returns `repositories`, `total`, `hasMore` and `nextCursor`. A page has 25 repositories by default and at most 100. `total` counts every match, not only the rest. `nextCursor` is `null` on the last page.
+
+For the next page, repeat the same `filters` and `sort` with `cursor`. `limit` and `mode` can change between pages. A search cursor is separate from the continuation of a batch change.
+
+A cursor continues one search over one [sync snapshot](../CONTEXT.md). Following cursors to the end returns every match exactly once, including ties. A cursor stops working with `invalid_cursor`, and the agent has to start again, when any of these differ from the page that returned it:
+
+- the connection, its filters or its sort,
+- whether it can read private repositories,
+- the sync snapshot, because a sync can move repositories to a page the agent has already read.
+
+Renewing a token, changing tags or changing tag permissions keeps a cursor valid. Tags in each page reflect the time of that page. Cursors have no time limit of their own.
+
+A cursor grants nothing. Every page applies the current permissions, so a copied or edited cursor cannot reach a repository the connection cannot read. Treat it as opaque, because its format can change.
 
 ### Repository response modes
 

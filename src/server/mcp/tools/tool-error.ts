@@ -6,8 +6,10 @@ import type { repositorySchema } from "../repositories.ts";
 export type ToolErrorCode =
   | "ambiguous_repository"
   | "internal_error"
+  | "invalid_cursor"
   | "invalid_input"
-  | "not_found";
+  | "not_found"
+  | "permission_required";
 
 /** Facts the agent can act on. Include only what the connection may read. */
 interface ToolErrorDetails {

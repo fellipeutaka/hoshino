@@ -1,5 +1,5 @@
 import type { SQL } from "drizzle-orm";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, count, eq, inArray, sql } from "drizzle-orm";
 
 import { db } from "#/db/index.ts";
 import { star, starTag } from "#/db/schema.ts";
@@ -57,6 +57,14 @@ export function selectStars(
       },
     },
   });
+}
+
+/** Count readable repositories. Batch it with the page it describes. */
+export function countStars(access: LibraryAccess, where?: SQL) {
+  return db
+    .select({ total: count() })
+    .from(star)
+    .where(and(readableStars(access), where));
 }
 
 export function toStarListItem({

@@ -72,9 +72,12 @@ export async function startLibraryWorker(t: TestContext) {
       star: (...next: readonly GithubStar[]) => {
         stars.set(identity.login, next);
       },
-      /** Connect a new agent with these permissions and return its token. */
-      connect: async (scope = "stars:read") => {
-        const clientId = await registerClient(app);
+      /**
+       * Connect an agent with these permissions and return its token. Pass a
+       * registered client to approve it again instead of adding a new one.
+       */
+      connect: async (scope = "stars:read", client?: string) => {
+        const clientId = client ?? (await registerClient(app));
         const tokens = await approve(app, clientId, cookie, scope);
 
         return tokens.access_token;

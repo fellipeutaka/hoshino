@@ -15,7 +15,7 @@
     "test:domain": "node --test tests/custom-domain.ts",
     "test:sync": "node --test tests/sync-outcome.ts",
     "test:analytics": "node --test tests/web-analytics.ts",
-    "test:mcp": "node --test tests/mcp-authorization.ts tests/mcp-library.ts",
+    "test:mcp": "node --test tests/mcp-authorization.ts tests/mcp-library.ts tests/mcp-search.ts tests/mcp-search-cursor.ts",
     "rehearse:mcp": "node --test --test-concurrency=2 tests/mcp-clients.ts",
     "cf-typegen": "cf workers types",
     "type-check": "pnpm run cf-typegen && tsc --noEmit",
