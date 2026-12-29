@@ -1,6 +1,6 @@
 # Hoshino MCP tools
 
-This document describes the tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint, its [authorization](mcp-authorization.md), `get_library_summary`, `get_star`, `list_filters`, `list_tags` and `search_stars` work behind a disabled flag. `create_tag`, `assign_tags`, `unassign_tags`, `rename_tag` and `get_confirmation_status` need a second one for writes. The other tools are still in design.
+This document describes the tools for the [remote MCP server](adr/0002-remote-mcp-library-access.md). See the [product requirements](mcp-prd.md) for user stories, acceptance checks and rollout. The endpoint, its [authorization](mcp-authorization.md), `get_library_summary`, `get_star`, `list_filters`, `list_tags` and `search_stars` work behind a disabled flag. `create_tag`, `assign_tags`, `unassign_tags`, `rename_tag`, `delete_tag` and `get_confirmation_status` need a second one for writes. The other tools are still in design.
 
 ## Reading the library
 
@@ -250,7 +250,22 @@ Repeating the request with the same key returns the same link, even after the us
 | `declined` | The user said no. Nothing changed. |
 | `expired` | 15 minutes passed without an approval. Nothing changed. |
 
-**A pending request can be impossible to approve.** The tag, its repositories or the names in the catalog may have changed since the agent asked. Only the user learns this. The agent keeps reading `pending_confirmation` until the request expires, because any other answer would reveal a change it may not be allowed to see. If a request expires, ask the user before making a new one.
+**A pending request can be impossible to approve.** The tag, its repositories or the names in the catalog may have changed since the agent asked, or the user deleted the tag. Only the user learns this. The agent keeps reading `pending_confirmation` until the request expires, because any other answer would reveal a change it may not be allowed to see. If a request expires, ask the user before making a new one.
+
+### Delete a tag
+
+`delete_tag` works like [`rename_tag`](#rename-a-tag), because a deletion also reaches repositories the agent cannot see. It takes a `tag` and an `idempotencyKey`, changes nothing and returns the same kind of link. Check the answer with `get_confirmation_status`.
+
+```json
+{
+  "tag": "frontend",
+  "idempotencyKey": "5b0f4c57-0c0e-4f3a-8f0c-6a3b1f0e9d11"
+}
+```
+
+The user sees every repository with the tag. Approving deletes the tag and removes it from all of them at once. The agent learns that the deletion happened, not how many repositories it affected.
+
+For 30 days the user can restore the tag in Activity, with its ID and its repositories. If another tag has the name by then, the user has to rename or delete that one first.
 
 ### Add and remove tags
 

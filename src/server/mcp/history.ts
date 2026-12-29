@@ -27,9 +27,11 @@ import {
   starTag,
   userTag,
 } from "#/db/schema.ts";
+import { isTagNameConflict } from "#/server/tags/user-tag.ts";
 
 import type { AgentConnection } from "./access.ts";
 import { answerable, expired, retained } from "./retention.ts";
+import { restoreDeletedTag } from "./tag-deletion.ts";
 import { undoAssignments } from "./undo-assignments.ts";
 
 type Change = Pick<typeof agentChange.$inferInsert, "id" | "operation"> & {
@@ -179,7 +181,7 @@ export type UndoResult =
   | { status: "conflict"; reason: "changed" | "deleted" }
   /** Counts every repository, including private and inactive ones. */
   | { status: "conflict"; reason: "in_use"; repositories: number }
-  /** Another tag now has the previous name of a renamed one. */
+  /** Another tag now has the name a renamed or deleted one would get back. */
   | { status: "conflict"; reason: "name_taken" };
 
 /** Delete the tags a change created if they are unchanged and unused. */
@@ -230,16 +232,7 @@ function undoCreatedTags(
   ];
 }
 
-/**
- * Undo what is left of an agent's change and keep every later edit. If nothing
- * is left, the change stays open, so the owner can resolve the conflict and try
- * again. Otherwise it is final, even when parts were skipped.
- *
- * One batch decides and acts, so no edit can slip between. Each kind of effect
- * first marks its rows as undone where nothing was edited, then reverses the
- * marked ones. The last statement closes the change.
- */
-export async function undoChange(
+async function undoEffects(
   userId: string,
   changeId: string
 ): Promise<UndoResult | undefined> {
@@ -278,6 +271,8 @@ export async function undoChange(
       )
     );
 
+  const restored = await restoreDeletedTag(userId, changeId, open);
+
   const [[before]] = await db.batch([
     db
       .select({
@@ -303,6 +298,8 @@ export async function undoChange(
         and(eq(userTag.id, agentChangeTag.tagId), eq(userTag.userId, userId))
       )
       .where(change),
+    // A deleted tag first, so its assignments have something to return to.
+    ...restored,
     // Assignments first, so a tag created with them is unused afterwards.
     ...undoAssignments(userId, changeId, open),
     ...undoCreatedTags(userId, changeId, open),
@@ -355,6 +352,31 @@ export async function undoChange(
         repositories: before.repositories,
       }
     : { status: "conflict", reason: "changed" };
+}
+
+/**
+ * Undo what is left of an agent's change and keep every later edit. If nothing
+ * is left, the change stays open, so the owner can resolve the conflict and try
+ * again. Otherwise it is final, even when parts were skipped.
+ *
+ * One batch decides and acts, so no edit can slip between. Each kind of effect
+ * first marks its rows as undone where nothing was edited, then reverses the
+ * marked ones. The last statement closes the change.
+ */
+export async function undoChange(
+  userId: string,
+  changeId: string
+): Promise<UndoResult | undefined> {
+  try {
+    return await undoEffects(userId, changeId);
+  } catch (error) {
+    // Bringing back a deleted tag never replaces or joins another one.
+    if (error instanceof Error && isTagNameConflict(error)) {
+      return { status: "conflict", reason: "name_taken" };
+    }
+
+    throw error;
+  }
 }
 
 /** Erase what no read returns anymore. */

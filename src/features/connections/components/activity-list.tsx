@@ -19,6 +19,7 @@ import {
   assignments,
   describeChange,
   describeOutcome,
+  describeSkipped,
   describeUndoError,
 } from "#/features/connections/lib/agent-changes.ts";
 import {
@@ -201,7 +202,9 @@ function ActivityItem({
           {change.skipped > 0 && (
             <>
               <dt>Skipped</dt>
-              <dd>{assignments(change.skipped)}, edited later</dd>
+              <dd>
+                {assignments(change.skipped)}, {describeSkipped(change)}
+              </dd>
             </>
           )}
         </dl>

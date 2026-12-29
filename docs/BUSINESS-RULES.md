@@ -71,14 +71,14 @@ Libraries synced before Hoshino recorded outcomes report `never` until the next 
 
 ### BR-006: Undo never discards later work
 
-- **Issue**: [#114](https://github.com/fellipeutaka/hoshino/issues/114), [#115](https://github.com/fellipeutaka/hoshino/issues/115)
+- **Issue**: [#114](https://github.com/fellipeutaka/hoshino/issues/114), [#115](https://github.com/fellipeutaka/hoshino/issues/115), [#120](https://github.com/fellipeutaka/hoshino/issues/120)
 - **When**: The user undoes an agent's change in Connected apps.
-- **Then**: Reverse it only if nothing was edited since, by the user or another agent. A created tag must be unchanged and unused in the whole library, including private and inactive repositories. A renamed tag must be unedited since and its previous name free. For added or removed tag assignments, reverse each one that nobody edited since, and report how many were reversed and how many skipped. An assignment someone removed and added again is a later edit, even though it looks the same. If nothing can be reversed, change nothing and explain the conflict. History and undo last 30 days from the change, even after the connection is revoked. Account deletion removes them immediately.
+- **Then**: Reverse it only if nothing was edited since, by the user or another agent. A created tag must be unchanged and unused in the whole library, including private and inactive repositories. A renamed tag must be unedited since and its previous name free. A deleted tag comes back as the same tag if its name is free, on every repository it was on that Hoshino still has. It never merges into another tag with that name or makes an inactive repository active. For added or removed tag assignments, reverse each one that nobody edited since, and report how many were reversed and how many skipped. An assignment someone removed and added again is a later edit, even though it looks the same. If nothing can be reversed, change nothing and explain the conflict. History and undo last 30 days from the change, even after the connection is revoked. Account deletion removes them immediately.
 - **Rationale**: Agents change tags without a prompt for each one, so the user needs a way back that cannot erase their own edits. See the [recovery decision](adr/0004-agent-tag-changes.md).
 
 ### BR-007: Only the owner changes a whole tag
 
-- **Issue**: [#119](https://github.com/fellipeutaka/hoshino/issues/119)
-- **When**: An agent asks to rename a tag.
-- **Then**: Change nothing until the owner approves that exact request in Hoshino within 15 minutes. Show them every affected repository, including private and inactive ones. Reject the approval if the connection was revoked or lost `tags:write`, writes are off, the tag or its set of repositories changed, or another tag has the name. Tell the agent only whether the request is pending, approved, declined or expired.
+- **Issue**: [#119](https://github.com/fellipeutaka/hoshino/issues/119), [#120](https://github.com/fellipeutaka/hoshino/issues/120)
+- **When**: An agent asks to rename or delete a tag.
+- **Then**: Change nothing until the owner approves that exact request in Hoshino within 15 minutes. Show them every affected repository, including private and inactive ones. Reject the approval if the connection was revoked or lost `tags:write`, writes are off, the tag was deleted, the tag or its set of repositories changed, or another tag has the new name. Tell the agent only whether the request is pending, approved, declined or expired.
 - **Rationale**: The change reaches repositories the agent cannot see, so it can neither judge the impact nor be told about it. See [how confirmation works](adr/0004-agent-tag-changes.md#how-confirmation-works).
