@@ -1,9 +1,10 @@
 import type { TestContext } from "node:test";
 
 import { Response as WorkerResponse } from "miniflare";
+import type { Request as WorkerRequest } from "miniflare";
 
 import { signIn } from "./app-session.ts";
-import { githubResponse } from "./app-worker.ts";
+import { githubResponse, workerOptions } from "./app-worker.ts";
 import type { AgentOptions, GithubStar } from "./app-worker.ts";
 import {
   firstGithub,
@@ -55,7 +56,7 @@ export async function startLibraryWorker(
   const failing = new Set<string>();
   const requests: string[] = [];
 
-  const app = await startAgentWorker(t, options, async (request) => {
+  const github = async (request: WorkerRequest) => {
     requests.push(request.url);
 
     const { login } = githubIdentity(request.headers.get("authorization"), "");
@@ -65,7 +66,9 @@ export async function startLibraryWorker(
     }
 
     return await githubResponse(request, stars.get(login) ?? []);
-  });
+  };
+
+  const app = await startAgentWorker(t, options, github);
 
   async function owner(
     identity: GithubIdentity,
@@ -102,6 +105,12 @@ export async function startLibraryWorker(
 
   return {
     app,
+    /** Restart as another release would, keeping stored data and GitHub. */
+    release: async (next: AgentOptions) => {
+      await app.setOptions(
+        workerOptions(canonical, undefined, github, { ...options, ...next })
+      );
+    },
     /** Every request the Worker has sent to GitHub. */
     requests,
     /** Sign in, sync these stars and return ways to act as this account. */

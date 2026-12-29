@@ -560,11 +560,13 @@ const databaseStarRecordStore: StarRecordStore = {
       statements.push(createMarkMissingStarsQuery(userId, syncId));
     }
 
-    // A single D1 batch commits the outcome, snapshot and reconciliation together.
-    await db.batch([
-      recordSyncOutcome(userId, { complete, syncedAt }),
+    const [first, ...rest] = [
       ...statements,
-    ]);
+      recordSyncOutcome(userId, { complete, syncedAt }),
+    ];
+
+    // A single D1 batch commits the snapshot, reconciliation and outcome together.
+    await db.batch([first, ...rest]);
   },
 };
 

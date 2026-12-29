@@ -434,7 +434,26 @@ void test("a phone and keyboard can do everything without contacting GitHub", as
     .waitFor();
   assert.equal(await page.getByRole("heading", { name: longName }).count(), 1);
 
+  // Every page about agents leads back to the connections by keyboard.
+  await page.getByRole("link", { name: "Privacy policy" }).press("Enter");
+  await page.waitForURL(`${local}/privacy`);
+  await assertFits(page);
+  await page.getByRole("link", { name: "Connected apps" }).press("Enter");
+  await page.waitForURL(`${local}/settings/connections`);
+  await page.getByRole("heading", { name: "Laptop" }).waitFor();
+
   assert.deepEqual(problems, []);
+
+  // The browser logs the server's 404 for this request, so check before it.
+  await page.goto(`${local}/connect?expired`);
+  await page.getByText(/invalid or has expired/u).waitFor();
+  await assertFits(page);
+  const back = page.getByRole("link", { name: "Connected apps" });
+  const backBox = await back.boundingBox();
+  assert.ok(backBox && backBox.height >= 44, "Expected a comfortable target");
+  await back.press("Enter");
+  await page.getByRole("heading", { name: "Laptop" }).waitFor();
+
   assert.deepEqual(contacted, []);
 });
 

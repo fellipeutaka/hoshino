@@ -1,8 +1,9 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { LogInIcon } from "lucide-react";
 import { useState } from "react";
 
-import { Button } from "#/components/ui/button.tsx";
+import { Button, buttonVariants } from "#/components/ui/button.tsx";
 import { SessionCheckError } from "#/features/auth/components/session-check-error.tsx";
 import { useSession } from "#/features/auth/hooks/use-session.ts";
 import { signInAndReturn, signOut } from "#/features/auth/lib/session.ts";
@@ -16,6 +17,11 @@ import {
 import type { Permission } from "#/features/connections/lib/connection-request.ts";
 import { connectionRequestQueryOptions } from "#/features/connections/queries.ts";
 import { immediateMutationOptions } from "#/lib/immediate-mutation.ts";
+
+const footerLinkClassName = buttonVariants({
+  className: "-ml-2.5 min-h-11",
+  variant: "link",
+});
 
 export function ConnectionRequest() {
   const { user, sessionId, isPending, retry } = useSession();
@@ -51,6 +57,14 @@ export function ConnectionRequest() {
       {!isPending && user && sessionId && (
         <Review key={sessionId} sessionId={sessionId} user={user} />
       )}
+      <footer className="flex flex-wrap gap-x-4 border-t pt-4">
+        <Link className={footerLinkClassName} to="/settings/connections">
+          Connected apps
+        </Link>
+        <Link className={footerLinkClassName} to="/privacy">
+          Privacy policy
+        </Link>
+      </footer>
     </main>
   );
 }
@@ -143,7 +157,12 @@ function Review({
               </li>
               <li>
                 The agent stays connected after you sign out of this browser. It
-                loses access after 90 days without use.
+                loses access after 90 days without use, or when you revoke it in
+                Connected apps.
+              </li>
+              <li>
+                What the agent reads goes to its client and the AI provider
+                behind it. Revoking access later does not delete their copies.
               </li>
             </ul>
           </section>

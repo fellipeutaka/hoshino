@@ -15,7 +15,7 @@
     "test:domain": "node --test tests/custom-domain.ts",
     "test:sync": "node --test tests/sync-outcome.ts",
     "test:analytics": "node --test tests/web-analytics.ts",
-    "test:mcp": "node --test tests/mcp-authorization.ts tests/mcp-library.ts tests/mcp-limits.ts tests/mcp-search.ts tests/mcp-summary.ts tests/mcp-search-cursor.ts tests/mcp-tag-filters.ts tests/mcp-tags.ts tests/mcp-assignments.ts tests/mcp-assignment-undo.ts tests/mcp-batches.ts tests/mcp-batch-undo.ts tests/mcp-continuations.ts tests/mcp-previews.ts tests/mcp-preview-access.ts tests/mcp-history.ts tests/mcp-confirmations.ts tests/mcp-rename-undo.ts tests/mcp-deletion.ts tests/mcp-deletion-undo.ts",
+    "test:mcp": "node --test tests/mcp-authorization.ts tests/mcp-library.ts tests/mcp-limits.ts tests/mcp-search.ts tests/mcp-summary.ts tests/mcp-search-cursor.ts tests/mcp-tag-filters.ts tests/mcp-tags.ts tests/mcp-assignments.ts tests/mcp-assignment-undo.ts tests/mcp-batches.ts tests/mcp-batch-undo.ts tests/mcp-continuations.ts tests/mcp-previews.ts tests/mcp-preview-access.ts tests/mcp-history.ts tests/mcp-confirmations.ts tests/mcp-rename-undo.ts tests/mcp-deletion.ts tests/mcp-deletion-undo.ts tests/mcp-release.ts",
     "measure:mcp": "node --test tests/mcp-load.ts",
     "test:connections": "node --test tests/connected-apps.ts tests/tag-confirmation.ts",
     "rehearse:mcp": "node --test --test-concurrency=2 tests/mcp-clients.ts",

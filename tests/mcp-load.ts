@@ -67,7 +67,7 @@ async function measure(
 
       // oxlint-disable-next-line no-await-in-loop -- One client sends in turn.
       const response = await callMcp(app, token, {
-        tool: { name: "get_connection", arguments: {} },
+        tool: { name: "get_library_summary", arguments: {} },
       });
 
       // oxlint-disable-next-line no-await-in-loop -- As above.

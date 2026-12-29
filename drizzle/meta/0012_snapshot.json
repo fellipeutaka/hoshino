@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3130537b-73f6-40f5-9786-161313223ec5",
+  "id": "9133f6c1-44bc-4f3e-9762-7cc2c5fb5d08",
   "prevId": "dbfab4f5-88db-4005-bdb7-836bdf34895d",
   "tables": {
     "account": {
@@ -533,80 +533,6 @@
         "agent_confirmation_connection_id_oauth_consent_id_fk": {
           "name": "agent_confirmation_connection_id_oauth_consent_id_fk",
           "tableFrom": "agent_confirmation",
-          "tableTo": "oauth_consent",
-          "columnsFrom": [
-            "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "agent_preview": {
-      "name": "agent_preview",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "connection_id": {
-          "name": "connection_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "operation": {
-          "name": "operation",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "plan": {
-          "name": "plan",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "agent_preview_connectionId_idx": {
-          "name": "agent_preview_connectionId_idx",
-          "columns": [
-            "connection_id"
-          ],
-          "isUnique": false
-        },
-        "agent_preview_createdAt_idx": {
-          "name": "agent_preview_createdAt_idx",
-          "columns": [
-            "created_at"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "agent_preview_connection_id_oauth_consent_id_fk": {
-          "name": "agent_preview_connection_id_oauth_consent_id_fk",
-          "tableFrom": "agent_preview",
           "tableTo": "oauth_consent",
           "columnsFrom": [
             "connection_id"
@@ -2031,6 +1957,15 @@
             "github_repo_id"
           ],
           "isUnique": false
+        },
+        "star_user_unfolded_idx": {
+          "name": "star_user_unfolded_idx",
+          "columns": [
+            "user_id",
+            "is_starred"
+          ],
+          "isUnique": false,
+          "where": "\"star\".\"search_name\" is null"
         }
       },
       "foreignKeys": {
@@ -2184,6 +2119,13 @@
         },
         "last_complete_sync_at": {
           "name": "last_complete_sync_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "repository_count": {
+          "name": "repository_count",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,
