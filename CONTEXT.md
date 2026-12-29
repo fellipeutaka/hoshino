@@ -8,6 +8,28 @@ Hoshino is a personal library for organizing GitHub repositories that a user has
 
 **Primary language**: The single language GitHub identifies as the main language of a repository. A repository may have no primary language. _Avoid_: all repository languages, language breakdown
 
+## Tags
+
+**Tag**: A private label a user defines in their Hoshino library. A tag can exist without any **tag assignments**. _Avoid_: GitHub topic, GitHub label
+
+**Tag catalog**: All **tags** in a user's library, including unused tags and tags assigned only to private or inactive repositories.
+
+**Tag assignment**: The link between one **tag** and one repository in the same user's library. Removing the assignment leaves the tag and its other assignments intact.
+
+**Batch tag change**: A set of additions or removals of **tag assignments** across a fixed selection of **starred repositories**. Each repository can receive a different set of **tags**.
+
+**Batch preview**: The exact set of proposed changes to **tag assignments** for a **batch tag change** before the changes take effect.
+
+## Agent access
+
+**Agent connection**: A user's revocable authorization for an agent client to access their Hoshino library. Each connection has its own permissions for reading public and private **starred repositories**, reading **tags** and managing **tags** and **tag assignments**.
+
+**Library summary**: An overview of the **starred repositories** the viewer can access, grouped by owner, **primary language**, **repository visibility** and, when permitted, **tag**.
+
+**Agent change history**: A user's record of changes made to **tags** and **tag assignments** through current and former **agent connections**.
+
+**Pending tag confirmation**: An agent's request for the user to approve a specific rename or deletion of a **tag** across the library.
+
 ## Filtering
 
 **Language filter**: A filter over primary-language labels selected by the user. With multiple selections, a starred repository matches when its primary language is any selected label; a repository without a primary language does not match an active language filter. _Avoid_: language search, language tag
@@ -20,13 +42,15 @@ Hoshino is a personal library for organizing GitHub repositories that a user has
 
 **Sync snapshot**: The latest set of repository facts Hoshino knows from a manual sync. Filters use this snapshot until another sync updates it.
 
-**Partial sync**: A manual sync that preserves a repository's known facts while leaving some attributes unknown because enrichment failed.
+**Complete sync**: A manual sync that refreshes the starred repository list and finishes the required enrichment. Repositories missing from the refreshed list become inactive.
+
+**Partial sync**: A manual sync that updates the available facts while leaving some attributes unknown because enrichment failed. Previously active repositories missing from the refreshed list remain active.
 
 ## Repository attributes
 
 **Repository attribute**: A GitHub-provided fact about a starred repository used to narrow the library: visibility, fork status, template status, archival status, source or mirror classification, or sponsorship eligibility.
 
-**Repository visibility**: Whether a starred repository is public or private.
+**Repository visibility**: GitHub's classification of a **starred repository** as public, private or internal in the **sync snapshot**. Visibility is unknown when the available information cannot establish a classification.
 
 **Fork repository**: A starred repository GitHub identifies as a fork of another repository.
 
