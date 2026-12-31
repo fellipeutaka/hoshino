@@ -13,11 +13,11 @@ function Filters() {
 
   return (
     <>
-      <OwnerFilter options={["acme"]} value={owner} onValueChange={setOwner} />
+      <OwnerFilter onValueChange={setOwner} options={["acme"]} value={owner} />
       <LanguageFilter
+        onValueChange={setLanguages}
         options={["C++", "TypeScript"]}
         value={languages}
-        onValueChange={setLanguages}
       />
     </>
   );
@@ -31,40 +31,35 @@ describe("star filter options", () => {
   it("keeps the owner name accessible beside the avatar and clears the selection", () => {
     render(<Filters />);
 
-    const input = screen.getByRole<HTMLInputElement>("combobox", {
-      name: "Filter by owner or organization",
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Owner" }));
 
-    fireEvent.keyDown(input, { key: "ArrowDown" });
-
-    const option = screen.getByRole("option", { name: "acme" });
+    const option = screen.getByRole("button", { name: "acme" });
 
     expect(option.querySelector("img")?.src).toContain("github.com/acme.png");
 
     fireEvent.click(option);
 
-    expect(input.value).toBe("acme");
+    const activeTrigger = screen.getByRole("button", { name: "Owner: acme" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear selection" }));
+    expect(activeTrigger).toBeTruthy();
 
-    expect(input.value).toBe("");
+    fireEvent.click(activeTrigger);
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+
+    expect(screen.getByRole("button", { name: "Owner" })).toBeTruthy();
   });
 
-  it("shows the language icon on the option and selected chip", () => {
+  it("shows the language icon on the option and updates the active count badge", () => {
     render(<Filters />);
 
-    const input = screen.getByRole("combobox", {
-      name: "Filter by primary language",
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Language" }));
 
-    fireEvent.keyDown(input, { key: "ArrowDown" });
-
-    const option = screen.getByRole("option", { name: "C++" });
+    const option = screen.getByRole("button", { name: "C++" });
 
     expect(option.querySelector("img")).toBeTruthy();
 
     fireEvent.click(option);
 
-    expect(screen.getByLabelText("C++").querySelector("img")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Language (1)" })).toBeTruthy();
   });
 });

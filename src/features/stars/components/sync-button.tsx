@@ -114,11 +114,11 @@ export function SyncButton({
           className={isPending ? "animate-spin" : undefined}
           data-icon="inline-start"
         />
-        {isPending ? "Syncing…" : "Sync starred repos"}
+        {isPending ? "Syncing…" : "Sync stars"}
       </Button>
       {rateLimit && (
         <Item
-          className="max-w-sm basis-full"
+          className="bg-background fixed top-16 right-4 z-30 max-w-sm shadow-md"
           role="alert"
           size="xs"
           variant="outline"

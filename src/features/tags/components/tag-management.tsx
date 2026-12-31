@@ -1,8 +1,10 @@
 import {
   CircleAlertIcon,
   LoaderCircleIcon,
+  PencilIcon,
   PlusIcon,
-  SaveIcon,
+  SearchIcon,
+  TagIcon,
   Trash2Icon,
 } from "lucide-react";
 import { useState } from "react";
@@ -30,6 +32,142 @@ export interface TagManagementProps {
   onDelete: (tagId: string) => Promise<void>;
 }
 
+interface TagRowProps {
+  tag: UserTag;
+  isBusy: boolean;
+  isEditing: boolean;
+  isConfirmingDelete: boolean;
+  isRenamePending: boolean;
+  isDeletePending: boolean;
+  editingValue: string;
+  onEditingValueChange: (value: string) => void;
+  onStartEdit: () => void;
+  onCancelEdit: () => void;
+  onSaveEdit: (event: SubmitEvent<HTMLFormElement>) => void;
+  onStartDelete: () => void;
+  onCancelDelete: () => void;
+  onConfirmDelete: () => void;
+}
+
+function TagRow({
+  tag,
+  isBusy,
+  isEditing,
+  isConfirmingDelete,
+  isRenamePending,
+  isDeletePending,
+  editingValue,
+  onEditingValueChange,
+  onStartEdit,
+  onCancelEdit,
+  onSaveEdit,
+  onStartDelete,
+  onCancelDelete,
+  onConfirmDelete,
+}: TagRowProps) {
+  if (isEditing) {
+    return (
+      <li className="flex min-h-10 items-center justify-between gap-2 px-3 py-1.5">
+        <form
+          className="flex min-w-0 flex-1 items-center gap-1.5"
+          onSubmit={onSaveEdit}
+        >
+          <label className="sr-only" htmlFor={`user-tag-${tag.id}`}>
+            Rename {tag.name}
+          </label>
+          <Input
+            autoFocus
+            className="h-7 min-w-0 flex-1 text-sm"
+            id={`user-tag-${tag.id}`}
+            maxLength={50}
+            onChange={(event) => {
+              onEditingValueChange(event.target.value);
+            }}
+            value={editingValue}
+          />
+          <Button disabled={isBusy} size="xs" type="submit">
+            {isRenamePending ? "Saving…" : "Save"}
+          </Button>
+          <Button
+            disabled={isBusy}
+            onClick={onCancelEdit}
+            size="xs"
+            type="button"
+            variant="outline"
+          >
+            Cancel
+          </Button>
+        </form>
+      </li>
+    );
+  }
+
+  if (isConfirmingDelete) {
+    return (
+      <li className="flex min-h-10 items-center justify-between gap-2 px-3 py-1.5">
+        <span className="truncate text-xs font-medium">
+          Delete “{tag.name}”?
+        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Button
+            disabled={isBusy}
+            onClick={onConfirmDelete}
+            size="xs"
+            type="button"
+            variant="destructive"
+          >
+            {isDeletePending ? "Deleting…" : "Confirm delete"}
+          </Button>
+          <Button
+            disabled={isBusy}
+            onClick={onCancelDelete}
+            size="xs"
+            type="button"
+            variant="outline"
+          >
+            Cancel
+          </Button>
+        </div>
+      </li>
+    );
+  }
+
+  return (
+    <li className="flex min-h-10 items-center justify-between gap-2 px-3 py-1.5">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <TagIcon
+          aria-hidden="true"
+          className="text-muted-foreground size-3.5 shrink-0"
+        />
+        <span className="truncate text-sm font-medium">{tag.name}</span>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        <Button
+          aria-label={`Rename ${tag.name}`}
+          disabled={isBusy}
+          onClick={onStartEdit}
+          size="icon-xs"
+          type="button"
+          variant="ghost"
+        >
+          <PencilIcon aria-hidden="true" />
+        </Button>
+        <Button
+          aria-label={`Delete ${tag.name}`}
+          className="text-muted-foreground hover:text-destructive"
+          disabled={isBusy}
+          onClick={onStartDelete}
+          size="icon-xs"
+          type="button"
+          variant="ghost"
+        >
+          <Trash2Icon aria-hidden="true" />
+        </Button>
+      </div>
+    </li>
+  );
+}
+
 export function TagManagement({
   newTagInputRef,
   tags,
@@ -40,7 +178,10 @@ export function TagManagement({
   onDelete,
 }: TagManagementProps) {
   const [newTagName, setNewTagName] = useState("");
-  const [editedNames, setEditedNames] = useState<Record<string, string>>({});
+  const [filterQuery, setFilterQuery] = useState("");
+  const [editingTagId, setEditingTagId] = useState<string | null>(null);
+  const [editingValue, setEditingValue] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -81,18 +222,14 @@ export function TagManagement({
 
   function handleRename(event: SubmitEvent<HTMLFormElement>, tag: UserTag) {
     event.preventDefault();
-    const name = editedNames[tag.id] ?? tag.name;
-
     void runAction(
       `rename:${tag.id}`,
       async () => {
-        await onRename(tag.id, name);
+        await onRename(tag.id, editingValue);
       },
       () => {
-        setEditedNames((currentNames) => ({
-          ...currentNames,
-          [tag.id]: name.trim(),
-        }));
+        setEditingTagId(null);
+        setEditingValue("");
       }
     );
   }
@@ -104,50 +241,58 @@ export function TagManagement({
         await onDelete(tag.id);
       },
       () => {
-        setEditedNames((currentNames) =>
-          Object.fromEntries(
-            Object.entries(currentNames).filter(
-              ([currentTagId]) => currentTagId !== tag.id
-            )
-          )
-        );
+        setConfirmDeleteId(null);
       }
     );
   }
 
   const isBusy = pendingAction !== null;
+  const normalizedFilter = filterQuery.trim().toLowerCase();
+
+  const visibleTags = normalizedFilter
+    ? tags.filter((tag) => tag.name.toLowerCase().includes(normalizedFilter))
+    : tags;
 
   return (
-    <fieldset className="border-border/70 flex min-w-0 flex-col gap-3 rounded-lg border p-4 md:col-span-2">
-      <legend className="px-1 text-sm font-medium">Manage your tags</legend>
-      <p className="text-muted-foreground text-xs">
-        Create private labels for the starred repositories you want to organize.
-      </p>
-
-      <form
-        className="flex flex-col gap-2 sm:flex-row sm:items-end"
-        onSubmit={handleCreate}
-      >
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <label className="text-xs font-medium" htmlFor="new-user-tag">
-            New tag
-          </label>
-          <Input
-            ref={newTagInputRef}
-            id="new-user-tag"
-            maxLength={50}
-            onChange={(event) => {
-              setNewTagName(event.target.value);
-            }}
-            placeholder="e.g. Want to try"
-            value={newTagName}
-          />
-        </div>
-        <Button disabled={isBusy} size="sm" type="submit" variant="outline">
+    <div className="flex min-w-0 flex-col gap-3">
+      <form className="flex items-center gap-2" onSubmit={handleCreate}>
+        <label className="sr-only" htmlFor="new-user-tag">
+          New tag
+        </label>
+        <Input
+          className="h-8 flex-1 text-sm"
+          id="new-user-tag"
+          maxLength={50}
+          onChange={(event) => {
+            setNewTagName(event.target.value);
+          }}
+          placeholder="New tag name (e.g. Want to try)"
+          ref={newTagInputRef}
+          value={newTagName}
+        />
+        <Button disabled={isBusy} size="sm" type="submit">
           <PlusIcon aria-hidden="true" data-icon="inline-start" />
           Add tag
         </Button>
       </form>
+
+      {tags.length > 0 && (
+        <div className="relative">
+          <SearchIcon
+            aria-hidden="true"
+            className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+          />
+          <Input
+            aria-label="Filter tags"
+            className="h-8 pl-8 text-xs"
+            onChange={(event) => {
+              setFilterQuery(event.target.value);
+            }}
+            placeholder={`Filter ${tags.length} ${tags.length === 1 ? "tag" : "tags"}…`}
+            value={filterQuery}
+          />
+        </div>
+      )}
 
       {isPending && (
         <Item aria-busy="true" aria-live="polite" variant="muted">
@@ -186,70 +331,59 @@ export function TagManagement({
       )}
 
       {!isPending && !error && tags.length === 0 && (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-muted-foreground py-6 text-center text-sm">
           No tags yet. Create your first tag.
         </p>
       )}
 
-      {tags.length > 0 && (
-        <ul aria-label="Your tags" className="flex flex-col gap-2">
-          {tags.map((tag) => {
-            const tagInputId = `user-tag-${tag.id}`;
-            const isRenamePending = pendingAction === `rename:${tag.id}`;
-            const isDeletePending = pendingAction === `delete:${tag.id}`;
+      {tags.length > 0 && visibleTags.length === 0 && (
+        <p className="text-muted-foreground py-6 text-center text-sm">
+          No tags match that filter.
+        </p>
+      )}
 
-            return (
-              <li key={tag.id}>
-                <form
-                  className="flex flex-col gap-2 sm:flex-row sm:items-end"
-                  onSubmit={(event) => {
-                    handleRename(event, tag);
-                  }}
-                >
-                  <div className="flex min-w-0 flex-1 flex-col gap-2">
-                    <label className="sr-only" htmlFor={tagInputId}>
-                      Rename {tag.name}
-                    </label>
-                    <Input
-                      id={tagInputId}
-                      maxLength={50}
-                      onChange={(event) => {
-                        setEditedNames((currentNames) => ({
-                          ...currentNames,
-                          [tag.id]: event.target.value,
-                        }));
-                      }}
-                      value={editedNames[tag.id] ?? tag.name}
-                    />
-                  </div>
-                  <Button
-                    disabled={isBusy}
-                    size="sm"
-                    type="submit"
-                    variant="outline"
-                  >
-                    <SaveIcon aria-hidden="true" data-icon="inline-start" />
-                    {isRenamePending ? "Saving…" : "Save"}
-                  </Button>
-                  <Button
-                    aria-label={`Delete ${tag.name}`}
-                    disabled={isBusy}
-                    onClick={() => {
-                      handleDelete(tag);
-                    }}
-                    size="sm"
-                    type="button"
-                    variant="destructive"
-                  >
-                    <Trash2Icon aria-hidden="true" data-icon="inline-start" />
-                    {isDeletePending ? "Deleting…" : "Delete"}
-                  </Button>
-                </form>
-              </li>
-            );
-          })}
+      {visibleTags.length > 0 && (
+        <ul
+          aria-label="Your tags"
+          className="border-border divide-border max-h-72 divide-y overflow-y-auto overscroll-contain rounded-lg border"
+        >
+          {visibleTags.map((tag) => (
+            <TagRow
+              editingValue={editingValue}
+              isBusy={isBusy}
+              isConfirmingDelete={confirmDeleteId === tag.id}
+              isDeletePending={pendingAction === `delete:${tag.id}`}
+              isEditing={editingTagId === tag.id}
+              isRenamePending={pendingAction === `rename:${tag.id}`}
+              key={tag.id}
+              onCancelDelete={() => {
+                setConfirmDeleteId(null);
+              }}
+              onCancelEdit={() => {
+                setEditingTagId(null);
+                setEditingValue("");
+              }}
+              onConfirmDelete={() => {
+                handleDelete(tag);
+              }}
+              onEditingValueChange={setEditingValue}
+              onSaveEdit={(event) => {
+                handleRename(event, tag);
+              }}
+              onStartDelete={() => {
+                setEditingTagId(null);
+                setConfirmDeleteId(tag.id);
+              }}
+              onStartEdit={() => {
+                setConfirmDeleteId(null);
+                setEditingTagId(tag.id);
+                setEditingValue(tag.name);
+              }}
+              tag={tag}
+            />
+          ))}
         </ul>
       )}
-    </fieldset>
+    </div>
   );
 }

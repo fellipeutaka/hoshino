@@ -59,24 +59,26 @@ describe("repository tag controls", () => {
     ).toBeTruthy();
   });
 
-  it("assigns an available tag from the repository control", async () => {
+  it("assigns an available tag from the repository popover", async () => {
     const onAssign = vi.fn<RepositoryTagControlProps["onAssign"]>(noop);
     renderControl({ onAssign });
 
-    const input = screen.getByRole<HTMLInputElement>("combobox", {
-      name: "Add tag to acme/hoshino",
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add tag to acme/hoshino" })
+    );
+
+    const filterInput = screen.getByRole<HTMLInputElement>("textbox", {
+      name: "Filter tags for acme/hoshino",
     });
 
-    fireEvent.keyDown(input, { key: "ArrowDown" });
-    fireEvent.input(input, { target: { value: "pers" } });
+    fireEvent.change(filterInput, { target: { value: "pers" } });
 
-    expect(screen.queryByRole("option", { name: "Want to try" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Want to try" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("option", { name: "Personal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Personal" }));
 
     await waitFor(() => {
       expect(onAssign).toHaveBeenCalledWith("tag-personal");
-      expect(input.value).toBe("");
     });
   });
 
@@ -104,8 +106,6 @@ describe("repository tag controls", () => {
   it("takes the user to tag creation when no tags exist", () => {
     const { props } = renderControl({ availableTags: [] });
 
-    expect(screen.getByText("None assigned")).toBeTruthy();
-
     fireEvent.click(
       screen.getByRole("button", { name: "Create your first tag" })
     );
@@ -118,8 +118,9 @@ describe("repository tag controls", () => {
     renderControl({ availableTags: tags, assignedTags: tags });
 
     expect(
-      screen.getByPlaceholderText<HTMLInputElement>("All tags assigned")
-        .disabled
+      screen.getByRole<HTMLButtonElement>("button", {
+        name: "Add tag to acme/hoshino",
+      }).disabled
     ).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "Create your first tag" })

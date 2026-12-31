@@ -1126,9 +1126,9 @@ describe("the way to connected apps from the library", () => {
     render(HomeRoute, "/");
     checkSession();
 
-    const link = await screen.findByRole("link", { name });
+    const [link] = await screen.findAllByRole("link", { name });
 
-    expect(link.getAttribute("href")).toBe("/settings/connections");
+    expect(link?.getAttribute("href")).toBe("/settings/connections");
 
     server.user = null;
     checkSession();
@@ -1141,9 +1141,9 @@ describe("the way to connected apps from the library", () => {
     serve({ user: ada, connections: {} });
     render(HomeRoute, "/");
     checkSession();
-    await screen.findByRole("button", { name: "Sign out (Ada)" });
+    await screen.findByRole("button", { name: "Account menu (Ada)" });
 
-    expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(
+    expect(screen.getAllByRole("link", { name })[0]?.getAttribute("href")).toBe(
       "/settings/connections"
     );
   });

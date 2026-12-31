@@ -1,0 +1,1471 @@
+{
+  "element_01ad891f40a3ee109ce864990c2031ec": {
+    "kind": "element",
+    "parentId": "element_1ab329ffc437690f9ce86498d56631ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_087edb83ce6b11079ce8649867f631ec": {
+    "kind": "element",
+    "parentId": "element_2d1566f74c0b8a809ce86498508031ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "li",
+    "attributes": {
+      "class": "privacy-li"
+    },
+    "styles": {}
+  },
+  "element_0a6a3c59916c31cc9ce8649496f831ec": {
+    "kind": "element",
+    "parentId": "element_de56b5856c474b659ce8648ef10231ec",
+    "order": 10.0,
+    "namespace": "html",
+    "tag": "section",
+    "attributes": {
+      "class": "privacy-section"
+    },
+    "styles": {}
+  },
+  "element_0c45057f786da2d99ce86490dd6a31ec": {
+    "kind": "element",
+    "parentId": "element_a0aa8bf16a13ab5d9ce8648f6e1231ec",
+    "order": 10.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_0d0bd7fab941f20e9ce86496066c31ec": {
+    "kind": "element",
+    "parentId": "element_b395aaa8a1c7f0629ce86495a89431ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_113b0ecc1e14280b9ce864940a3e31ec": {
+    "kind": "element",
+    "parentId": "element_aebfa2db831d06609ce86493856031ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "li",
+    "attributes": {
+      "class": "privacy-li"
+    },
+    "styles": {}
+  },
+  "element_131657e3e11a6ed09ce8648fdb8031ec": {
+    "kind": "element",
+    "parentId": "element_755ded586654ee839ce8648fd3ae31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "code",
+    "attributes": {
+      "class": "privacy-code"
+    },
+    "styles": {}
+  },
+  "element_17c8090489088f2a9ce86492e90431ec": {
+    "kind": "element",
+    "parentId": "element_69ff80fd09beefad9ce86492e13231ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "export-text"
+    },
+    "styles": {}
+  },
+  "element_1ab329ffc437690f9ce86498d56631ec": {
+    "kind": "element",
+    "parentId": "element_de56b5856c474b659ce8648ef10231ec",
+    "order": 16.0,
+    "namespace": "html",
+    "tag": "section",
+    "attributes": {
+      "class": "privacy-section"
+    },
+    "styles": {}
+  },
+  "element_1be7a0166ed2b33f9ce8648f104631ec": {
+    "kind": "element",
+    "parentId": "element_7c2f3fccef0dc71a9ce8648f00a431ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "a",
+    "attributes": {
+      "class": "privacy-back-link"
+    },
+    "styles": {}
+  },
+  "element_23a2612e3f618f6f9ce86495e72631ec": {
+    "kind": "element",
+    "parentId": "element_e611765d3cdc6f059ce86495d78231ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "a",
+    "attributes": {
+      "class": "privacy-link"
+    },
+    "styles": {}
+  },
+  "element_259d4bc58663675c9ce86493661831ec": {
+    "kind": "element",
+    "parentId": "element_87c4c1ba06a9f71f9ce864935e4631ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "h2",
+    "attributes": {
+      "class": "privacy-h2"
+    },
+    "styles": {}
+  },
+  "element_2788ac9b696dbbc99ce8648f2f8a31ec": {
+    "kind": "element",
+    "parentId": "element_7c2f3fccef0dc71a9ce8648f00a431ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "h1",
+    "attributes": {
+      "class": "privacy-h1"
+    },
+    "styles": {}
+  },
+  "element_28986abcdd2f79799ce864994aaa31ec": {
+    "kind": "element",
+    "parentId": "element_8acfe0754255c17c9ce8649942d831ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "h2",
+    "attributes": {
+      "class": "privacy-h2"
+    },
+    "styles": {}
+  },
+  "element_2a73b352a42987269ce8649571dc31ec": {
+    "kind": "element",
+    "parentId": "element_0a6a3c59916c31cc9ce8649496f831ec",
+    "order": 16.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_2d1566f74c0b8a809ce86498508031ec": {
+    "kind": "element",
+    "parentId": "element_bd18ae7036e231cb9ce86497007e31ec",
+    "order": 10.0,
+    "namespace": "html",
+    "tag": "ul",
+    "attributes": {
+      "class": "privacy-ul"
+    },
+    "styles": {}
+  },
+  "element_309e337becf285589ce8648e8b7031ec": {
+    "kind": "element",
+    "parentId": "element_55345e80d809a5199cb771bfd36a31ec",
+    "order": 1024.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "privacy-screen-light",
+      "data-name": "Privacy Policy (Light)",
+      "data-scope_e4262d8755da79909ce8649ab22031ec": ""
+    },
+    "styles": {
+      "position": "absolute",
+      "left": "80px",
+      "top": "80px"
+    }
+  },
+  "element_31449df92dd0b9dd9ce86494be1231ec": {
+    "kind": "element",
+    "parentId": "element_0a6a3c59916c31cc9ce8649496f831ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_333fe69cf4d32d529ce86492259431ec": {
+    "kind": "element",
+    "parentId": "element_49d671c07af222039ce86491d76e31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_35e6b71a353439379ce86496d19631ec": {
+    "kind": "element",
+    "parentId": "element_b395aaa8a1c7f0629ce86495a89431ec",
+    "order": 10.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_3adcb8e8dbfb71319ce8649998da31ec": {
+    "kind": "element",
+    "parentId": "element_fd4b4c67d96e00b79ce86499893631ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "a",
+    "attributes": {
+      "class": "privacy-link"
+    },
+    "styles": {}
+  },
+  "element_3cb7818ea2fdf3969ce86495c7dc31ec": {
+    "kind": "element",
+    "parentId": "element_9eff1f47232648699ce86495c00a31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "strong",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_3ea2eaa405fff44b9ce864933efe31ec": {
+    "kind": "element",
+    "parentId": "element_f111ffd30b68e4319ce864932f5a31ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"
+    },
+    "styles": {}
+  },
+  "element_479223947c2ed5339ce86490682e31ec": {
+    "kind": "element",
+    "parentId": "element_d7856b1ee68f6ed69ce8648fcbdc31ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "li",
+    "attributes": {
+      "class": "privacy-li"
+    },
+    "styles": {}
+  },
+  "element_49d671c07af222039ce86491d76e31ec": {
+    "kind": "element",
+    "parentId": "element_de56b5856c474b659ce8648ef10231ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "section",
+    "attributes": {
+      "class": "privacy-section"
+    },
+    "styles": {}
+  },
+  "element_4a9cc24fbbd4ee409ce864960e4031ec": {
+    "kind": "element",
+    "parentId": "element_0d0bd7fab941f20e9ce86496066c31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "strong",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_4c882b6502d6a6cd9ce86493cbb231ec": {
+    "kind": "element",
+    "parentId": "element_aebfa2db831d06609ce86493856031ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "li",
+    "attributes": {
+      "class": "privacy-li"
+    },
+    "styles": {}
+  },
+  "element_4d3ef5e043c8f59a9ce864992b6431ec": {
+    "kind": "element",
+    "parentId": "element_1ab329ffc437690f9ce86498d56631ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_4e630c38e5d9231a9ce8648f75e431ec": {
+    "kind": "element",
+    "parentId": "element_a0aa8bf16a13ab5d9ce8648f6e1231ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "h2",
+    "attributes": {
+      "class": "privacy-h2"
+    },
+    "styles": {}
+  },
+  "element_516e2cf2209d480f9ce86495b06631ec": {
+    "kind": "element",
+    "parentId": "element_b395aaa8a1c7f0629ce86495a89431ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "h2",
+    "attributes": {
+      "class": "privacy-h2"
+    },
+    "styles": {}
+  },
+  "element_535975898b9f8bcc9ce86493007831ec": {
+    "kind": "element",
+    "parentId": "element_69ff80fd09beefad9ce86492e13231ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "export-btn"
+    },
+    "styles": {}
+  },
+  "element_540fc614c8f024999ce864987f6a31ec": {
+    "kind": "element",
+    "parentId": "element_2d1566f74c0b8a809ce86498508031ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "li",
+    "attributes": {
+      "class": "privacy-li"
+    },
+    "styles": {}
+  },
+  "element_583f7d66ae4525a69ce86494ecfc31ec": {
+    "kind": "element",
+    "parentId": "element_0a6a3c59916c31cc9ce8649496f831ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_5a2a463c714784c39ce864925c4e31ec": {
+    "kind": "element",
+    "parentId": "element_49d671c07af222039ce86491d76e31ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_5cd110bbb1b84e009ce86497102031ec": {
+    "kind": "element",
+    "parentId": "element_bd18ae7036e231cb9ce86497007e31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "h2",
+    "attributes": {
+      "class": "privacy-h2"
+    },
+    "styles": {}
+  },
+  "element_5ecc795118b92d8d9ce8649421b231ec": {
+    "kind": "element",
+    "parentId": "element_87c4c1ba06a9f71f9ce864935e4631ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_612eb65680f677869ce8649375bc31ec": {
+    "kind": "element",
+    "parentId": "element_87c4c1ba06a9f71f9ce864935e4631ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_63199f6c6bf883c39ce8648f4ece31ec": {
+    "kind": "element",
+    "parentId": "element_7c2f3fccef0dc71a9ce8648f00a431ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-effective"
+    },
+    "styles": {}
+  },
+  "element_65c069eba8eedee89ce86495335031ec": {
+    "kind": "element",
+    "parentId": "element_0a6a3c59916c31cc9ce8649496f831ec",
+    "order": 10.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_67bbb28173ea9f259ce86492836231ec": {
+    "kind": "element",
+    "parentId": "element_49d671c07af222039ce86491d76e31ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_69ff80fd09beefad9ce86492e13231ec": {
+    "kind": "element",
+    "parentId": "element_49d671c07af222039ce86491d76e31ec",
+    "order": 14.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "export-card",
+      "data-name": "Library Export"
+    },
+    "styles": {}
+  },
+  "element_70c0d161f7662c8c9ce86492353831ec": {
+    "kind": "element",
+    "parentId": "element_333fe69cf4d32d529ce86492259431ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "strong",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_7177a3ef345f25c99ce86496e90a31ec": {
+    "kind": "element",
+    "parentId": "element_b395aaa8a1c7f0629ce86495a89431ec",
+    "order": 12.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_74295501dfb478739ce864995a4e31ec": {
+    "kind": "element",
+    "parentId": "element_8acfe0754255c17c9ce8649942d831ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_755ded586654ee839ce8648fd3ae31ec": {
+    "kind": "element",
+    "parentId": "element_d7856b1ee68f6ed69ce8648fcbdc31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "li",
+    "attributes": {
+      "class": "privacy-li"
+    },
+    "styles": {}
+  },
+  "element_7604be27a6b2e8a89ce86495895031ec": {
+    "kind": "element",
+    "parentId": "element_0a6a3c59916c31cc9ce8649496f831ec",
+    "order": 18.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_7a33d5290402c3bd9ce8649346d231ec": {
+    "kind": "element",
+    "parentId": "element_535975898b9f8bcc9ce86493007831ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_7c2f3fccef0dc71a9ce8648f00a431ec": {
+    "kind": "element",
+    "parentId": "element_de56b5856c474b659ce8648ef10231ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "header",
+    "attributes": {
+      "class": "privacy-header"
+    },
+    "styles": {}
+  },
+  "element_7ed5884a2c65b43f9ce86494d58631ec": {
+    "kind": "element",
+    "parentId": "element_31449df92dd0b9dd9ce86494be1231ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "strong",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_87c4c1ba06a9f71f9ce864935e4631ec": {
+    "kind": "element",
+    "parentId": "element_de56b5856c474b659ce8648ef10231ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "section",
+    "attributes": {
+      "class": "privacy-section"
+    },
+    "styles": {}
+  },
+  "element_881917f61d7dd54f9ce86493e32631ec": {
+    "kind": "element",
+    "parentId": "element_aebfa2db831d06609ce86493856031ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "li",
+    "attributes": {
+      "class": "privacy-li"
+    },
+    "styles": {}
+  },
+  "element_8acfe0754255c17c9ce8649942d831ec": {
+    "kind": "element",
+    "parentId": "element_de56b5856c474b659ce8648ef10231ec",
+    "order": 18.0,
+    "namespace": "html",
+    "tag": "section",
+    "attributes": {
+      "class": "privacy-section"
+    },
+    "styles": {}
+  },
+  "element_8bf4788de474577c9ce8648f8d5831ec": {
+    "kind": "element",
+    "parentId": "element_a0aa8bf16a13ab5d9ce8648f6e1231ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_8e96122e8c5156769ce86492ba1c31ec": {
+    "kind": "element",
+    "parentId": "element_e0dda9e70c84c6499ce86492b24a31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "strong",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_90ea601a8a2278069ce864932f5c31ec": {
+    "kind": "element",
+    "parentId": "element_f111ffd30b68e4319ce864932f5a31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M12 15V3"
+    },
+    "styles": {}
+  },
+  "element_91913299cb1d5c039ce864989eae31ec": {
+    "kind": "element",
+    "parentId": "element_2d1566f74c0b8a809ce86498508031ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "li",
+    "attributes": {
+      "class": "privacy-li"
+    },
+    "styles": {}
+  },
+  "element_9862030cb0c4c6da9ce864980a2431ec": {
+    "kind": "element",
+    "parentId": "element_bd18ae7036e231cb9ce86497007e31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_9a5d64221bc2012f9ce86494392631ec": {
+    "kind": "element",
+    "parentId": "element_87c4c1ba06a9f71f9ce864935e4631ec",
+    "order": 10.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_9c484ef9e2cf51d49ce8649048e831ec": {
+    "kind": "element",
+    "parentId": "element_fe7fc4be6374edff9ce86490394631ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "code",
+    "attributes": {
+      "class": "privacy-code"
+    },
+    "styles": {}
+  },
+  "element_9eff1f47232648699ce86495c00a31ec": {
+    "kind": "element",
+    "parentId": "element_b395aaa8a1c7f0629ce86495a89431ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_a0aa8bf16a13ab5d9ce8648f6e1231ec": {
+    "kind": "element",
+    "parentId": "element_de56b5856c474b659ce8648ef10231ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "section",
+    "attributes": {
+      "class": "privacy-section"
+    },
+    "styles": {}
+  },
+  "element_a151547cab73de029ce8649542f431ec": {
+    "kind": "element",
+    "parentId": "element_0a6a3c59916c31cc9ce8649496f831ec",
+    "order": 12.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_a34cbd127271d3579ce864929ad631ec": {
+    "kind": "element",
+    "parentId": "element_49d671c07af222039ce86491d76e31ec",
+    "order": 10.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_a5f30f91b351aacc9ce86498313831ec": {
+    "kind": "element",
+    "parentId": "element_bd18ae7036e231cb9ce86497007e31ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_a7ee50b71a5731499ce8649448ca31ec": {
+    "kind": "element",
+    "parentId": "element_87c4c1ba06a9f71f9ce864935e4631ec",
+    "order": 12.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_a822a6e3103ab9099ce864949eca31ec": {
+    "kind": "element",
+    "parentId": "element_0a6a3c59916c31cc9ce8649496f831ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "h2",
+    "attributes": {
+      "class": "privacy-h2"
+    },
+    "styles": {}
+  },
+  "element_aebfa2db831d06609ce86493856031ec": {
+    "kind": "element",
+    "parentId": "element_87c4c1ba06a9f71f9ce864935e4631ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "ul",
+    "attributes": {
+      "class": "privacy-ul"
+    },
+    "styles": {}
+  },
+  "element_b1ba4192dec17c059ce8649971c231ec": {
+    "kind": "element",
+    "parentId": "element_8acfe0754255c17c9ce8649942d831ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_b395aaa8a1c7f0629ce86495a89431ec": {
+    "kind": "element",
+    "parentId": "element_de56b5856c474b659ce8648ef10231ec",
+    "order": 12.0,
+    "namespace": "html",
+    "tag": "section",
+    "attributes": {
+      "class": "privacy-section"
+    },
+    "styles": {}
+  },
+  "element_b88b9239478911ec9ce86498dd3831ec": {
+    "kind": "element",
+    "parentId": "element_1ab329ffc437690f9ce86498d56631ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "h2",
+    "attributes": {
+      "class": "privacy-h2"
+    },
+    "styles": {}
+  },
+  "element_bd18ae7036e231cb9ce86497007e31ec": {
+    "kind": "element",
+    "parentId": "element_de56b5856c474b659ce8648ef10231ec",
+    "order": 14.0,
+    "namespace": "html",
+    "tag": "section",
+    "attributes": {
+      "class": "privacy-section"
+    },
+    "styles": {}
+  },
+  "element_c0b41aea79d8b6e79ce86490c5f631ec": {
+    "kind": "element",
+    "parentId": "element_a0aa8bf16a13ab5d9ce8648f6e1231ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_c41c9e8a46160dee9ce86498f4ac31ec": {
+    "kind": "element",
+    "parentId": "element_1ab329ffc437690f9ce86498d56631ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_ccedef3ecfde02bd9ce86498585231ec": {
+    "kind": "element",
+    "parentId": "element_2d1566f74c0b8a809ce86498508031ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "li",
+    "attributes": {
+      "class": "privacy-li"
+    },
+    "styles": {}
+  },
+  "element_ced931d496dbb9c29ce8649477b431ec": {
+    "kind": "element",
+    "parentId": "element_87c4c1ba06a9f71f9ce864935e4631ec",
+    "order": 14.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_d5aa027b1f80c8519ce86493fa9a31ec": {
+    "kind": "element",
+    "parentId": "element_aebfa2db831d06609ce86493856031ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "li",
+    "attributes": {
+      "class": "privacy-li"
+    },
+    "styles": {}
+  },
+  "element_d7856b1ee68f6ed69ce8648fcbdc31ec": {
+    "kind": "element",
+    "parentId": "element_a0aa8bf16a13ab5d9ce8648f6e1231ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "ul",
+    "attributes": {
+      "class": "privacy-ul"
+    },
+    "styles": {}
+  },
+  "element_dc7b6cef854947889ce8649346d031ec": {
+    "kind": "element",
+    "parentId": "element_f111ffd30b68e4319ce864932f5a31ec",
+    "order": 3.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "m7 10 5 5 5-5"
+    },
+    "styles": {}
+  },
+  "element_dd223d6ac5aa51b59ce86498b62231ec": {
+    "kind": "element",
+    "parentId": "element_bd18ae7036e231cb9ce86497007e31ec",
+    "order": 12.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_de56b5856c474b659ce8648ef10231ec": {
+    "kind": "element",
+    "parentId": "element_309e337becf285589ce8648e8b7031ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "main",
+    "attributes": {
+      "class": "privacy-main"
+    },
+    "styles": {}
+  },
+  "element_e0dda9e70c84c6499ce86492b24a31ec": {
+    "kind": "element",
+    "parentId": "element_49d671c07af222039ce86491d76e31ec",
+    "order": 12.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_e1847a624dfeaa269ce8649840dc31ec": {
+    "kind": "element",
+    "parentId": "element_bd18ae7036e231cb9ce86497007e31ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_e37f433814f821a39ce86494586e31ec": {
+    "kind": "element",
+    "parentId": "element_a7ee50b71a5731499ce8649448ca31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "a",
+    "attributes": {
+      "class": "privacy-link"
+    },
+    "styles": {}
+  },
+  "element_e56aa5dffff955209ce86490700031ec": {
+    "kind": "element",
+    "parentId": "element_479223947c2ed5339ce86490682e31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "code",
+    "attributes": {
+      "class": "privacy-code"
+    },
+    "styles": {}
+  },
+  "element_e611765d3cdc6f059ce86495d78231ec": {
+    "kind": "element",
+    "parentId": "element_b395aaa8a1c7f0629ce86495a89431ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_eee240c1a584968c9ce86495623831ec": {
+    "kind": "element",
+    "parentId": "element_0a6a3c59916c31cc9ce8649496f831ec",
+    "order": 14.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_f111ffd30b68e4319ce864932f5a31ec": {
+    "kind": "element",
+    "parentId": "element_535975898b9f8bcc9ce86493007831ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "Download",
+      "data-icon-library": "lucide",
+      "data-icon-name": "Download",
+      "width": "24",
+      "height": "24",
+      "class": "export-icon"
+    },
+    "styles": {}
+  },
+  "element_f5b39174134fb9d39ce86494ae6e31ec": {
+    "kind": "element",
+    "parentId": "element_0a6a3c59916c31cc9ce8649496f831ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "privacy-p"
+    },
+    "styles": {}
+  },
+  "element_f7aefa0bfa4da9f09ce86491df4031ec": {
+    "kind": "element",
+    "parentId": "element_49d671c07af222039ce86491d76e31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "h2",
+    "attributes": {
+      "class": "privacy-h2"
+    },
+    "styles": {}
+  },
+  "element_fd4b4c67d96e00b79ce86499893631ec": {
+    "kind": "element",
+    "parentId": "element_de56b5856c474b659ce8648ef10231ec",
+    "order": 20.0,
+    "namespace": "html",
+    "tag": "footer",
+    "attributes": {
+      "class": "privacy-footer"
+    },
+    "styles": {}
+  },
+  "element_fe7fc4be6374edff9ce86490394631ec": {
+    "kind": "element",
+    "parentId": "element_d7856b1ee68f6ed69ce8648fcbdc31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "li",
+    "attributes": {
+      "class": "privacy-li"
+    },
+    "styles": {}
+  },
+  "text_00e738900043f6539ce864937d8e31ec": {
+    "kind": "text",
+    "parentId": "element_612eb65680f677869ce8649375bc31ec",
+    "order": 1.0,
+    "text": "An agent is a program such as Codex or Claude Code that you let read your library. It gets access only after you approve it, and you choose how much."
+  },
+  "text_02d201b7eb4e0b909ce8648f56a031ec": {
+    "kind": "text",
+    "parentId": "element_63199f6c6bf883c39ce8648f4ece31ec",
+    "order": 1.0,
+    "text": "Effective December 29, 2026"
+  },
+  "text_0398d2352ba45ef59ce864953b2231ec": {
+    "kind": "text",
+    "parentId": "element_65c069eba8eedee89ce86495335031ec",
+    "order": 1.0,
+    "text": "A preview saves the proposed changes, filter text, repository names and IDs and tag details in D1 for up to five minutes of use. Applying it, rejecting it after a change or revoking access erases it. Cleanup erases expired previews."
+  },
+  "text_057434c8f2a75f329ce864928b3431ec": {
+    "kind": "text",
+    "parentId": "element_67bbb28173ea9f259ce86492836231ec",
+    "order": 1.0,
+    "text": "After you unstar a repository or lose access, its details can stay visible until a complete sync marks it inactive. A failed or partial sync leaves previously visible entries in place."
+  },
+  "text_063a8556339f4e879ce86498219631ec": {
+    "kind": "text",
+    "parentId": "element_9862030cb0c4c6da9ce864980a2431ec",
+    "order": 1.0,
+    "text": "Better Auth uses a five-minute cookie to check the GitHub sign-in response and a signed, HTTP-only session cookie to keep you signed in. Sessions expire after seven days and can renew with activity after 24 hours."
+  },
+  "text_13e1df4b5f0ffc589ce8649969f031ec": {
+    "kind": "text",
+    "parentId": "element_74295501dfb478739ce864995a4e31ec",
+    "order": 1.0,
+    "text": "The maintainer checks standard Cloudflare Workers Free metrics for traffic, errors and resource use. Manual sync reports an outcome such as success or failure. Agent requests report only whether a limit refused them, and which one, or that a tool failed. Persistent Workers Logs are disabled."
+  },
+  "text_15dd206126086c6d9ce8649598f231ec": {
+    "kind": "text",
+    "parentId": "element_7604be27a6b2e8a89ce86495895031ec",
+    "order": 1.0,
+    "text": "To avoid repeating a change when an agent retries a request, D1 also keeps the request’s key, a fingerprint of its contents and its result, including tag names and whether private access was required. The same 30 days apply, and revoking the agent erases this copy immediately."
+  },
+  "text_180c5f7087dc7bba9ce864934ea431ec": {
+    "kind": "text",
+    "parentId": "element_7a33d5290402c3bd9ce8649346d231ec",
+    "order": 1.0,
+    "text": "Export library (JSON)"
+  },
+  "text_1cae7295af3035bc9ce86494dd5831ec": {
+    "kind": "text",
+    "parentId": "element_7ed5884a2c65b43f9ce86494d58631ec",
+    "order": 1.0,
+    "text": "Connected apps"
+  },
+  "text_1e995bab7630ac499ce864923d0a31ec": {
+    "kind": "text",
+    "parentId": "element_70c0d161f7662c8c9ce86492353831ec",
+    "order": 1.0,
+    "text": "Sync starred repos"
+  },
+  "text_1f402436b715a5969ce86496f0dc31ec": {
+    "kind": "text",
+    "parentId": "element_7177a3ef345f25c99ce86496e90a31ec",
+    "order": 1.0,
+    "text": "Deletion leaves your GitHub account, repositories, stars and OAuth authorization unchanged. To do both, delete your Hoshino account first, then revoke access on GitHub."
+  },
+  "text_22fb90a0fe0e02e29ce86490b65431ec": {
+    "kind": "text",
+    "parentId": "element_479223947c2ed5339ce86490682e31ec",
+    "order": 3.0,
+    "text": " grants broad read and write access to public and private repositories within your GitHub permissions. Hoshino uses it to include private stars. It does not fetch repository files, change stars or write to repositories."
+  },
+  "text_26441440c74389e99ce86498e50a31ec": {
+    "kind": "text",
+    "parentId": "element_b88b9239478911ec9ce86498dd3831ec",
+    "order": 1.0,
+    "text": "Public page analytics"
+  },
+  "text_29cce2d76739eee99ce8648fc40a31ec": {
+    "kind": "text",
+    "parentId": "element_8bf4788de474577c9ce8648f8d5831ec",
+    "order": 1.0,
+    "text": "Hoshino uses GitHub OAuth to identify you and access your starred repositories. Signing in requests all three permissions."
+  },
+  "text_2c6e94680f2bd6639ce86492c1ee31ec": {
+    "kind": "text",
+    "parentId": "element_8e96122e8c5156769ce86492ba1c31ec",
+    "order": 1.0,
+    "text": "Export library (JSON)"
+  },
+  "text_2f004f8d170d363d9ce86494681231ec": {
+    "kind": "text",
+    "parentId": "element_a7ee50b71a5731499ce8649448ca31ec",
+    "order": 3.0,
+    "text": " to refuse its next request. An agent also loses access after 90 days without use and when you delete your account."
+  },
+  "text_37d198319c3744ac9ce86493eaf831ec": {
+    "kind": "text",
+    "parentId": "element_881917f61d7dd54f9ce86493e32631ec",
+    "order": 1.0,
+    "text": "It can read the same details of your private repositories only if you allow that. Internal repositories and those with unknown visibility are never shared."
+  },
+  "text_3815ee6d9a98892c9ce8649440f831ec": {
+    "kind": "text",
+    "parentId": "element_9a5d64221bc2012f9ce86494392631ec",
+    "order": 1.0,
+    "text": "What an agent reads goes to its client and to the AI provider behind it. They can keep copies under their own terms. Hoshino cannot erase those copies when you revoke access or delete your account."
+  },
+  "text_3a0137037d99c9819ce8649050ba31ec": {
+    "kind": "text",
+    "parentId": "element_9c484ef9e2cf51d49ce8649048e831ec",
+    "order": 1.0,
+    "text": "user:email"
+  },
+  "text_3f69bb234ad7dc509ce86498a68031ec": {
+    "kind": "text",
+    "parentId": "element_91913299cb1d5c039ce864989eae31ec",
+    "order": 1.0,
+    "text": "Agent request counters, kept under internal account and connection IDs to enforce limits, last up to 24 hours. They say how much was read, not what."
+  },
+  "text_4105275d8dca466c9ce86492aa7831ec": {
+    "kind": "text",
+    "parentId": "element_a34cbd127271d3579ce864929ad631ec",
+    "order": 1.0,
+    "text": "D1 keeps inactive records until you delete your account. Your private tags and assignments also stay in D1 until you remove them or delete your account. If a repository returns, its tags reappear."
+  },
+  "text_43cbf1db322422099ce86498390a31ec": {
+    "kind": "text",
+    "parentId": "element_a5f30f91b351aacc9ce86498313831ec",
+    "order": 1.0,
+    "text": "AuthStorage, a Cloudflare Durable Object backed by SQLite, stores sessions with a copy of your profile, IP address and browser details when available."
+  },
+  "text_45a6dafe952da58e9ce86494586c31ec": {
+    "kind": "text",
+    "parentId": "element_a7ee50b71a5731499ce8649448ca31ec",
+    "order": 1.0,
+    "text": "Signing out does not disconnect an agent. Revoke it in "
+  },
+  "text_466dab7dda00612b9ce86499a87e31ec": {
+    "kind": "text",
+    "parentId": "element_fd4b4c67d96e00b79ce86499893631ec",
+    "order": 3.0,
+    "text": "."
+  },
+  "text_4f29de862ac91ac79ce86495529631ec": {
+    "kind": "text",
+    "parentId": "element_a151547cab73de029ce8649542f431ec",
+    "order": 1.0,
+    "text": "For a tag change that takes several batches, D1 saves the selected GitHub repository IDs, tag IDs and names, and the agent’s progress. Only that connection can resume the change, for 24 hours. Hoshino erases the selection when the last batch finishes or during cleanup after expiry. Revoking access erases it immediately."
+  },
+  "text_50a74274e3ba6de29ce86490317431ec": {
+    "kind": "text",
+    "parentId": "element_755ded586654ee839ce8648fd3ae31ec",
+    "order": 3.0,
+    "text": " lets Hoshino read your profile."
+  },
+  "text_57fb2f2a93f121e69ce86494a69c31ec": {
+    "kind": "text",
+    "parentId": "element_a822a6e3103ab9099ce864949eca31ec",
+    "order": 1.0,
+    "text": "Changes made by agents"
+  },
+  "text_5f72cbdc5994f8ba9ce86499816431ec": {
+    "kind": "text",
+    "parentId": "element_b1ba4192dec17c059ce8649971c231ec",
+    "order": 1.0,
+    "text": "Deleted data can remain in Cloudflare’s recovery history. D1 Time Travel covers the last 7 days. AuthStorage recovery covers the last 30 days. Hoshino keeps no additional backups."
+  },
+  "text_63d500d5c1e88e239ce86499044e31ec": {
+    "kind": "text",
+    "parentId": "element_c41c9e8a46160dee9ce86498f4ac31ec",
+    "order": 1.0,
+    "text": "Cloudflare Web Analytics is off by default. When enabled, it counts visits that start on the signed-out homepage with no query or fragment. We only measure visits with no referrer or a recognized public origin such as GitHub or Google. This helps us understand where visitors come from and how to improve load time."
+  },
+  "text_6aa651784e90893a9ce86498602431ec": {
+    "kind": "text",
+    "parentId": "element_ccedef3ecfde02bd9ce86498585231ec",
+    "order": 1.0,
+    "text": "The sign-in verification record is separate from the five-minute cookie and lasts up to 10 minutes."
+  },
+  "text_6c91ba1e1191b9ef9ce864948f2631ec": {
+    "kind": "text",
+    "parentId": "element_ced931d496dbb9c29ce8649477b431ec",
+    "order": 1.0,
+    "text": "D1 stores the client’s name and callback address, what you allowed, when you connected it and when it was last used, which can be up to 15 minutes behind. D1 keeps fingerprints of the agent’s tokens and an encrypted copy of each renewal response. The agent can retry a renewal for 30 seconds if the response is lost. Hourly cleanup erases the encrypted copy after that window, so it can stay stored longer if cleanup is delayed. Revoking removes the connection and its tokens. The client’s name and callback address can stay for up to a year, without a link to you, so the same client can connect again."
+  },
+  "text_6e8c8335f8933adc9ce86490d59831ec": {
+    "kind": "text",
+    "parentId": "element_c0b41aea79d8b6e79ce86490c5f631ec",
+    "order": 1.0,
+    "text": "Hoshino runs on Cloudflare Workers. Its D1 database stores your GitHub ID, name or username, avatar URL, email address and verification status. If your profile has no email, Better Auth uses your primary address or the first one GitHub returns."
+  },
+  "text_6f336db3398a8e499ce86495f6ca31ec": {
+    "kind": "text",
+    "parentId": "element_e611765d3cdc6f059ce86495d78231ec",
+    "order": 3.0,
+    "text": ". This invalidates the tokens for that GitHub account. It leaves their encrypted copies and your library in Hoshino. Existing sessions can still browse and export private details."
+  },
+  "text_736284829f5a506e9ce86494026c31ec": {
+    "kind": "text",
+    "parentId": "element_d5aa027b1f80c8519ce86493fa9a31ec",
+    "order": 1.0,
+    "text": "If you let it read tags, it sees every tag name in your library, including unused tags and tags you gave only to private repositories. A tag name can reveal personal information."
+  },
+  "text_78588c13bd06ef789ce86495cfb031ec": {
+    "kind": "text",
+    "parentId": "element_9eff1f47232648699ce86495c00a31ec",
+    "order": 3.0,
+    "text": " ends your current session. Your account, library, stored credentials and GitHub authorization remain."
+  },
+  "text_7cfaa7b4457ce5ca9ce86498c5c431ec": {
+    "kind": "text",
+    "parentId": "element_dd223d6ac5aa51b59ce86498b62231ec",
+    "order": 1.0,
+    "text": "When deletion starts, AuthStorage blocks new sessions for the old account for up to one minute. It keeps the internal account ID and a cutoff time for seven more days to reject old sessions. Expired entries are ignored and scheduled for removal."
+  },
+  "text_8137c54397b6a6309ce86494604031ec": {
+    "kind": "text",
+    "parentId": "element_e37f433814f821a39ce86494586e31ec",
+    "order": 1.0,
+    "text": "Connected apps"
+  },
+  "text_83232e197eb3e5bd9ce8649077d231ec": {
+    "kind": "text",
+    "parentId": "element_e56aa5dffff955209ce86490700031ec",
+    "order": 1.0,
+    "text": "repo"
+  },
+  "text_85e9f8e4bfabef729ce86495df5431ec": {
+    "kind": "text",
+    "parentId": "element_e611765d3cdc6f059ce86495d78231ec",
+    "order": 1.0,
+    "text": "To stop future GitHub access, revoke Hoshino in "
+  },
+  "text_8cbac90b255206c99ce864956a0a31ec": {
+    "kind": "text",
+    "parentId": "element_eee240c1a584968c9ce86495623831ec",
+    "order": 1.0,
+    "text": "When an agent deletes a tag with your approval, its record keeps the tag’s name and every repository that had it, including private and inactive ones, so that you can restore the tag. The same 30 days apply, and only you can see or restore it."
+  },
+  "text_8f5cfcadccb112b39ce8649848ae31ec": {
+    "kind": "text",
+    "parentId": "element_e1847a624dfeaa269ce8649840dc31ec",
+    "order": 1.0,
+    "text": "The following AuthStorage records can outlast account deletion until they expire."
+  },
+  "text_938c1bbf921a31809ce86494b64031ec": {
+    "kind": "text",
+    "parentId": "element_f5b39174134fb9d39ce86494ae6e31ec",
+    "order": 1.0,
+    "text": "This section applies only if you let an agent manage your tags."
+  },
+  "text_95677c557506cd059ce864921dc231ec": {
+    "kind": "text",
+    "parentId": "element_f7aefa0bfa4da9f09ce86491df4031ec",
+    "order": 1.0,
+    "text": "What stays in your library"
+  },
+  "text_962dced0ba7fbd929ce86496c1f431ec": {
+    "kind": "text",
+    "parentId": "element_0d0bd7fab941f20e9ce86496066c31ec",
+    "order": 3.0,
+    "text": " below your library and confirm in the same session within five minutes of signing in. If prompted, sign in again and confirm. Successful deletion ends all sessions and removes your profile, stored credentials, active and inactive repositories, tags and assignments from D1. It also removes agent connections, pending requests, previews, saved selections and every record of agent changes immediately. Signing in again starts an empty library."
+  },
+  "text_9b0436a15821f8a49ce86499910831ec": {
+    "kind": "text",
+    "parentId": "element_fd4b4c67d96e00b79ce86499893631ec",
+    "order": 1.0,
+    "text": "For privacy questions or help with your data, email "
+  },
+  "text_aa1d8f86fb3895a69ce86491bffc31ec": {
+    "kind": "text",
+    "parentId": "element_0c45057f786da2d99ce86490dd6a31ec",
+    "order": 1.0,
+    "text": "D1 also stores the permissions GitHub grants and token expiry dates when available. Better Auth encrypts your access token and any refresh token before storing them in D1 for server use."
+  },
+  "text_acc45804381e6a2b9ce864960e3e31ec": {
+    "kind": "text",
+    "parentId": "element_0d0bd7fab941f20e9ce86496066c31ec",
+    "order": 1.0,
+    "text": "To erase your data, choose "
+  },
+  "text_af6673a6c07561b59ce864991bc231ec": {
+    "kind": "text",
+    "parentId": "element_01ad891f40a3ee109ce864990c2031ec",
+    "order": 1.0,
+    "text": "Cloudflare receives the public URL, referring origin if available, a random page load ID, browser and device details, and performance measurements. These can include memory use, public element selectors and resource URLs, even when you leave the page. Cloudflare uses no analytics cookies and says it discards the IP address received with the analytics request. It keeps unsampled data for seven days and makes reports available for six months."
+  },
+  "text_b0f3f71799e2ac709ce8649419e031ec": {
+    "kind": "text",
+    "parentId": "element_113b0ecc1e14280b9ce864940a3e31ec",
+    "order": 1.0,
+    "text": "An agent never receives your email address, GitHub credentials, inactive repositories or library export."
+  },
+  "text_b2eed82d60eff19d9ce8649021d231ec": {
+    "kind": "text",
+    "parentId": "element_131657e3e11a6ed09ce8648fdb8031ec",
+    "order": 1.0,
+    "text": "read:user"
+  },
+  "text_b580f34e08c5032f9ce86492f8a631ec": {
+    "kind": "text",
+    "parentId": "element_17c8090489088f2a9ce86492e90431ec",
+    "order": 1.0,
+    "text": "The full library may include private repository details and your tags, even when filters hide them. Keep the file private."
+  },
+  "text_b6375dcd493da55c9ce86498779831ec": {
+    "kind": "text",
+    "parentId": "element_087edb83ce6b11079ce8649867f631ec",
+    "order": 1.0,
+    "text": "Authentication rate limit counters expire after 10 or 60 seconds, depending on the endpoint."
+  },
+  "text_b9b02a51e9983bbc9ce8648f181831ec": {
+    "kind": "text",
+    "parentId": "element_1be7a0166ed2b33f9ce8648f104631ec",
+    "order": 1.0,
+    "text": "Back to Hoshino"
+  },
+  "text_ba66f4df2e8ea1919ce86494ecfa31ec": {
+    "kind": "text",
+    "parentId": "element_31449df92dd0b9dd9ce86494be1231ec",
+    "order": 3.0,
+    "text": ". The record includes the agent’s name, when you connected it, what it changed, the names of the affected tags, which repositories gained or lost them, which had a tag when it was renamed, and when the change was made or undone. Only you can see it."
+  },
+  "text_bc51ddf2f18d080e9ce864924cac31ec": {
+    "kind": "text",
+    "parentId": "element_333fe69cf4d32d529ce86492259431ec",
+    "order": 3.0,
+    "text": ". Signing in never starts a sync. GitHub and organization rules can limit which repositories appear."
+  },
+  "text_c17aeb69be3f0b749ce86495e72831ec": {
+    "kind": "text",
+    "parentId": "element_23a2612e3f618f6f9ce86495e72631ec",
+    "order": 1.0,
+    "text": "GitHub’s authorized OAuth apps"
+  },
+  "text_c355cc0f013ce7599ce864936dea31ec": {
+    "kind": "text",
+    "parentId": "element_259d4bc58663675c9ce86493661831ec",
+    "order": 1.0,
+    "text": "Agents you connect"
+  },
+  "text_c5411522e83333e69ce8648f375c31ec": {
+    "kind": "text",
+    "parentId": "element_2788ac9b696dbbc99ce8648f2f8a31ec",
+    "order": 1.0,
+    "text": "Privacy policy"
+  },
+  "text_c7f7e7a029135e8b9ce864952b7e31ec": {
+    "kind": "text",
+    "parentId": "element_583f7d66ae4525a69ce86494ecfc31ec",
+    "order": 1.0,
+    "text": "You can use each record for 30 days from the change, even if you revoke the agent’s access. During that time the record keeps the name of a tag you have since renamed, deleted or undone. After 30 days Hoshino stops showing and using the record. Hourly cleanup runs even when agent access is paused. It erases expired data in batches, so records can stay stored a while longer."
+  },
+  "text_c84c359c27e76f439ce86495894e31ec": {
+    "kind": "text",
+    "parentId": "element_2a73b352a42987269ce8649571dc31ec",
+    "order": 1.0,
+    "text": "When an agent asks to rename or delete a tag, D1 keeps the request with the tag’s name, any new name and your answer. It keeps the list of affected repositories until you answer, an assignment changes or cleanup runs after the 15-minute deadline. The agent never receives the list. The same 30 days apply, and revoking the agent erases its requests immediately."
+  },
+  "text_ca271eb38ee462689ce86492d19031ec": {
+    "kind": "text",
+    "parentId": "element_e0dda9e70c84c6499ce86492b24a31ec",
+    "order": 3.0,
+    "text": " includes private and inactive records, tags and assignments regardless of filters. Keep downloads private. Deleting your account cannot erase those copies."
+  },
+  "text_d1086f2677ada0b79ce86492353631ec": {
+    "kind": "text",
+    "parentId": "element_333fe69cf4d32d529ce86492259431ec",
+    "order": 1.0,
+    "text": "Hoshino fetches stars from GitHub only when you choose "
+  },
+  "text_d3bf39a5b482b1049ce86496d96831ec": {
+    "kind": "text",
+    "parentId": "element_35e6b71a353439379ce86496d19631ec",
+    "order": 1.0,
+    "text": "If Hoshino can’t confirm deletion, your data may remain. You may need to sign in again to check your account and retry deletion."
+  },
+  "text_d650ecc65ce2f1669ce86499527c31ec": {
+    "kind": "text",
+    "parentId": "element_28986abcdd2f79799ce864994aaa31ec",
+    "order": 1.0,
+    "text": "Monitoring and recovery"
+  },
+  "text_d89521325b4ef90e9ce86499a0ac31ec": {
+    "kind": "text",
+    "parentId": "element_3adcb8e8dbfb71319ce8649998da31ec",
+    "order": 1.0,
+    "text": "fellipeutaka@gmail.com"
+  },
+  "text_d9d9b94afd5445c69ce86490605c31ec": {
+    "kind": "text",
+    "parentId": "element_fe7fc4be6374edff9ce86490394631ec",
+    "order": 3.0,
+    "text": " lets it read your email addresses, including private ones."
+  },
+  "text_da800bc8224b6f7b9ce86495c7de31ec": {
+    "kind": "text",
+    "parentId": "element_3cb7818ea2fdf3969ce86495c7dc31ec",
+    "order": 1.0,
+    "text": "Sign out"
+  },
+  "text_df1d0600acaf04329ce86494cdb431ec": {
+    "kind": "text",
+    "parentId": "element_31449df92dd0b9dd9ce86494be1231ec",
+    "order": 1.0,
+    "text": "D1 keeps a record of each change an agent makes so you can review and undo it in "
+  },
+  "text_e85544893aa124f59ce864968b4231ec": {
+    "kind": "text",
+    "parentId": "element_4a9cc24fbbd4ee409ce864960e4031ec",
+    "order": 1.0,
+    "text": "Delete account"
+  },
+  "text_ea40adac9da055329ce86493db5431ec": {
+    "kind": "text",
+    "parentId": "element_4c882b6502d6a6cd9ce86493cbb231ec",
+    "order": 1.0,
+    "text": "Every connected agent can read the public repositories in your library: their names, descriptions, links, languages, attributes, star counts and dates, including when you starred them."
+  },
+  "text_ec3bf64264aeab679ce8648f7db631ec": {
+    "kind": "text",
+    "parentId": "element_4e630c38e5d9231a9ce8648f75e431ec",
+    "order": 1.0,
+    "text": "What GitHub shares at sign-in"
+  },
+  "text_ecf77e2bc282797f9ce864993b0631ec": {
+    "kind": "text",
+    "parentId": "element_4d3ef5e043c8f59a9ce864992b6431ec",
+    "order": 1.0,
+    "text": "We exclude sign-in callbacks and your library. Your account ID, searches, repository names, tags and private URLs stay out of these reports. Blocking analytics does not affect sign-in or your library."
+  },
+  "text_f3d8485e484ad07e9ce864988f0c31ec": {
+    "kind": "text",
+    "parentId": "element_540fc614c8f024999ce864987f6a31ec",
+    "order": 1.0,
+    "text": "The per-user sync cooldown lasts 60 seconds by default and can be configured for up to 24 hours."
+  },
+  "text_f9e2c847f0101ce09ce8649273c031ec": {
+    "kind": "text",
+    "parentId": "element_5a2a463c714784c39ce864925c4e31ec",
+    "order": 1.0,
+    "text": "D1 stores public and private repository metadata for search and filtering, including IDs, owners, names, descriptions, links, languages, visibility, repository attributes, star counts, creation dates and when you starred and synced each repository. It also keeps the time and result of your latest sync and the time of your last complete sync until you delete your account. Hoshino also asks GitHub about sponsorship eligibility. Your browser requests owner avatars directly from GitHub when you use the owner filter."
+  },
+  "text_faa99ac53175b3259ce86497fa8231ec": {
+    "kind": "text",
+    "parentId": "element_5cd110bbb1b84e009ce86497102031ec",
+    "order": 1.0,
+    "text": "Cookies and session data"
+  },
+  "text_fc84e398987789429ce86494315431ec": {
+    "kind": "text",
+    "parentId": "element_5ecc795118b92d8d9ce8649421b231ec",
+    "order": 1.0,
+    "text": "Agents read your last sync and cannot start one. Whether a repository is public or private comes from that sync too, and may have changed on GitHub since. Sync again before you share or after you change a repository’s visibility."
+  },
+  "text_ff26953da068c04c9ce86495b83831ec": {
+    "kind": "text",
+    "parentId": "element_516e2cf2209d480f9ce86495b06631ec",
+    "order": 1.0,
+    "text": "Sign out, revoke access or delete your account"
+  }
+}

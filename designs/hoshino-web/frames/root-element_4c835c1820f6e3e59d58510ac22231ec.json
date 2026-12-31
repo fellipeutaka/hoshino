@@ -1,0 +1,3469 @@
+{
+  "element_00ad90be076f10679e2d0f8b631631ec": {
+    "kind": "element",
+    "parentId": "element_0c0bffd91f0301fd9e2d0f8a499231ec",
+    "order": 10.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "spec-label"
+    },
+    "styles": {
+      "margin-top": "8px"
+    }
+  },
+  "element_01d229166107de979e2d0f86fcf631ec": {
+    "kind": "element",
+    "parentId": "element_b8b0307c6e5996f39e2d0f86ed4e31ec",
+    "order": 4.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M3 6h18"
+    },
+    "styles": {}
+  },
+  "element_0298fb90a06d72449e2d0f898de831ec": {
+    "kind": "element",
+    "parentId": "element_64c071ca2f9bca779e2d0f89861631ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-12"
+    },
+    "styles": {}
+  },
+  "element_03cd70680a0667ac9e2d0f851ff831ec": {
+    "kind": "element",
+    "parentId": "element_65f489a189bbe42f9e2d0f85182631ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "field-label-xs"
+    },
+    "styles": {}
+  },
+  "element_0473c2eb496afc719e2d0f87c85a31ec": {
+    "kind": "element",
+    "parentId": "element_66bb582cc89d705c9e2d0f87c85831ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-14"
+    },
+    "styles": {}
+  },
+  "element_053aad75884b1c569e2d0f8abedc31ec": {
+    "kind": "element",
+    "parentId": "element_67622aaf17869c099e2d0f8ab70a31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-16 item-icon"
+    },
+    "styles": {}
+  },
+  "element_05b85b42b3021df99e2d0f831bea31ec": {
+    "kind": "element",
+    "parentId": "element_67efd08432b985cc9e2d0f83047831ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "RefreshCw",
+      "data-icon-library": "lucide",
+      "data-icon-name": "RefreshCw",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "14px",
+      "height": "14px"
+    }
+  },
+  "element_0715f4483149ee2b9e2d0f88f17e31ec": {
+    "kind": "element",
+    "parentId": "element_995d0d81b0876e0e9e2d0f88e9ac31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "meta-inline"
+    },
+    "styles": {}
+  },
+  "element_08a37bf9e83f4c1e9e2d0f86780c31ec": {
+    "kind": "element",
+    "parentId": "element_a427af9473301b0b9e2d0f8658be31ec",
+    "order": 3.0,
+    "namespace": "html",
+    "tag": "button",
+    "attributes": {
+      "class": "btn btn-outline-sm",
+      "type": "button"
+    },
+    "styles": {}
+  },
+  "element_0969ca043725107b9e2d0f8937de31ec": {
+    "kind": "element",
+    "parentId": "element_cdd8d9f73588e1719e2d0f89283a31ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "circle",
+    "attributes": {
+      "cx": "8",
+      "cy": "8",
+      "r": "2",
+      "fill": "#EA580C"
+    },
+    "styles": {}
+  },
+  "element_0a109487760350809e2d0f8bff8031ec": {
+    "kind": "element",
+    "parentId": "element_6c581238f5b9dcab9e2d0f8bff7e31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "h3",
+    "attributes": {
+      "class": "dialog-title"
+    },
+    "styles": {}
+  },
+  "element_0b452d5ed02342009e2d0f8789c031ec": {
+    "kind": "element",
+    "parentId": "element_cfb420c9de8856ce9e2d0f8781ec31ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M14 11v6"
+    },
+    "styles": {}
+  },
+  "element_0c0bffd91f0301fd9e2d0f8a499231ec": {
+    "kind": "element",
+    "parentId": "element_6e3375129ebe89f09e2d0f8a41c031ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "spec-col"
+    },
+    "styles": {}
+  },
+  "element_0d3077b179229f7d9e2d0f85f31231ec": {
+    "kind": "element",
+    "parentId": "element_6f678deaf85710409e2d0f85dba031ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "Save",
+      "data-icon-library": "lucide",
+      "data-icon-name": "Save",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "14px",
+      "height": "14px"
+    }
+  },
+  "element_0f2b5e8b221e2df29e2d0f83a8b431ec": {
+    "kind": "element",
+    "parentId": "element_25c1ebbfafc191e39e2d0f83990e31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "input-box"
+    },
+    "styles": {}
+  },
+  "element_0fe6c633b80177529e2d0f885cf431ec": {
+    "kind": "element",
+    "parentId": "element_249d53e04621e3239e2d0f884d4e31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "sort-select"
+    },
+    "styles": {}
+  },
+  "element_103b14efbddd0aa29e2d0f88d23431ec": {
+    "kind": "element",
+    "parentId": "element_726292213d0a894d9e2d0f88d23231ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "a",
+    "attributes": {
+      "class": "repo-name",
+      "href": "#"
+    },
+    "styles": {}
+  },
+  "element_116fad4727f299ba9e2d0f83f6e431ec": {
+    "kind": "element",
+    "parentId": "element_73972af8a72921bd9e2d0f83ef1231ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "field-label"
+    },
+    "styles": {}
+  },
+  "element_12167fc266dbecb79e2d0f87241631ec": {
+    "kind": "element",
+    "parentId": "element_eb3b9c61e36743069e2d0f870c9c31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "tag-count-pill"
+    },
+    "styles": {}
+  },
+  "element_12e1e76afd3bd5579e2d0f8b99d631ec": {
+    "kind": "element",
+    "parentId": "element_73297cac7c7659229e2d0f8b99d431ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "toast-title"
+    },
+    "styles": {}
+  },
+  "element_135af799c0f22c0f9e2d0f81faa631ec": {
+    "kind": "element",
+    "parentId": "element_4c835c1820f6e3e59d58510ac22231ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "container"
+    },
+    "styles": {}
+  },
+  "element_140146240fd567c49e2d0f855e8831ec": {
+    "kind": "element",
+    "parentId": "element_7648dc5d8f0fe7b79e2d0f8556b631ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M5 12h14"
+    },
+    "styles": {}
+  },
+  "element_14dcce4ca63969949e2d0f89e3e831ec": {
+    "kind": "element",
+    "parentId": "element_7504478625778d3f9e2d0f89d44631ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "ChevronDown",
+      "data-icon-library": "lucide",
+      "data-icon-name": "ChevronDown",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "16px",
+      "height": "16px"
+    }
+  },
+  "element_16c810a74f3efab19e2d0f880eba31ec": {
+    "kind": "element",
+    "parentId": "element_68ffaed8ce717f1c9e2d0f87ff1831ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "Trash2",
+      "data-icon-library": "lucide",
+      "data-icon-name": "Trash2",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "14px",
+      "height": "14px"
+    }
+  },
+  "element_177ee3218e275a6e9e2d0f8afd6c31ec": {
+    "kind": "element",
+    "parentId": "element_2c150cd60bc7997f9e2d0f8aedc631ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "item-desc"
+    },
+    "styles": {}
+  },
+  "element_17fca97ea8d6d9119e2d0f835a7a31ec": {
+    "kind": "element",
+    "parentId": "element_682426b0280d41e49e2d0f8352a831ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "section-title-group"
+    },
+    "styles": {}
+  },
+  "element_1830ff2aaeaa85e19e2d0f83913a31ec": {
+    "kind": "element",
+    "parentId": "element_ca6bbce9b743d9d79e2d0f834ad631ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "filter-card"
+    },
+    "styles": {}
+  },
+  "element_19b331dd83f39d1e9e2d0f8b43cc31ec": {
+    "kind": "element",
+    "parentId": "element_530fefb68fb25a089e2d0f8b0d1031ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "item-content"
+    },
+    "styles": {}
+  },
+  "element_1ae749b5ed931ed69e2d0f86d5dc31ec": {
+    "kind": "element",
+    "parentId": "element_7b2ec7ef6cc682e19e2d0f86d5da31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-14"
+    },
+    "styles": {}
+  },
+  "element_1bae18302cf1ed7b9e2d0f896e9e31ec": {
+    "kind": "element",
+    "parentId": "element_7dd59669ac2e6d7e9e2d0f8966cc31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "assigned-label"
+    },
+    "styles": {}
+  },
+  "element_1d99630ad5f773089e2d0f87a91031ec": {
+    "kind": "element",
+    "parentId": "element_7fc0f94c5529f7139e2d0f87a90e31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_1e4fcd9514dcc5e59e2d0f8a882231ec": {
+    "kind": "element",
+    "parentId": "element_70774bce940a55089e2d0f8a805031ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "item-title"
+    },
+    "styles": {}
+  },
+  "element_1ecdfbe23f8fa1d09e2d0f82ed0031ec": {
+    "kind": "element",
+    "parentId": "element_33640496bdaeddc19e2d0f82dd5a31ec",
+    "order": 3.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"
+    },
+    "styles": {}
+  },
+  "element_1f744a6d7ef7222d9e2d0f86397231ec": {
+    "kind": "element",
+    "parentId": "element_71bbc3a6fe2b5a109e2d0f8631a031ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M10 11v6"
+    },
+    "styles": {}
+  },
+  "element_212036dac7da8e899e2d0f827f8a31ec": {
+    "kind": "element",
+    "parentId": "element_83574c1c47100e4c9e2d0f8277b831ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "a",
+    "attributes": {
+      "class": "btn btn-link",
+      "href": "#"
+    },
+    "styles": {}
+  },
+  "element_21fbbe035dc2eea19e2d0f876a7a31ec": {
+    "kind": "element",
+    "parentId": "element_82233444dd756f349e2d0f8762a831ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-14"
+    },
+    "styles": {}
+  },
+  "element_22a2088d9d2269f69e2d0f8a321c31ec": {
+    "kind": "element",
+    "parentId": "element_475895b21ac3d1ef9e2d0f8a1aa631ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "h2",
+    "attributes": {
+      "class": "section-heading"
+    },
+    "styles": {}
+  },
+  "element_249d53e04621e3239e2d0f884d4e31ec": {
+    "kind": "element",
+    "parentId": "element_7933fc94c3c27eb49e2d0f883da831ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "sort-wrap"
+    },
+    "styles": {}
+  },
+  "element_25c1ebbfafc191e39e2d0f83990e31ec": {
+    "kind": "element",
+    "parentId": "element_860961f12f7409f69e2d0f83913c31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "field"
+    },
+    "styles": {}
+  },
+  "element_2688ba3aef261ae89e2d0f86ed5031ec": {
+    "kind": "element",
+    "parentId": "element_b8b0307c6e5996f39e2d0f86ed4e31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M10 11v6"
+    },
+    "styles": {}
+  },
+  "element_273f05452e0ecd759e2d0f897e4231ec": {
+    "kind": "element",
+    "parentId": "element_7dd59669ac2e6d7e9e2d0f8966cc31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "assigned-chip"
+    },
+    "styles": {}
+  },
+  "element_28cc88f6e4fa48b89e2d0f87147031ec": {
+    "kind": "element",
+    "parentId": "element_8af40628642dc4d39e2d0f87146e31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "input-box"
+    },
+    "styles": {}
+  },
+  "element_29735b7123da8d359e2d0f89c4a231ec": {
+    "kind": "element",
+    "parentId": "element_8bbad0aaa3170da89e2d0f89bcd031ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_2aa7d3c88dfafb259e2d0f853f4231ec": {
+    "kind": "element",
+    "parentId": "element_c63c07db08ed74029e2d0f85105431ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "button",
+    "attributes": {
+      "class": "btn btn-outline-sm",
+      "type": "button"
+    },
+    "styles": {}
+  },
+  "element_2c150cd60bc7997f9e2d0f8aedc631ec": {
+    "kind": "element",
+    "parentId": "element_67622aaf17869c099e2d0f8ab70a31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "item-content"
+    },
+    "styles": {}
+  },
+  "element_2e005728b4c669649e2d0f89206831ec": {
+    "kind": "element",
+    "parentId": "element_995d0d81b0876e0e9e2d0f88e9ac31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "meta-inline"
+    },
+    "styles": {}
+  },
+  "element_31893dbc14b267149e2d0f84e16831ec": {
+    "kind": "element",
+    "parentId": "element_f5f8312f13196b529e2d0f84d99431ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "m6 6 12 12"
+    },
+    "styles": {}
+  },
+  "element_323f8c3f5396e2b19e2d0f87a13a31ec": {
+    "kind": "element",
+    "parentId": "element_ff6b35778235df5b9e2d0f85a4de31ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "tag-row-form"
+    },
+    "styles": {}
+  },
+  "element_33640496bdaeddc19e2d0f82dd5a31ec": {
+    "kind": "element",
+    "parentId": "element_95ab82c83ce44c749e2d0f82b64831ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "LogOut",
+      "data-icon-library": "lucide",
+      "data-icon-name": "LogOut",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "14px",
+      "height": "14px"
+    }
+  },
+  "element_342ad711fc965e8e9e2d0f861a2c31ec": {
+    "kind": "element",
+    "parentId": "element_9d23bf3e02835f189e2d0f85acb031ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "button",
+    "attributes": {
+      "class": "btn btn-destructive-sm",
+      "type": "button"
+    },
+    "styles": {}
+  },
+  "element_34e65eb992ff59d69e2d0f8a787c31ec": {
+    "kind": "element",
+    "parentId": "element_952dd4f3122ae9e99e2d0f8a610a31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "LoaderCircle",
+      "data-icon-library": "lucide",
+      "data-icon-name": "LoaderCircle",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "16px",
+      "height": "16px"
+    }
+  },
+  "element_36063e6ba595d21b9e2d0f83d79e31ec": {
+    "kind": "element",
+    "parentId": "element_0f2b5e8b221e2df29e2d0f83a8b431ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "input-placeholder"
+    },
+    "styles": {}
+  },
+  "element_36d1a19c3bfd8d2b9e2d0f88babe31ec": {
+    "kind": "element",
+    "parentId": "element_97193fd5bb2b11469e2d0f88babc31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "m6 9 6 6 6-6"
+    },
+    "styles": {}
+  },
+  "element_3798701f7adb59589e2d0f8b8a3031ec": {
+    "kind": "element",
+    "parentId": "element_89cf8e50fa11d09b9e2d0f8b825e31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "circle",
+    "attributes": {
+      "cx": "12",
+      "cy": "12",
+      "r": "10"
+    },
+    "styles": {}
+  },
+  "element_385a0c279b6609db9e2d0f840e5e31ec": {
+    "kind": "element",
+    "parentId": "element_5ef099d41909952c9e2d0f83feb831ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-16 muted-icon"
+    },
+    "styles": {}
+  },
+  "element_3900dea2da4e88d09e2d0f87530031ec": {
+    "kind": "element",
+    "parentId": "element_9b4854e4598100839e2d0f874b2e31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"
+    },
+    "styles": {}
+  },
+  "element_39dc46cb70b71a309e2d0f8bc8c031ec": {
+    "kind": "element",
+    "parentId": "element_9a03dc0cffed961b9e2d0f8bb91e31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "X",
+      "data-icon-library": "lucide",
+      "data-icon-name": "X",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "16px",
+      "height": "16px"
+    }
+  },
+  "element_3a35577a446632809e2d0f8250a031ec": {
+    "kind": "element",
+    "parentId": "element_9c7cecb3c39dc6cb9e2d0f8240fe31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "fill": "#171717",
+      "fill-rule": "evenodd",
+      "d": "M21 0C23 8 24 9 32 11C24 13 23 14 21 22C19 14 18 13 10 11C18 9 19 8 21 0Z M12 14L15 15.5L16.5 18.5L3 31H0V27.5Z M6 13L9 14L0 22V19Z M17 21L18 24L12 31H8Z"
+    },
+    "styles": {}
+  },
+  "element_3bb7a92d19b6c1d59e2d0f8a0b0231ec": {
+    "kind": "element",
+    "parentId": "element_135af799c0f22c0f9e2d0f81faa631ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "spec-divider"
+    },
+    "styles": {}
+  },
+  "element_3cfc2184834e9f559e2d0f85b48231ec": {
+    "kind": "element",
+    "parentId": "element_9d23bf3e02835f189e2d0f85acb031ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "tag-input-wrap"
+    },
+    "styles": {}
+  },
+  "element_3da2f007c2b27a029e2d0f88263431ec": {
+    "kind": "element",
+    "parentId": "element_16c810a74f3efab19e2d0f880eba31ec",
+    "order": 5.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
+    },
+    "styles": {}
+  },
+  "element_3e6942820193de979e2d0f8b2c5631ec": {
+    "kind": "element",
+    "parentId": "element_9090d83b80c95e6a9e2d0f8b248431ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "circle",
+    "attributes": {
+      "cx": "12",
+      "cy": "12",
+      "r": "10"
+    },
+    "styles": {}
+  },
+  "element_3ed708df2c4a15ea9e2d0f8379c431ec": {
+    "kind": "element",
+    "parentId": "element_682426b0280d41e49e2d0f8352a831ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "sync-status"
+    },
+    "styles": {}
+  },
+  "element_3f9ddb5a6bb392c79e2d0f86c63631ec": {
+    "kind": "element",
+    "parentId": "element_5434640ee95248609e2d0f868f8031ec",
+    "order": 3.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M7 3v4a1 1 0 0 0 1 1h7"
+    },
+    "styles": {}
+  },
+  "element_4004cf784afdf4bb9e2d0f87e79e31ec": {
+    "kind": "element",
+    "parentId": "element_a24c44b1ca30643e9e2d0f87dfcc31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"
+    },
+    "styles": {}
+  },
+  "element_414947d7b4991a039e2d0f832b8e31ec": {
+    "kind": "element",
+    "parentId": "element_05b85b42b3021df99e2d0f831bea31ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M21 3v5h-5"
+    },
+    "styles": {}
+  },
+  "element_42cb99fa89e605409e2d0f8ade2031ec": {
+    "kind": "element",
+    "parentId": "element_a4f3173c091d85739e2d0f8ad64e31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "circle",
+    "attributes": {
+      "cx": "12",
+      "cy": "12",
+      "r": "10"
+    },
+    "styles": {}
+  },
+  "element_43f01652f3fe97709e2d0f8658c031ec": {
+    "kind": "element",
+    "parentId": "element_a427af9473301b0b9e2d0f8658be31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "tag-input-wrap"
+    },
+    "styles": {}
+  },
+  "element_44a6e0dd32e6c16d9e2d0f8908f231ec": {
+    "kind": "element",
+    "parentId": "element_a6ee7e16b21c4ea89e2d0f88f95031ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "Star",
+      "data-icon-library": "lucide",
+      "data-icon-name": "Star",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "14px",
+      "height": "14px"
+    }
+  },
+  "element_456db35871c21aba9e2d0f8bd86431ec": {
+    "kind": "element",
+    "parentId": "element_39dc46cb70b71a309e2d0f8bc8c031ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "m6 6 12 12"
+    },
+    "styles": {}
+  },
+  "element_45eb78b49cfd20259e2d0f842da231ec": {
+    "kind": "element",
+    "parentId": "element_a612f6ee1c339c509e2d0f842da031ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "m6 9 6 6 6-6"
+    },
+    "styles": {}
+  },
+  "element_4691cb37dbe193329e2d0f875ad431ec": {
+    "kind": "element",
+    "parentId": "element_9b4854e4598100839e2d0f874b2e31ec",
+    "order": 3.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M7 3v4a1 1 0 0 0 1 1h7"
+    },
+    "styles": {}
+  },
+  "element_475895b21ac3d1ef9e2d0f8a1aa631ec": {
+    "kind": "element",
+    "parentId": "element_d98013eb9a7849829e2d0f8a12d431ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "spec-header"
+    },
+    "styles": {}
+  },
+  "element_47c6438f45fd2e129e2d0f82681431ec": {
+    "kind": "element",
+    "parentId": "element_50ebe02ec20730f19e2d0f8221ba31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "brand-subtitle"
+    },
+    "styles": {}
+  },
+  "element_48d619e3d1b64ec29e2d0f87919431ec": {
+    "kind": "element",
+    "parentId": "element_cfb420c9de8856ce9e2d0f8781ec31ec",
+    "order": 4.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M3 6h18"
+    },
+    "styles": {}
+  },
+  "element_4ac160c67ab7df779e2d0f8602b631ec": {
+    "kind": "element",
+    "parentId": "element_0d3077b179229f7d9e2d0f85f31231ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"
+    },
+    "styles": {}
+  },
+  "element_4c3e9dc3f8fae4799e2d0f8b6aea31ec": {
+    "kind": "element",
+    "parentId": "element_0c0bffd91f0301fd9e2d0f8a499231ec",
+    "order": 12.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "toast-card"
+    },
+    "styles": {}
+  },
+  "element_4c835c1820f6e3e59d58510ac22231ec": {
+    "kind": "element",
+    "parentId": "element_a52786065305ceec9cb76864803831ec",
+    "order": 3072.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "screen",
+      "data-name": "Home — Tag Management & Dialogs (Light)",
+      "data-scope_a107ccda601e60e69e2d0f8e709c31ec": ""
+    },
+    "styles": {
+      "position": "absolute",
+      "left": "80px",
+      "top": "2687px"
+    }
+  },
+  "element_4cbc4b1823b545ac9e2d0f83c7f831ec": {
+    "kind": "element",
+    "parentId": "element_aee3c151a2ebadff9e2d0f83b08631ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "Search",
+      "data-icon-library": "lucide",
+      "data-icon-name": "Search",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "16px",
+      "height": "16px"
+    }
+  },
+  "element_4e29e425a1fa6a4e9e2d0f89ad2c31ec": {
+    "kind": "element",
+    "parentId": "element_a051625f2130e2219e2d0f89a55a31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M18 6 6 18"
+    },
+    "styles": {}
+  },
+  "element_4f5e7cfd0b9b77b69e2d0f852f9c31ec": {
+    "kind": "element",
+    "parentId": "element_65f489a189bbe42f9e2d0f85182631ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "input-box input-focused"
+    },
+    "styles": {}
+  },
+  "element_506e3ad1a75669de9e2d0f89f38c31ec": {
+    "kind": "element",
+    "parentId": "element_ca6bbce9b743d9d79e2d0f834ad631ec",
+    "order": 10.0,
+    "namespace": "html",
+    "tag": "footer",
+    "attributes": {
+      "class": "footer-account"
+    },
+    "styles": {}
+  },
+  "element_50ebe02ec20730f19e2d0f8221ba31ec": {
+    "kind": "element",
+    "parentId": "element_b1137e6041bda49c9e2d0f82121831ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "brand-col"
+    },
+    "styles": {}
+  },
+  "element_52591d344051fabb9e2d0f881e5e31ec": {
+    "kind": "element",
+    "parentId": "element_16c810a74f3efab19e2d0f880eba31ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M14 11v6"
+    },
+    "styles": {}
+  },
+  "element_530fefb68fb25a089e2d0f8b0d1031ec": {
+    "kind": "element",
+    "parentId": "element_0c0bffd91f0301fd9e2d0f8a499231ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "item-outline"
+    },
+    "styles": {}
+  },
+  "element_5434640ee95248609e2d0f868f8031ec": {
+    "kind": "element",
+    "parentId": "element_b67be2406885c8039e2d0f86780e31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "Save",
+      "data-icon-library": "lucide",
+      "data-icon-name": "Save",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "14px",
+      "height": "14px"
+    }
+  },
+  "element_562f4f609252fa759e2d0f84c22231ec": {
+    "kind": "element",
+    "parentId": "element_a856c49a11847e109e2d0f84b28031ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-12"
+    },
+    "styles": {}
+  },
+  "element_56fb368928b200059e2d0f89478231ec": {
+    "kind": "element",
+    "parentId": "element_995d0d81b0876e0e9e2d0f88e9ac31ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_57a18114779e403a9e2d0f8c0f2431ec": {
+    "kind": "element",
+    "parentId": "element_6c581238f5b9dcab9e2d0f8bff7e31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "dialog-body"
+    },
+    "styles": {}
+  },
+  "element_592a6f9fd70a03629e2d0f87b8b431ec": {
+    "kind": "element",
+    "parentId": "element_323f8c3f5396e2b19e2d0f87a13a31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "tag-count-pill"
+    },
+    "styles": {}
+  },
+  "element_59e5d7c06d6915a29e2d0f8d66f431ec": {
+    "kind": "element",
+    "parentId": "element_ba2d6d79eca385b59e2d0f8d5f2231ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "button",
+    "attributes": {
+      "class": "btn btn-outline",
+      "type": "button"
+    },
+    "styles": {}
+  },
+  "element_5a5ee477312295329e2d0f82f4d431ec": {
+    "kind": "element",
+    "parentId": "element_83574c1c47100e4c9e2d0f8277b831ec",
+    "order": 10.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "v-sep"
+    },
+    "styles": {}
+  },
+  "element_5b05b6f2700a1e5f9e2d0f86414631ec": {
+    "kind": "element",
+    "parentId": "element_71bbc3a6fe2b5a109e2d0f8631a031ec",
+    "order": 3.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"
+    },
+    "styles": {}
+  },
+  "element_5bd13e1a166bd8479e2d0f8aaf3631ec": {
+    "kind": "element",
+    "parentId": "element_70774bce940a55089e2d0f8a805031ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "item-desc"
+    },
+    "styles": {}
+  },
+  "element_5dcc017cbf6a6a5c9e2d0f88e1d831ec": {
+    "kind": "element",
+    "parentId": "element_726292213d0a894d9e2d0f88d23231ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "repo-desc"
+    },
+    "styles": {}
+  },
+  "element_5e72d3fffe56e9799e2d0f8ba1aa31ec": {
+    "kind": "element",
+    "parentId": "element_73297cac7c7659229e2d0f8b99d431ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "toast-desc"
+    },
+    "styles": {}
+  },
+  "element_5ef099d41909952c9e2d0f83feb831ec": {
+    "kind": "element",
+    "parentId": "element_73972af8a72921bd9e2d0f83ef1231ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "input-box input-box-between"
+    },
+    "styles": {}
+  },
+  "element_5fa76857586ee8199e2d0f872bea31ec": {
+    "kind": "element",
+    "parentId": "element_eb3b9c61e36743069e2d0f870c9c31ec",
+    "order": 3.0,
+    "namespace": "html",
+    "tag": "button",
+    "attributes": {
+      "class": "btn btn-outline-sm",
+      "type": "button"
+    },
+    "styles": {}
+  },
+  "element_6219a74fe0b95a829e2d0f86fcf431ec": {
+    "kind": "element",
+    "parentId": "element_b8b0307c6e5996f39e2d0f86ed4e31ec",
+    "order": 3.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"
+    },
+    "styles": {}
+  },
+  "element_64c071ca2f9bca779e2d0f89861631ec": {
+    "kind": "element",
+    "parentId": "element_273f05452e0ecd759e2d0f897e4231ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "btn btn-icon-xs"
+    },
+    "styles": {}
+  },
+  "element_6576c0556e8219249e2d0f8d6ec831ec": {
+    "kind": "element",
+    "parentId": "element_ba2d6d79eca385b59e2d0f8d5f2231ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "button",
+    "attributes": {
+      "class": "btn btn-destructive",
+      "type": "button"
+    },
+    "styles": {}
+  },
+  "element_65f489a189bbe42f9e2d0f85182631ec": {
+    "kind": "element",
+    "parentId": "element_c63c07db08ed74029e2d0f85105431ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "field tag-input-wrap"
+    },
+    "styles": {}
+  },
+  "element_66bb582cc89d705c9e2d0f87c85831ec": {
+    "kind": "element",
+    "parentId": "element_323f8c3f5396e2b19e2d0f87a13a31ec",
+    "order": 3.0,
+    "namespace": "html",
+    "tag": "button",
+    "attributes": {
+      "class": "btn btn-outline-sm",
+      "type": "button"
+    },
+    "styles": {}
+  },
+  "element_67622aaf17869c099e2d0f8ab70a31ec": {
+    "kind": "element",
+    "parentId": "element_0c0bffd91f0301fd9e2d0f8a499231ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "item-outline"
+    },
+    "styles": {}
+  },
+  "element_67efd08432b985cc9e2d0f83047831ec": {
+    "kind": "element",
+    "parentId": "element_f8176e3db1ef152f9e2d0f82fca631ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-14"
+    },
+    "styles": {}
+  },
+  "element_682426b0280d41e49e2d0f8352a831ec": {
+    "kind": "element",
+    "parentId": "element_ca6bbce9b743d9d79e2d0f834ad631ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "section-top"
+    },
+    "styles": {}
+  },
+  "element_68ffaed8ce717f1c9e2d0f87ff1831ec": {
+    "kind": "element",
+    "parentId": "element_c92724124dabff5f9e2d0f87f74631ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-14"
+    },
+    "styles": {}
+  },
+  "element_6b9143bdb653697e9e2d0f89300c31ec": {
+    "kind": "element",
+    "parentId": "element_cdd8d9f73588e1719e2d0f89283a31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "circle",
+    "attributes": {
+      "cx": "8",
+      "cy": "8",
+      "r": "5.5",
+      "stroke": "#EA580C",
+      "stroke-width": "2"
+    },
+    "styles": {}
+  },
+  "element_6c581238f5b9dcab9e2d0f8bff7e31ec": {
+    "kind": "element",
+    "parentId": "element_ce8fa87274f45cce9e2d0f8bf7ac31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "alert-dialog"
+    },
+    "styles": {}
+  },
+  "element_6cc5d815107359469e2d0f8454bc31ec": {
+    "kind": "element",
+    "parentId": "element_cd0d564e9fa4dd719e2d0f8454ba31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "chip"
+    },
+    "styles": {}
+  },
+  "element_6d8caa905f55cad39e2d0f8781ee31ec": {
+    "kind": "element",
+    "parentId": "element_cfb420c9de8856ce9e2d0f8781ec31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M10 11v6"
+    },
+    "styles": {}
+  },
+  "element_6e3375129ebe89f09e2d0f8a41c031ec": {
+    "kind": "element",
+    "parentId": "element_d98013eb9a7849829e2d0f8a12d431ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "spec-grid"
+    },
+    "styles": {}
+  },
+  "element_6eb1236fb9718d739e2d0f828f2e31ec": {
+    "kind": "element",
+    "parentId": "element_83574c1c47100e4c9e2d0f8277b831ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "a",
+    "attributes": {
+      "class": "btn btn-link",
+      "href": "#"
+    },
+    "styles": {}
+  },
+  "element_6f678deaf85710409e2d0f85dba031ec": {
+    "kind": "element",
+    "parentId": "element_c1af0b23878988339e2d0f85d3ce31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-14"
+    },
+    "styles": {}
+  },
+  "element_70774bce940a55089e2d0f8a805031ec": {
+    "kind": "element",
+    "parentId": "element_f7555234916091ec9e2d0f8a593831ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "item-content"
+    },
+    "styles": {}
+  },
+  "element_70f5711bbec5d9839e2d0f82e52e31ec": {
+    "kind": "element",
+    "parentId": "element_33640496bdaeddc19e2d0f82dd5a31ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M21 12H9"
+    },
+    "styles": {}
+  },
+  "element_71bbc3a6fe2b5a109e2d0f8631a031ec": {
+    "kind": "element",
+    "parentId": "element_d3e359d87d5dda739e2d0f861a2e31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "Trash2",
+      "data-icon-library": "lucide",
+      "data-icon-name": "Trash2",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "14px",
+      "height": "14px"
+    }
+  },
+  "element_726292213d0a894d9e2d0f88d23231ec": {
+    "kind": "element",
+    "parentId": "element_d4aa285abc4001609e2d0f88ca6031ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "repo-item"
+    },
+    "styles": {}
+  },
+  "element_73297cac7c7659229e2d0f8b99d431ec": {
+    "kind": "element",
+    "parentId": "element_4c3e9dc3f8fae4799e2d0f8b6aea31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "toast-text"
+    },
+    "styles": {}
+  },
+  "element_73972af8a72921bd9e2d0f83ef1231ec": {
+    "kind": "element",
+    "parentId": "element_860961f12f7409f69e2d0f83913c31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "field"
+    },
+    "styles": {}
+  },
+  "element_7504478625778d3f9e2d0f89d44631ec": {
+    "kind": "element",
+    "parentId": "element_8bbad0aaa3170da89e2d0f89bcd031ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-16 muted-icon"
+    },
+    "styles": {}
+  },
+  "element_7648dc5d8f0fe7b79e2d0f8556b631ec": {
+    "kind": "element",
+    "parentId": "element_c87055970e4073529e2d0f85471431ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "Plus",
+      "data-icon-library": "lucide",
+      "data-icon-name": "Plus",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "14px",
+      "height": "14px"
+    }
+  },
+  "element_788d120984e393979e2d0f85bc5631ec": {
+    "kind": "element",
+    "parentId": "element_dab4a84304141f629e2d0f85bc5431ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_7933fc94c3c27eb49e2d0f883da831ec": {
+    "kind": "element",
+    "parentId": "element_ca6bbce9b743d9d79e2d0f834ad631ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "results-bar"
+    },
+    "styles": {}
+  },
+  "element_7b2ec7ef6cc682e19e2d0f86d5da31ec": {
+    "kind": "element",
+    "parentId": "element_a427af9473301b0b9e2d0f8658be31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "button",
+    "attributes": {
+      "class": "btn btn-destructive-sm",
+      "type": "button"
+    },
+    "styles": {}
+  },
+  "element_7bfa4f17032e1d119e2d0f8b3bfa31ec": {
+    "kind": "element",
+    "parentId": "element_9090d83b80c95e6a9e2d0f8b248431ec",
+    "order": 3.0,
+    "namespace": "svg",
+    "tag": "line",
+    "attributes": {
+      "x1": "12",
+      "x2": "12.01",
+      "y1": "16",
+      "y2": "16"
+    },
+    "styles": {}
+  },
+  "element_7d1a2ec115c74ba69e2d0f84f8dc31ec": {
+    "kind": "element",
+    "parentId": "element_df41a47a9578f3499e2d0f84f10a31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "tag-legend"
+    },
+    "styles": {}
+  },
+  "element_7dd59669ac2e6d7e9e2d0f8966cc31ec": {
+    "kind": "element",
+    "parentId": "element_de1d2fa32b64ed619e2d0f895efa31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "repo-assigned-row"
+    },
+    "styles": {}
+  },
+  "element_7fc0f94c5529f7139e2d0f87a90e31ec": {
+    "kind": "element",
+    "parentId": "element_d0087685d45c6b3e9e2d0f87a90c31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "input-box"
+    },
+    "styles": {}
+  },
+  "element_817c65399e13d86f9e2d0f844ce631ec": {
+    "kind": "element",
+    "parentId": "element_e3a3e3731d455c6a9e2d0f843d4431ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "field-label"
+    },
+    "styles": {}
+  },
+  "element_82233444dd756f349e2d0f8762a831ec": {
+    "kind": "element",
+    "parentId": "element_eb3b9c61e36743069e2d0f870c9c31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "button",
+    "attributes": {
+      "class": "btn btn-destructive-sm",
+      "type": "button"
+    },
+    "styles": {}
+  },
+  "element_82febfed73591d249e2d0f8be80831ec": {
+    "kind": "element",
+    "parentId": "element_e3263526f29792b79e2d0f8be03631ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "spec-label"
+    },
+    "styles": {}
+  },
+  "element_83574c1c47100e4c9e2d0f8277b831ec": {
+    "kind": "element",
+    "parentId": "element_b1137e6041bda49c9e2d0f82121831ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "header-actions"
+    },
+    "styles": {}
+  },
+  "element_841e1e9e867484519e2d0f85cbfa31ec": {
+    "kind": "element",
+    "parentId": "element_9d23bf3e02835f189e2d0f85acb031ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "tag-count-pill"
+    },
+    "styles": {}
+  },
+  "element_860961f12f7409f69e2d0f83913c31ec": {
+    "kind": "element",
+    "parentId": "element_1830ff2aaeaa85e19e2d0f83913a31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "filter-grid"
+    },
+    "styles": {}
+  },
+  "element_878bbba4044511739e2d0f8b43ce31ec": {
+    "kind": "element",
+    "parentId": "element_19b331dd83f39d1e9e2d0f8b43cc31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "item-title"
+    },
+    "styles": {}
+  },
+  "element_884db7ad24c856369e2d0f83d79c31ec": {
+    "kind": "element",
+    "parentId": "element_4cbc4b1823b545ac9e2d0f83c7f831ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "circle",
+    "attributes": {
+      "cx": "11",
+      "cy": "11",
+      "r": "8"
+    },
+    "styles": {}
+  },
+  "element_89cf8e50fa11d09b9e2d0f8b825e31ec": {
+    "kind": "element",
+    "parentId": "element_ebf7078a794c64769e2d0f8b72bc31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "CircleCheck",
+      "data-icon-library": "lucide",
+      "data-icon-name": "CircleCheck",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "16px",
+      "height": "16px"
+    }
+  },
+  "element_8af40628642dc4d39e2d0f87146e31ec": {
+    "kind": "element",
+    "parentId": "element_eb3b9c61e36743069e2d0f870c9c31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "tag-input-wrap"
+    },
+    "styles": {}
+  },
+  "element_8bbad0aaa3170da89e2d0f89bcd031ec": {
+    "kind": "element",
+    "parentId": "element_de1d2fa32b64ed619e2d0f895efa31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "add-tag-combo"
+    },
+    "styles": {}
+  },
+  "element_8d963b8d4c10f8ad9e2d0f87ef7231ec": {
+    "kind": "element",
+    "parentId": "element_a24c44b1ca30643e9e2d0f87dfcc31ec",
+    "order": 3.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M7 3v4a1 1 0 0 0 1 1h7"
+    },
+    "styles": {}
+  },
+  "element_8e5c8a0f8b7d156a9e2d0f8aedc431ec": {
+    "kind": "element",
+    "parentId": "element_a4f3173c091d85739e2d0f8ad64e31ec",
+    "order": 3.0,
+    "namespace": "svg",
+    "tag": "line",
+    "attributes": {
+      "x1": "12",
+      "x2": "12.01",
+      "y1": "16",
+      "y2": "16"
+    },
+    "styles": {}
+  },
+  "element_8edab064b62c25c59e2d0f83336231ec": {
+    "kind": "element",
+    "parentId": "element_05b85b42b3021df99e2d0f831bea31ec",
+    "order": 4.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M8 16H3v5"
+    },
+    "styles": {}
+  },
+  "element_8f8102e7f5116b529e2d0f86609431ec": {
+    "kind": "element",
+    "parentId": "element_e1c89819744b177d9e2d0f86609231ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_9090d83b80c95e6a9e2d0f8b248431ec": {
+    "kind": "element",
+    "parentId": "element_f2d8567d0004c61d9e2d0f8b0d1231ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "CircleAlert",
+      "data-icon-library": "lucide",
+      "data-icon-name": "CircleAlert",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "16px",
+      "height": "16px"
+    }
+  },
+  "element_91c55093eae56f629e2d0f86975431ec": {
+    "kind": "element",
+    "parentId": "element_5434640ee95248609e2d0f868f8031ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"
+    },
+    "styles": {}
+  },
+  "element_928c231e29cf0c479e2d0f894f5631ec": {
+    "kind": "element",
+    "parentId": "element_995d0d81b0876e0e9e2d0f88e9ac31ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_93328d99693625949e2d0f8d380831ec": {
+    "kind": "element",
+    "parentId": "element_6c581238f5b9dcab9e2d0f8bff7e31ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "dialog-body"
+    },
+    "styles": {}
+  },
+  "element_93b0bbf593e7e32f9e2d0f84e16631ec": {
+    "kind": "element",
+    "parentId": "element_f5f8312f13196b529e2d0f84d99431ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M18 6 6 18"
+    },
+    "styles": {}
+  },
+  "element_952dd4f3122ae9e99e2d0f8a610a31ec": {
+    "kind": "element",
+    "parentId": "element_f7555234916091ec9e2d0f8a593831ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-16 item-icon"
+    },
+    "styles": {}
+  },
+  "element_95ab82c83ce44c749e2d0f82b64831ec": {
+    "kind": "element",
+    "parentId": "element_f7d31801bc1bad879e2d0f82ae7631ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-14"
+    },
+    "styles": {}
+  },
+  "element_97193fd5bb2b11469e2d0f88babc31ec": {
+    "kind": "element",
+    "parentId": "element_e940b50f3a60c0699e2d0f8864ca31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "ChevronDown",
+      "data-icon-library": "lucide",
+      "data-icon-name": "ChevronDown",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "16px",
+      "height": "16px"
+    }
+  },
+  "element_9896a307719d1b619e2d0f86491a31ec": {
+    "kind": "element",
+    "parentId": "element_71bbc3a6fe2b5a109e2d0f8631a031ec",
+    "order": 5.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
+    },
+    "styles": {}
+  },
+  "element_995d0d81b0876e0e9e2d0f88e9ac31ec": {
+    "kind": "element",
+    "parentId": "element_726292213d0a894d9e2d0f88d23231ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "repo-meta"
+    },
+    "styles": {}
+  },
+  "element_9a03dc0cffed961b9e2d0f8bb91e31ec": {
+    "kind": "element",
+    "parentId": "element_4c3e9dc3f8fae4799e2d0f8b6aea31ec",
+    "order": 3.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-16 muted-icon"
+    },
+    "styles": {}
+  },
+  "element_9b4854e4598100839e2d0f874b2e31ec": {
+    "kind": "element",
+    "parentId": "element_fd7fd21dd93b70269e2d0f8733bc31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "Save",
+      "data-icon-library": "lucide",
+      "data-icon-name": "Save",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "14px",
+      "height": "14px"
+    }
+  },
+  "element_9c7cecb3c39dc6cb9e2d0f8240fe31ec": {
+    "kind": "element",
+    "parentId": "element_fea46af542d2bd169e2d0f82315c31ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "width": "28",
+      "height": "28",
+      "viewBox": "0 0 32 32",
+      "fill": "none"
+    },
+    "styles": {}
+  },
+  "element_9d23bf3e02835f189e2d0f85acb031ec": {
+    "kind": "element",
+    "parentId": "element_ff6b35778235df5b9e2d0f85a4de31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "tag-row-form"
+    },
+    "styles": {}
+  },
+  "element_9fea09b941e4fe2d9e2d0f88263231ec": {
+    "kind": "element",
+    "parentId": "element_16c810a74f3efab19e2d0f880eba31ec",
+    "order": 4.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M3 6h18"
+    },
+    "styles": {}
+  },
+  "element_a051625f2130e2219e2d0f89a55a31ec": {
+    "kind": "element",
+    "parentId": "element_0298fb90a06d72449e2d0f898de831ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "X",
+      "data-icon-library": "lucide",
+      "data-icon-name": "X",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "12px",
+      "height": "12px"
+    }
+  },
+  "element_a24c44b1ca30643e9e2d0f87dfcc31ec": {
+    "kind": "element",
+    "parentId": "element_0473c2eb496afc719e2d0f87c85a31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "Save",
+      "data-icon-library": "lucide",
+      "data-icon-name": "Save",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "14px",
+      "height": "14px"
+    }
+  },
+  "element_a370dd0933cc9df69e2d0f8323bc31ec": {
+    "kind": "element",
+    "parentId": "element_05b85b42b3021df99e2d0f831bea31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"
+    },
+    "styles": {}
+  },
+  "element_a427af9473301b0b9e2d0f8658be31ec": {
+    "kind": "element",
+    "parentId": "element_ff6b35778235df5b9e2d0f85a4de31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "tag-row-form"
+    },
+    "styles": {}
+  },
+  "element_a4f3173c091d85739e2d0f8ad64e31ec": {
+    "kind": "element",
+    "parentId": "element_053aad75884b1c569e2d0f8abedc31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "CircleAlert",
+      "data-icon-library": "lucide",
+      "data-icon-name": "CircleAlert",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "16px",
+      "height": "16px"
+    }
+  },
+  "element_a612f6ee1c339c509e2d0f842da031ec": {
+    "kind": "element",
+    "parentId": "element_385a0c279b6609db9e2d0f840e5e31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "ChevronDown",
+      "data-icon-library": "lucide",
+      "data-icon-name": "ChevronDown",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "16px",
+      "height": "16px"
+    }
+  },
+  "element_a6ee7e16b21c4ea89e2d0f88f95031ec": {
+    "kind": "element",
+    "parentId": "element_0715f4483149ee2b9e2d0f88f17e31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-14"
+    },
+    "styles": {}
+  },
+  "element_a794c891f17882bd9e2d0f8bd09231ec": {
+    "kind": "element",
+    "parentId": "element_39dc46cb70b71a309e2d0f8bc8c031ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M18 6 6 18"
+    },
+    "styles": {}
+  },
+  "element_a856c49a11847e109e2d0f84b28031ec": {
+    "kind": "element",
+    "parentId": "element_6cc5d815107359469e2d0f8454bc31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "chip-x"
+    },
+    "styles": {}
+  },
+  "element_a91d972550e8ce359e2d0f8789c231ec": {
+    "kind": "element",
+    "parentId": "element_cfb420c9de8856ce9e2d0f8781ec31ec",
+    "order": 3.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"
+    },
+    "styles": {}
+  },
+  "element_aa422ffcba84ad7d9e2d0f829ed231ec": {
+    "kind": "element",
+    "parentId": "element_83574c1c47100e4c9e2d0f8277b831ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "a",
+    "attributes": {
+      "class": "btn btn-link",
+      "href": "#"
+    },
+    "styles": {}
+  },
+  "element_ab08fe7ff9e85f7a9e2d0f85fae431ec": {
+    "kind": "element",
+    "parentId": "element_0d3077b179229f7d9e2d0f85f31231ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"
+    },
+    "styles": {}
+  },
+  "element_abc461a79fd589fa9e2d0f8a516431ec": {
+    "kind": "element",
+    "parentId": "element_0c0bffd91f0301fd9e2d0f8a499231ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "spec-label"
+    },
+    "styles": {}
+  },
+  "element_adbf48fa38cbcb679e2d0f885cf631ec": {
+    "kind": "element",
+    "parentId": "element_0fe6c633b80177529e2d0f885cf431ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_aee3c151a2ebadff9e2d0f83b08631ec": {
+    "kind": "element",
+    "parentId": "element_0f2b5e8b221e2df29e2d0f83a8b431ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-16 muted-icon"
+    },
+    "styles": {}
+  },
+  "element_afaa93dce1cc5ec49e2d0f8704c831ec": {
+    "kind": "element",
+    "parentId": "element_b8b0307c6e5996f39e2d0f86ed4e31ec",
+    "order": 5.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
+    },
+    "styles": {}
+  },
+  "element_b1137e6041bda49c9e2d0f82121831ec": {
+    "kind": "element",
+    "parentId": "element_135af799c0f22c0f9e2d0f81faa631ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "header",
+    "attributes": {
+      "class": "header"
+    },
+    "styles": {}
+  },
+  "element_b295b00b268ce1a19e2d0f89ebba31ec": {
+    "kind": "element",
+    "parentId": "element_14dcce4ca63969949e2d0f89e3e831ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "m6 9 6 6 6-6"
+    },
+    "styles": {}
+  },
+  "element_b3d9c8e280a0db699e2d0f859d0a31ec": {
+    "kind": "element",
+    "parentId": "element_7648dc5d8f0fe7b79e2d0f8556b631ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M12 5v14"
+    },
+    "styles": {}
+  },
+  "element_b4809b6dcf8462be9e2d0f88168c31ec": {
+    "kind": "element",
+    "parentId": "element_16c810a74f3efab19e2d0f880eba31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M10 11v6"
+    },
+    "styles": {}
+  },
+  "element_b5b513c529a051de9e2d0f83624c31ec": {
+    "kind": "element",
+    "parentId": "element_17fca97ea8d6d9119e2d0f835a7a31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "h2",
+    "attributes": {
+      "class": "section-heading"
+    },
+    "styles": {}
+  },
+  "element_b67be2406885c8039e2d0f86780e31ec": {
+    "kind": "element",
+    "parentId": "element_08a37bf9e83f4c1e9e2d0f86780c31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-14"
+    },
+    "styles": {}
+  },
+  "element_b8b0307c6e5996f39e2d0f86ed4e31ec": {
+    "kind": "element",
+    "parentId": "element_1ae749b5ed931ed69e2d0f86d5dc31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "Trash2",
+      "data-icon-library": "lucide",
+      "data-icon-name": "Trash2",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "14px",
+      "height": "14px"
+    }
+  },
+  "element_ba2d6d79eca385b59e2d0f8d5f2231ec": {
+    "kind": "element",
+    "parentId": "element_6c581238f5b9dcab9e2d0f8bff7e31ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "dialog-footer"
+    },
+    "styles": {}
+  },
+  "element_baab1b56175848409e2d0f85088031ec": {
+    "kind": "element",
+    "parentId": "element_df41a47a9578f3499e2d0f84f10a31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "tag-help"
+    },
+    "styles": {}
+  },
+  "element_bd4ccc2bffbd9e529e2d0f86397431ec": {
+    "kind": "element",
+    "parentId": "element_71bbc3a6fe2b5a109e2d0f8631a031ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M14 11v6"
+    },
+    "styles": {}
+  },
+  "element_c1af0b23878988339e2d0f85d3ce31ec": {
+    "kind": "element",
+    "parentId": "element_9d23bf3e02835f189e2d0f85acb031ec",
+    "order": 3.0,
+    "namespace": "html",
+    "tag": "button",
+    "attributes": {
+      "class": "btn btn-outline-sm",
+      "type": "button"
+    },
+    "styles": {}
+  },
+  "element_c255d5aec6f467089e2d0f884d5031ec": {
+    "kind": "element",
+    "parentId": "element_249d53e04621e3239e2d0f884d4e31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "field-label"
+    },
+    "styles": {}
+  },
+  "element_c31ca42905d0008d9e2d0f8b537231ec": {
+    "kind": "element",
+    "parentId": "element_19b331dd83f39d1e9e2d0f8b43cc31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "item-desc"
+    },
+    "styles": {}
+  },
+  "element_c39a5206208b29f09e2d0f83a0e031ec": {
+    "kind": "element",
+    "parentId": "element_25c1ebbfafc191e39e2d0f83990e31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "field-label"
+    },
+    "styles": {}
+  },
+  "element_c4413c816feca2f59e2d0f86f52231ec": {
+    "kind": "element",
+    "parentId": "element_b8b0307c6e5996f39e2d0f86ed4e31ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M14 11v6"
+    },
+    "styles": {}
+  },
+  "element_c63c07db08ed74029e2d0f85105431ec": {
+    "kind": "element",
+    "parentId": "element_df41a47a9578f3499e2d0f84f10a31ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "tag-create-row"
+    },
+    "styles": {}
+  },
+  "element_c87055970e4073529e2d0f85471431ec": {
+    "kind": "element",
+    "parentId": "element_2aa7d3c88dfafb259e2d0f853f4231ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-14"
+    },
+    "styles": {}
+  },
+  "element_c92724124dabff5f9e2d0f87f74631ec": {
+    "kind": "element",
+    "parentId": "element_323f8c3f5396e2b19e2d0f87a13a31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "button",
+    "attributes": {
+      "class": "btn btn-destructive-sm",
+      "type": "button"
+    },
+    "styles": {}
+  },
+  "element_ca6bbce9b743d9d79e2d0f834ad631ec": {
+    "kind": "element",
+    "parentId": "element_135af799c0f22c0f9e2d0f81faa631ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "section",
+    "attributes": {
+      "class": "main-section"
+    },
+    "styles": {}
+  },
+  "element_cb120f74f6a46f949e2d0f86686831ec": {
+    "kind": "element",
+    "parentId": "element_a427af9473301b0b9e2d0f8658be31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "tag-count-pill"
+    },
+    "styles": {}
+  },
+  "element_cbedf69c8c88217c9e2d0f8af59831ec": {
+    "kind": "element",
+    "parentId": "element_2c150cd60bc7997f9e2d0f8aedc631ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "item-title"
+    },
+    "styles": {}
+  },
+  "element_cd0d564e9fa4dd719e2d0f8454ba31ec": {
+    "kind": "element",
+    "parentId": "element_e3a3e3731d455c6a9e2d0f843d4431ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "chips-box"
+    },
+    "styles": {}
+  },
+  "element_cdd8d9f73588e1719e2d0f89283a31ec": {
+    "kind": "element",
+    "parentId": "element_2e005728b4c669649e2d0f89206831ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "width": "16",
+      "height": "16",
+      "viewBox": "0 0 16 16",
+      "fill": "none"
+    },
+    "styles": {}
+  },
+  "element_ce8fa87274f45cce9e2d0f8bf7ac31ec": {
+    "kind": "element",
+    "parentId": "element_e3263526f29792b79e2d0f8be03631ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "dialog-backdrop-stage"
+    },
+    "styles": {}
+  },
+  "element_cfb420c9de8856ce9e2d0f8781ec31ec": {
+    "kind": "element",
+    "parentId": "element_21fbbe035dc2eea19e2d0f876a7a31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "Trash2",
+      "data-icon-library": "lucide",
+      "data-icon-name": "Trash2",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "14px",
+      "height": "14px"
+    }
+  },
+  "element_d0087685d45c6b3e9e2d0f87a90c31ec": {
+    "kind": "element",
+    "parentId": "element_323f8c3f5396e2b19e2d0f87a13a31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "tag-input-wrap"
+    },
+    "styles": {}
+  },
+  "element_d0c3fe2e6a43142e9e2d0f8d47ac31ec": {
+    "kind": "element",
+    "parentId": "element_93328d99693625949e2d0f8d380831ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "a",
+    "attributes": {
+      "class": "dialog-link",
+      "href": "#"
+    },
+    "styles": {}
+  },
+  "element_d13c8f5d3e7b5dee9e2d0f82e52c31ec": {
+    "kind": "element",
+    "parentId": "element_33640496bdaeddc19e2d0f82dd5a31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "m16 17 5-5-5-5"
+    },
+    "styles": {}
+  },
+  "element_d2bec1001341d1239e2d0f8a804e31ec": {
+    "kind": "element",
+    "parentId": "element_34e65eb992ff59d69e2d0f8a787c31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M21 12a9 9 0 1 1-6.219-8.56"
+    },
+    "styles": {}
+  },
+  "element_d3e359d87d5dda739e2d0f861a2e31ec": {
+    "kind": "element",
+    "parentId": "element_342ad711fc965e8e9e2d0f861a2c31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-14"
+    },
+    "styles": {}
+  },
+  "element_d4aa285abc4001609e2d0f88ca6031ec": {
+    "kind": "element",
+    "parentId": "element_ca6bbce9b743d9d79e2d0f834ad631ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "repo-list"
+    },
+    "styles": {}
+  },
+  "element_d550fae5fbacc1159e2d0f8b920231ec": {
+    "kind": "element",
+    "parentId": "element_89cf8e50fa11d09b9e2d0f8b825e31ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "m16 9-5.5 5.5L8 12"
+    },
+    "styles": {}
+  },
+  "element_d68572bd6540d0b59e2d0f871c4231ec": {
+    "kind": "element",
+    "parentId": "element_28cc88f6e4fa48b89e2d0f87147031ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_d8d941695b140cc59e2d0f87530231ec": {
+    "kind": "element",
+    "parentId": "element_9b4854e4598100839e2d0f874b2e31ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"
+    },
+    "styles": {}
+  },
+  "element_d98013eb9a7849829e2d0f8a12d431ec": {
+    "kind": "element",
+    "parentId": "element_135af799c0f22c0f9e2d0f81faa631ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "section",
+    "attributes": {
+      "class": "spec-section"
+    },
+    "styles": {}
+  },
+  "element_dab4a84304141f629e2d0f85bc5431ec": {
+    "kind": "element",
+    "parentId": "element_3cfc2184834e9f559e2d0f85b48231ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "input-box"
+    },
+    "styles": {}
+  },
+  "element_dc21c5488264597c9e2d0f8b2c5831ec": {
+    "kind": "element",
+    "parentId": "element_9090d83b80c95e6a9e2d0f8b248431ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "line",
+    "attributes": {
+      "x1": "12",
+      "x2": "12",
+      "y1": "8",
+      "y2": "12"
+    },
+    "styles": {}
+  },
+  "element_dcaff2a5ad1794079e2d0f83819631ec": {
+    "kind": "element",
+    "parentId": "element_3ed708df2c4a15ea9e2d0f8379c431ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_de1d2fa32b64ed619e2d0f895efa31ec": {
+    "kind": "element",
+    "parentId": "element_726292213d0a894d9e2d0f88d23231ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "repo-tag-ctrl"
+    },
+    "styles": {}
+  },
+  "element_df41a47a9578f3499e2d0f84f10a31ec": {
+    "kind": "element",
+    "parentId": "element_860961f12f7409f69e2d0f83913c31ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "tag-fieldset"
+    },
+    "styles": {}
+  },
+  "element_e08400410aa8956d9e2d0f8ae5f231ec": {
+    "kind": "element",
+    "parentId": "element_a4f3173c091d85739e2d0f8ad64e31ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "line",
+    "attributes": {
+      "x1": "12",
+      "x2": "12",
+      "y1": "8",
+      "y2": "12"
+    },
+    "styles": {}
+  },
+  "element_e1c89819744b177d9e2d0f86609231ec": {
+    "kind": "element",
+    "parentId": "element_43f01652f3fe97709e2d0f8658c031ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "input-box"
+    },
+    "styles": {}
+  },
+  "element_e27f6a9bb3a9494a9e2d0f8910c431ec": {
+    "kind": "element",
+    "parentId": "element_44a6e0dd32e6c16d9e2d0f8908f231ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"
+    },
+    "styles": {}
+  },
+  "element_e3263526f29792b79e2d0f8be03631ec": {
+    "kind": "element",
+    "parentId": "element_6e3375129ebe89f09e2d0f8a41c031ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "spec-col"
+    },
+    "styles": {}
+  },
+  "element_e3a3e3731d455c6a9e2d0f843d4431ec": {
+    "kind": "element",
+    "parentId": "element_860961f12f7409f69e2d0f83913c31ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "field field-full"
+    },
+    "styles": {}
+  },
+  "element_e5111c789b9569ec9e2d0f8a227831ec": {
+    "kind": "element",
+    "parentId": "element_475895b21ac3d1ef9e2d0f8a1aa631ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "spec-eyebrow"
+    },
+    "styles": {}
+  },
+  "element_e70c67534494f2999e2d0f883daa31ec": {
+    "kind": "element",
+    "parentId": "element_7933fc94c3c27eb49e2d0f883da831ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "results-count"
+    },
+    "styles": {}
+  },
+  "element_e899ea8cfb7d5f649e2d0f860a8831ec": {
+    "kind": "element",
+    "parentId": "element_0d3077b179229f7d9e2d0f85f31231ec",
+    "order": 3.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M7 3v4a1 1 0 0 0 1 1h7"
+    },
+    "styles": {}
+  },
+  "element_e940b50f3a60c0699e2d0f8864ca31ec": {
+    "kind": "element",
+    "parentId": "element_0fe6c633b80177529e2d0f885cf431ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-16 muted-icon"
+    },
+    "styles": {}
+  },
+  "element_ea74cde6a47ec5c99e2d0f83cfca31ec": {
+    "kind": "element",
+    "parentId": "element_4cbc4b1823b545ac9e2d0f83c7f831ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "m21 21-4.34-4.34"
+    },
+    "styles": {}
+  },
+  "element_eb3b9c61e36743069e2d0f870c9c31ec": {
+    "kind": "element",
+    "parentId": "element_ff6b35778235df5b9e2d0f85a4de31ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "tag-row-form"
+    },
+    "styles": {}
+  },
+  "element_ebf7078a794c64769e2d0f8b72bc31ec": {
+    "kind": "element",
+    "parentId": "element_4c3e9dc3f8fae4799e2d0f8b6aea31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-16"
+    },
+    "styles": {}
+  },
+  "element_ed16e6bb8c61fb5b9e2d0f852f9e31ec": {
+    "kind": "element",
+    "parentId": "element_4f5e7cfd0b9b77b69e2d0f852f9c31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_ede26eec224ded8b9e2d0f89b4fe31ec": {
+    "kind": "element",
+    "parentId": "element_a051625f2130e2219e2d0f89a55a31ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "m6 6 12 12"
+    },
+    "styles": {}
+  },
+  "element_ef01c99e3563a5e89e2d0f832b9031ec": {
+    "kind": "element",
+    "parentId": "element_05b85b42b3021df99e2d0f831bea31ec",
+    "order": 3.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"
+    },
+    "styles": {}
+  },
+  "element_efddb1c6cb4b70909e2d0f87e7a031ec": {
+    "kind": "element",
+    "parentId": "element_a24c44b1ca30643e9e2d0f87dfcc31ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"
+    },
+    "styles": {}
+  },
+  "element_f01187f2c11f7e409e2d0f881e6031ec": {
+    "kind": "element",
+    "parentId": "element_16c810a74f3efab19e2d0f880eba31ec",
+    "order": 3.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"
+    },
+    "styles": {}
+  },
+  "element_f1461c4a2b3725809e2d0f836a2031ec": {
+    "kind": "element",
+    "parentId": "element_17fca97ea8d6d9119e2d0f835a7a31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "section-subtitle"
+    },
+    "styles": {}
+  },
+  "element_f20ceed56a18d37d9e2d0f86975231ec": {
+    "kind": "element",
+    "parentId": "element_5434640ee95248609e2d0f868f8031ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"
+    },
+    "styles": {}
+  },
+  "element_f2d8567d0004c61d9e2d0f8b0d1231ec": {
+    "kind": "element",
+    "parentId": "element_530fefb68fb25a089e2d0f8b0d1031ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-16 item-icon"
+    },
+    "styles": {}
+  },
+  "element_f5f8312f13196b529e2d0f84d99431ec": {
+    "kind": "element",
+    "parentId": "element_562f4f609252fa759e2d0f84c22231ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "X",
+      "data-icon-library": "lucide",
+      "data-icon-name": "X",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "12px",
+      "height": "12px"
+    }
+  },
+  "element_f6ae83aa5203eeaf9e2d0f87996631ec": {
+    "kind": "element",
+    "parentId": "element_cfb420c9de8856ce9e2d0f8781ec31ec",
+    "order": 5.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
+    },
+    "styles": {}
+  },
+  "element_f7555234916091ec9e2d0f8a593831ec": {
+    "kind": "element",
+    "parentId": "element_0c0bffd91f0301fd9e2d0f8a499231ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "item-muted"
+    },
+    "styles": {}
+  },
+  "element_f7d31801bc1bad879e2d0f82ae7631ec": {
+    "kind": "element",
+    "parentId": "element_83574c1c47100e4c9e2d0f8277b831ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "button",
+    "attributes": {
+      "class": "btn btn-outline-sm",
+      "type": "button"
+    },
+    "styles": {}
+  },
+  "element_f8176e3db1ef152f9e2d0f82fca631ec": {
+    "kind": "element",
+    "parentId": "element_83574c1c47100e4c9e2d0f8277b831ec",
+    "order": 12.0,
+    "namespace": "html",
+    "tag": "button",
+    "attributes": {
+      "class": "btn btn-primary-sm",
+      "type": "button"
+    },
+    "styles": {}
+  },
+  "element_fade38b8f0d092749e2d0f86414831ec": {
+    "kind": "element",
+    "parentId": "element_71bbc3a6fe2b5a109e2d0f8631a031ec",
+    "order": 4.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M3 6h18"
+    },
+    "styles": {}
+  },
+  "element_fcc9039299d305299e2d0f84068a31ec": {
+    "kind": "element",
+    "parentId": "element_5ef099d41909952c9e2d0f83feb831ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "input-placeholder"
+    },
+    "styles": {}
+  },
+  "element_fd7fd21dd93b70269e2d0f8733bc31ec": {
+    "kind": "element",
+    "parentId": "element_5fa76857586ee8199e2d0f872bea31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "icon-14"
+    },
+    "styles": {}
+  },
+  "element_fe26bc981819d01b9e2d0f89fb5e31ec": {
+    "kind": "element",
+    "parentId": "element_506e3ad1a75669de9e2d0f89f38c31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "button",
+    "attributes": {
+      "class": "btn btn-ghost-sm",
+      "type": "button"
+    },
+    "styles": {}
+  },
+  "element_fea46af542d2bd169e2d0f82315c31ec": {
+    "kind": "element",
+    "parentId": "element_50ebe02ec20730f19e2d0f8221ba31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "h1",
+    "attributes": {
+      "class": "brand-title"
+    },
+    "styles": {}
+  },
+  "element_ff6b35778235df5b9e2d0f85a4de31ec": {
+    "kind": "element",
+    "parentId": "element_df41a47a9578f3499e2d0f84f10a31ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "tag-list"
+    },
+    "styles": {}
+  },
+  "text_034f4a13ef49a1119e2d0f8d769a31ec": {
+    "kind": "text",
+    "parentId": "element_6576c0556e8219249e2d0f8d6ec831ec",
+    "order": 1.0,
+    "text": "Permanently delete account"
+  },
+  "text_066f25cdf26b834e9e2d0f8650ec31ec": {
+    "kind": "text",
+    "parentId": "element_342ad711fc965e8e9e2d0f861a2c31ec",
+    "order": 2.0,
+    "text": "Delete"
+  },
+  "text_0a9e42d39139d1139e2d0f845c8e31ec": {
+    "kind": "text",
+    "parentId": "element_6cc5d815107359469e2d0f8454bc31ec",
+    "order": 1.0,
+    "text": "Try next"
+  },
+  "text_0c89a5363a3a31189e2d0f828f3031ec": {
+    "kind": "text",
+    "parentId": "element_6eb1236fb9718d739e2d0f828f2e31ec",
+    "order": 1.0,
+    "text": "Privacy policy"
+  },
+  "text_1c54eab36bdc05c89e2d0f8d575031ec": {
+    "kind": "text",
+    "parentId": "element_93328d99693625949e2d0f8d380831ec",
+    "order": 3.0,
+    "text": " and revoke Hoshino."
+  },
+  "text_1cd2908f968dc3b39e2d0f8500ae31ec": {
+    "kind": "text",
+    "parentId": "element_7d1a2ec115c74ba69e2d0f84f8dc31ec",
+    "order": 1.0,
+    "text": "Manage your tags"
+  },
+  "text_20b721abf4229d319e2d0f8befda31ec": {
+    "kind": "text",
+    "parentId": "element_82febfed73591d249e2d0f8be80831ec",
+    "order": 1.0,
+    "text": "DeleteAccount — AlertDialog Modal Backdrop"
+  },
+  "text_23d6816506c200269e2d0f85cbfc31ec": {
+    "kind": "text",
+    "parentId": "element_841e1e9e867484519e2d0f85cbfa31ec",
+    "order": 1.0,
+    "text": "14 repos"
+  },
+  "text_25442262850e99609e2d0f8b4ba031ec": {
+    "kind": "text",
+    "parentId": "element_878bbba4044511739e2d0f8b43ce31ec",
+    "order": 1.0,
+    "text": "We could not load your tags."
+  },
+  "text_2b6ea24bccde434a9e2d0f87f74431ec": {
+    "kind": "text",
+    "parentId": "element_66bb582cc89d705c9e2d0f87c85831ec",
+    "order": 2.0,
+    "text": "Save"
+  },
+  "text_2c933a2336f655f29e2d0f833b3431ec": {
+    "kind": "text",
+    "parentId": "element_f8176e3db1ef152f9e2d0f82fca631ec",
+    "order": 2.0,
+    "text": "Sync starred repos"
+  },
+  "text_2d5984ae75dfe38f9e2d0f86686631ec": {
+    "kind": "text",
+    "parentId": "element_8f8102e7f5116b529e2d0f86609431ec",
+    "order": 1.0,
+    "text": "Reference"
+  },
+  "text_2f34ef801ede5d849e2d0f844ce831ec": {
+    "kind": "text",
+    "parentId": "element_817c65399e13d86f9e2d0f844ce631ec",
+    "order": 1.0,
+    "text": "Tags"
+  },
+  "text_3044a5e4aa916c749e2d0f89572831ec": {
+    "kind": "text",
+    "parentId": "element_928c231e29cf0c479e2d0f894f5631ec",
+    "order": 1.0,
+    "text": "Starred Dec 12, 2026"
+  },
+  "text_310b7467e9fda5c19e2d0f8d3fda31ec": {
+    "kind": "text",
+    "parentId": "element_93328d99693625949e2d0f8d380831ec",
+    "order": 1.0,
+    "text": "Your GitHub account, repositories and stars stay unchanged. To revoke access, open "
+  },
+  "text_481a91bb3b5121429e2d0f829ed431ec": {
+    "kind": "text",
+    "parentId": "element_aa422ffcba84ad7d9e2d0f829ed231ec",
+    "order": 1.0,
+    "text": "Connected apps"
+  },
+  "text_499ce86e109e15f79e2d0f8a593631ec": {
+    "kind": "text",
+    "parentId": "element_abc461a79fd589fa9e2d0f8a516431ec",
+    "order": 1.0,
+    "text": "TagManagement — Loading & Error Items"
+  },
+  "text_4b883340b99e4f8c9e2d0f885cf831ec": {
+    "kind": "text",
+    "parentId": "element_adbf48fa38cbcb679e2d0f885cf631ec",
+    "order": 1.0,
+    "text": "Recently starred"
+  },
+  "text_4d63159b629adb299e2d0f8704ca31ec": {
+    "kind": "text",
+    "parentId": "element_7b2ec7ef6cc682e19e2d0f86d5da31ec",
+    "order": 2.0,
+    "text": "Delete"
+  },
+  "text_5192b2a9016e5f5e9e2d0f859d0c31ec": {
+    "kind": "text",
+    "parentId": "element_2aa7d3c88dfafb259e2d0f853f4231ec",
+    "order": 2.0,
+    "text": "Add tag"
+  },
+  "text_538d9583aa6dd5f39e2d0f83624e31ec": {
+    "kind": "text",
+    "parentId": "element_b5b513c529a051de9e2d0f83624c31ec",
+    "order": 1.0,
+    "text": "Starred repositories"
+  },
+  "text_58639d1c8826f4559e2d0f85088231ec": {
+    "kind": "text",
+    "parentId": "element_baab1b56175848409e2d0f85088031ec",
+    "order": 1.0,
+    "text": "Create private labels for the starred repositories you want to organize."
+  },
+  "text_602e5c7547bef7659e2d0f88552231ec": {
+    "kind": "text",
+    "parentId": "element_c255d5aec6f467089e2d0f884d5031ec",
+    "order": 1.0,
+    "text": "Sort by"
+  },
+  "text_6152d4cca154ade59e2d0f83a0e231ec": {
+    "kind": "text",
+    "parentId": "element_c39a5206208b29f09e2d0f83a0e031ec",
+    "order": 1.0,
+    "text": "Search"
+  },
+  "text_62d52ef786a584629e2d0f8b537431ec": {
+    "kind": "text",
+    "parentId": "element_c31ca42905d0008d9e2d0f8b537231ec",
+    "order": 1.0,
+    "text": "Please check your connection and try again."
+  },
+  "text_69a6795b0d52de799e2d0f8afd6a31ec": {
+    "kind": "text",
+    "parentId": "element_cbedf69c8c88217c9e2d0f8af59831ec",
+    "order": 1.0,
+    "text": "Tag action failed."
+  },
+  "text_6aeaf1337772ec419e2d0f86703a31ec": {
+    "kind": "text",
+    "parentId": "element_cb120f74f6a46f949e2d0f86686831ec",
+    "order": 1.0,
+    "text": "27 repos"
+  },
+  "text_745df57be60d6c8a9e2d0f871c4431ec": {
+    "kind": "text",
+    "parentId": "element_d68572bd6540d0b59e2d0f871c4231ec",
+    "order": 1.0,
+    "text": "Rust tooling"
+  },
+  "text_7a78756c2de109fc9e2d0f83819831ec": {
+    "kind": "text",
+    "parentId": "element_dcaff2a5ad1794079e2d0f83819631ec",
+    "order": 1.0,
+    "text": "Last synced Dec 30, 2026, 2:15 PM UTC"
+  },
+  "text_7e9c60f4eb16942b9e2d0f8d4f7e31ec": {
+    "kind": "text",
+    "parentId": "element_d0c3fe2e6a43142e9e2d0f8d47ac31ec",
+    "order": 1.0,
+    "text": "GitHub’s authorized OAuth apps"
+  },
+  "text_8037ed623473d1779e2d0f89189631ec": {
+    "kind": "text",
+    "parentId": "element_0715f4483149ee2b9e2d0f88f17e31ec",
+    "order": 2.0,
+    "text": "101,420"
+  },
+  "text_84e986c71c58e1099e2d0f8a2a4a31ec": {
+    "kind": "text",
+    "parentId": "element_e5111c789b9569ec9e2d0f8a227831ec",
+    "order": 1.0,
+    "text": "Component States & Modal Dialogs"
+  },
+  "text_86c4e919c55f7b569e2d0f88457c31ec": {
+    "kind": "text",
+    "parentId": "element_e70c67534494f2999e2d0f883daa31ec",
+    "order": 1.0,
+    "text": "1–14 of 14 repositories"
+  },
+  "text_8cef69020d2c83189e2d0f85377031ec": {
+    "kind": "text",
+    "parentId": "element_ed16e6bb8c61fb5b9e2d0f852f9e31ec",
+    "order": 1.0,
+    "text": "UI primitives"
+  },
+  "text_94670a70d2c96a849e2d0f87996831ec": {
+    "kind": "text",
+    "parentId": "element_82233444dd756f349e2d0f8762a831ec",
+    "order": 2.0,
+    "text": "Delete"
+  },
+  "text_96526d4b7bc8db499e2d0f860a8a31ec": {
+    "kind": "text",
+    "parentId": "element_c1af0b23878988339e2d0f85d3ce31ec",
+    "order": 2.0,
+    "text": "Save"
+  },
+  "text_9a818a591a9c81de9e2d0f84068c31ec": {
+    "kind": "text",
+    "parentId": "element_fcc9039299d305299e2d0f84068a31ec",
+    "order": 1.0,
+    "text": "All owners"
+  },
+  "text_9dff276698e349d89e2d0f8a033031ec": {
+    "kind": "text",
+    "parentId": "element_fe26bc981819d01b9e2d0f89fb5e31ec",
+    "order": 1.0,
+    "text": "Delete account"
+  },
+  "text_9f1e8610ab80a5ed9e2d0f8371f231ec": {
+    "kind": "text",
+    "parentId": "element_f1461c4a2b3725809e2d0f836a2031ec",
+    "order": 1.0,
+    "text": "Search your saved GitHub knowledge by repository name, owner, language, or repository attribute."
+  },
+  "text_a185fa368accf7899e2d0f8527ca31ec": {
+    "kind": "text",
+    "parentId": "element_03cd70680a0667ac9e2d0f851ff831ec",
+    "order": 1.0,
+    "text": "New tag"
+  },
+  "text_a9e91f4df6d4d8bd9e2d0f8c075231ec": {
+    "kind": "text",
+    "parentId": "element_0a109487760350809e2d0f8bff8031ec",
+    "order": 1.0,
+    "text": "Delete your Hoshino account?"
+  },
+  "text_ae661b057830947c9e2d0f8b631831ec": {
+    "kind": "text",
+    "parentId": "element_00ad90be076f10679e2d0f8b631631ec",
+    "order": 1.0,
+    "text": "Toast Feedback (Hamur Toast)"
+  },
+  "text_b0ba69317d8d55649e2d0f8ba1a831ec": {
+    "kind": "text",
+    "parentId": "element_12e1e76afd3bd5579e2d0f8b99d631ec",
+    "order": 1.0,
+    "text": "Sync complete."
+  },
+  "text_b1eee188e7a0605c9e2d0f87241831ec": {
+    "kind": "text",
+    "parentId": "element_12167fc266dbecb79e2d0f87241631ec",
+    "order": 1.0,
+    "text": "6 repos"
+  },
+  "text_b53765e80ee9d24b9e2d0f8b053e31ec": {
+    "kind": "text",
+    "parentId": "element_177ee3218e275a6e9e2d0f8afd6c31ec",
+    "order": 1.0,
+    "text": "A tag named “Try next” already exists."
+  },
+  "text_b7224cc2b7e888789e2d0f893fb031ec": {
+    "kind": "text",
+    "parentId": "element_2e005728b4c669649e2d0f89206831ec",
+    "order": 2.0,
+    "text": "Rust"
+  },
+  "text_b96682feadbb4d789e2d0f89767031ec": {
+    "kind": "text",
+    "parentId": "element_1bae18302cf1ed7b9e2d0f896e9e31ec",
+    "order": 1.0,
+    "text": "Tags"
+  },
+  "text_bb51e5d156bcfb559e2d0f87b0e231ec": {
+    "kind": "text",
+    "parentId": "element_1d99630ad5f773089e2d0f87a91031ec",
+    "order": 1.0,
+    "text": "Design systems"
+  },
+  "text_bc18b45395a141fa9e2d0f8a882431ec": {
+    "kind": "text",
+    "parentId": "element_1e4fcd9514dcc5e59e2d0f8a882231ec",
+    "order": 1.0,
+    "text": "Loading tags…"
+  },
+  "text_bc867da8b05825c59e2d0f82ed0231ec": {
+    "kind": "text",
+    "parentId": "element_f7d31801bc1bad879e2d0f82ae7631ec",
+    "order": 2.0,
+    "text": "Sign out (octocat)"
+  },
+  "text_bf38170d98bc15cf9e2d0f83f6e631ec": {
+    "kind": "text",
+    "parentId": "element_116fad4727f299ba9e2d0f83f6e431ec",
+    "order": 1.0,
+    "text": "Owner or organization"
+  },
+  "text_bff39eb63ea7929f9e2d0f88da0631ec": {
+    "kind": "text",
+    "parentId": "element_103b14efbddd0aa29e2d0f88d23431ec",
+    "order": 1.0,
+    "text": "denoland/deno"
+  },
+  "text_c07af3541df411e39e2d0f8a39ee31ec": {
+    "kind": "text",
+    "parentId": "element_22a2088d9d2269f69e2d0f8a321c31ec",
+    "order": 1.0,
+    "text": "Tag management feedback & account deletion dialog"
+  },
+  "text_c0f8b8a138a70d669e2d0f82875c31ec": {
+    "kind": "text",
+    "parentId": "element_212036dac7da8e899e2d0f827f8a31ec",
+    "order": 1.0,
+    "text": "GitHub"
+  },
+  "text_c6f78f03aed0416a9e2d0f897e4431ec": {
+    "kind": "text",
+    "parentId": "element_273f05452e0ecd759e2d0f897e4231ec",
+    "order": 1.0,
+    "text": "Try next"
+  },
+  "text_c7be598eee3c91d79e2d0f8d66f631ec": {
+    "kind": "text",
+    "parentId": "element_59e5d7c06d6915a29e2d0f8d66f431ec",
+    "order": 1.0,
+    "text": "Cancel"
+  },
+  "text_d5dea032265f59b09e2d0f83e74031ec": {
+    "kind": "text",
+    "parentId": "element_36063e6ba595d21b9e2d0f83d79e31ec",
+    "order": 1.0,
+    "text": "Search starred repositories…"
+  },
+  "text_d74bdd3fa4ac0d029e2d0f89cc7431ec": {
+    "kind": "text",
+    "parentId": "element_29735b7123da8d359e2d0f89c4a231ec",
+    "order": 1.0,
+    "text": "Add a tag…"
+  },
+  "text_d80dd9c0c530ae459e2d0f82604231ec": {
+    "kind": "text",
+    "parentId": "element_fea46af542d2bd169e2d0f82315c31ec",
+    "order": 3.0,
+    "text": "Hoshino"
+  },
+  "text_db7b7ace4378025f9e2d0f882e0631ec": {
+    "kind": "text",
+    "parentId": "element_c92724124dabff5f9e2d0f87f74631ec",
+    "order": 2.0,
+    "text": "Delete"
+  },
+  "text_dd565d20ec781a949e2d0f86ce0831ec": {
+    "kind": "text",
+    "parentId": "element_08a37bf9e83f4c1e9e2d0f86780c31ec",
+    "order": 2.0,
+    "text": "Save"
+  },
+  "text_e46a4dfe5cafef079e2d0f875ad631ec": {
+    "kind": "text",
+    "parentId": "element_5fa76857586ee8199e2d0f872bea31ec",
+    "order": 2.0,
+    "text": "Save"
+  },
+  "text_e59eca55c647ae6f9e2d0f826fe631ec": {
+    "kind": "text",
+    "parentId": "element_47c6438f45fd2e129e2d0f82681431ec",
+    "order": 1.0,
+    "text": "Your starred repositories, organized for the next thing you need to build."
+  },
+  "text_e64594d005a91ba49e2d0f85c42831ec": {
+    "kind": "text",
+    "parentId": "element_788d120984e393979e2d0f85bc5631ec",
+    "order": 1.0,
+    "text": "Try next"
+  },
+  "text_f4b3b957a9058c6a9e2d0f89478431ec": {
+    "kind": "text",
+    "parentId": "element_56fb368928b200059e2d0f89478231ec",
+    "order": 1.0,
+    "text": "Created May 15, 2018"
+  },
+  "text_f57a0bd2e860591f9e2d0f8d18c631ec": {
+    "kind": "text",
+    "parentId": "element_57a18114779e403a9e2d0f8c0f2431ec",
+    "order": 1.0,
+    "text": "This permanently deletes the Hoshino profile for octocat, stored GitHub credentials, synced repositories, private tags and assignments. You’ll be signed out on every device. Signing in again starts an empty library."
+  },
+  "text_f8e2d66657d7f89f9e2d0f87c08631ec": {
+    "kind": "text",
+    "parentId": "element_592a6f9fd70a03629e2d0f87b8b431ec",
+    "order": 1.0,
+    "text": "0 repos"
+  },
+  "text_f9a9a0e0973c5c2c9e2d0f8aaf3831ec": {
+    "kind": "text",
+    "parentId": "element_5bd13e1a166bd8479e2d0f8aaf3631ec",
+    "order": 1.0,
+    "text": "Preparing your private tag list."
+  },
+  "text_fb848b3b303cee319e2d0f88e1da31ec": {
+    "kind": "text",
+    "parentId": "element_5dcc017cbf6a6a5c9e2d0f88e1d831ec",
+    "order": 1.0,
+    "text": "A modern runtime for JavaScript and TypeScript."
+  },
+  "text_fc4b5a467f18665e9e2d0f8bb14c31ec": {
+    "kind": "text",
+    "parentId": "element_5e72d3fffe56e9799e2d0f8ba1aa31ec",
+    "order": 1.0,
+    "text": "142 starred repos are now up to date."
+  }
+}

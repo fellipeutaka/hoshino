@@ -23,17 +23,35 @@ function repositoryNames() {
     .map((link) => link.textContent);
 }
 
-function choose(filter: string, name: string) {
-  const field = screen.getByRole("combobox", { name: `Filter by ${filter}` });
-  fireEvent.keyDown(field, { key: "ArrowDown" });
-  fireEvent.click(screen.getByRole("option", { name }));
+const filterTriggerPatterns = {
+  owner: /^Owner/u,
+  language: /^Language/u,
+  tag: /^Tags/u,
+} as const;
 
-  if (field.getAttribute("aria-expanded") === "true") {
-    fireEvent.keyDown(field, { key: "Escape" });
+function choose(filter: keyof typeof filterTriggerPatterns, name: string) {
+  const trigger = screen.getByRole("button", {
+    name: filterTriggerPatterns[filter],
+  });
+
+  if (trigger.getAttribute("aria-expanded") !== "true") {
+    fireEvent.click(trigger);
+  }
+
+  fireEvent.click(screen.getByRole("button", { name }));
+
+  if (trigger.getAttribute("aria-expanded") === "true") {
+    fireEvent.click(trigger);
   }
 }
 
 function attribute(name: string, option: string) {
+  const trigger = screen.getByRole("button", { name: /^Attributes/u });
+
+  if (trigger.getAttribute("aria-expanded") !== "true") {
+    fireEvent.click(trigger);
+  }
+
   const group = screen.getByRole("radiogroup", { name });
   fireEvent.click(within(group).getByRole("radio", { name: option }));
 }
@@ -83,7 +101,7 @@ describe("demo library", () => {
 
   it("combines owner, multiple languages, attributes, tags and search", () => {
     openDemo();
-    choose("primary language", "Rust");
+    choose("language", "Rust");
 
     expect(repositoryNames()).toStrictEqual([
       "denoland/deno",
@@ -91,8 +109,8 @@ describe("demo library", () => {
       "rust-lang/rust",
     ]);
 
-    choose("primary language", "TypeScript");
-    choose("owner or organization", "denoland");
+    choose("language", "TypeScript");
+    choose("owner", "denoland");
 
     expect(repositoryNames()).toStrictEqual([
       "denoland/deno",
@@ -122,7 +140,7 @@ describe("demo library", () => {
 
   it("keeps a tag or untagged selection local and discards it on exit", () => {
     openDemo();
-    choose("owner or organization", "denoland");
+    choose("owner", "denoland");
     choose("tag", "Try next");
     choose("tag", "Untagged");
 
@@ -143,8 +161,8 @@ describe("demo library", () => {
     openDemo();
     const search = screen.getByRole<HTMLInputElement>("searchbox");
     fireEvent.change(search, { target: { value: "deno" } });
-    choose("owner or organization", "denoland");
-    choose("primary language", "Rust");
+    choose("owner", "denoland");
+    choose("language", "Rust");
     choose("tag", "Try next");
     attribute("Private", "Only");
 
@@ -191,7 +209,7 @@ describe("demo library", () => {
 
     expect(repositoryNames()).toHaveLength(9);
 
-    choose("primary language", "Python");
+    choose("language", "Python");
 
     expect(repositoryNames()).toStrictEqual(["python/cpython"]);
 

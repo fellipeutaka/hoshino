@@ -8,21 +8,44 @@ import {
   signInWithGitHub,
 } from "#/features/auth/lib/session.ts";
 import { authClient } from "#/lib/auth-client.ts";
+import { cn } from "#/lib/cva";
 
 interface DeleteAccountProps {
   name: string;
   sessionId: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
+  triggerClassName?: string;
 }
 
-export function DeleteAccount({ name, sessionId }: DeleteAccountProps) {
+export function DeleteAccount({
+  name,
+  sessionId,
+  open: controlledOpen,
+  onOpenChange,
+  hideTrigger = false,
+  triggerClassName,
+}: DeleteAccountProps) {
   const cancel = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : uncontrolledOpen;
 
   const [phase, setPhase] = useState<"ready" | "pending" | "sign-in" | "error">(
     "ready"
   );
 
   const pending = phase === "pending";
+
+  function setOpen(next: boolean) {
+    if (!isControlled) {
+      setUncontrolledOpen(next);
+    }
+
+    onOpenChange?.(next);
+  }
 
   async function confirm() {
     setPhase("pending");
@@ -63,21 +86,31 @@ export function DeleteAccount({ name, sessionId }: DeleteAccountProps) {
 
   return (
     <AlertDialog.Root
-      open={open}
       onOpenChange={(next) => {
         if (!pending) {
           setPhase("ready");
           setOpen(next);
         }
       }}
+      open={open}
     >
-      <AlertDialog.Trigger render={<Button variant="ghost" size="sm" />}>
-        Delete account
-      </AlertDialog.Trigger>
+      {!hideTrigger && (
+        <AlertDialog.Trigger
+          render={
+            <Button
+              className={cn(triggerClassName)}
+              size="sm"
+              variant="ghost"
+            />
+          }
+        >
+          Delete account
+        </AlertDialog.Trigger>
+      )}
       <AlertDialog.Portal>
-        <AlertDialog.Backdrop className="bg-foreground/50 fixed inset-0 z-40" />
+        <AlertDialog.Backdrop className="hoshino-dialog-backdrop bg-foreground/50 fixed inset-0 z-40" />
         <AlertDialog.Popup
-          className="bg-background text-foreground fixed top-1/2 left-1/2 z-50 flex max-h-[90dvh] w-[min(28rem,calc(100%-2rem))] -translate-1/2 flex-col gap-4 overflow-y-auto rounded-xl border p-6 shadow-lg"
+          className="hoshino-dialog-popup bg-background text-foreground fixed top-1/2 left-1/2 z-50 flex max-h-[90dvh] w-[min(28rem,calc(100%-2rem))] -translate-1/2 flex-col gap-4 overflow-y-auto rounded-xl border p-6 shadow-lg"
           initialFocus={cancel}
         >
           <AlertDialog.Title className="text-lg font-semibold">
@@ -123,7 +156,7 @@ export function DeleteAccount({ name, sessionId }: DeleteAccountProps) {
               Cancel
             </AlertDialog.Close>
             {phase === "sign-in" ? (
-              <Button type="button" onClick={signInWithGitHub}>
+              <Button onClick={signInWithGitHub} type="button">
                 Sign in again with GitHub
               </Button>
             ) : (
@@ -132,8 +165,8 @@ export function DeleteAccount({ name, sessionId }: DeleteAccountProps) {
                 onClick={() => {
                   void confirm();
                 }}
-                variant="destructive"
                 type="button"
+                variant="destructive"
               >
                 {pending ? "Deleting…" : "Permanently delete account"}
               </Button>

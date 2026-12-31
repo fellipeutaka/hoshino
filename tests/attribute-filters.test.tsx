@@ -20,6 +20,7 @@ describe("repository attribute controls", () => {
   it("starts every repository attribute at Any", () => {
     render(
       <AttributeFilters
+        defaultOpen
         onValueChange={vi.fn<() => void>(() => {})}
         value={{}}
       />
@@ -41,7 +42,9 @@ describe("repository attribute controls", () => {
       () => {}
     );
 
-    render(<AttributeFilters onValueChange={onValueChange} value={{}} />);
+    render(
+      <AttributeFilters defaultOpen onValueChange={onValueChange} value={{}} />
+    );
 
     fireEvent.click(
       within(screen.getByRole("radiogroup", { name: "Private" })).getByRole(
@@ -77,6 +80,7 @@ describe("repository attribute controls", () => {
 
       render(
         <AttributeFilters
+          defaultOpen
           onValueChange={onValueChange}
           value={{ isFork: false }}
         />
@@ -95,6 +99,7 @@ describe("repository attribute controls", () => {
   it("explains that visibility comes from the snapshot and how unknown values behave", () => {
     render(
       <AttributeFilters
+        defaultOpen
         onValueChange={vi.fn<() => void>(() => {})}
         value={{}}
       />

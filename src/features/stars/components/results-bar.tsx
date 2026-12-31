@@ -19,13 +19,13 @@ export function ResultsBar({
 }: {
   resultsRef: Ref<HTMLParagraphElement>;
   summary: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p
         aria-live="polite"
-        className="text-muted-foreground focus-visible:ring-ring scroll-mt-4 rounded-sm text-sm tabular-nums focus-visible:ring-2"
+        className="text-muted-foreground focus-visible:ring-ring scroll-mt-24 rounded-sm text-xs tabular-nums focus-visible:ring-2"
         ref={resultsRef}
         tabIndex={-1}
       >

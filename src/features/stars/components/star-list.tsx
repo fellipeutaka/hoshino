@@ -22,7 +22,6 @@ import type { StarSortValue } from "#/features/stars/schemas.ts";
 import { TagManagementContainer } from "#/features/tags/components/tag-management-container.tsx";
 import { userTagsQueryOptions } from "#/features/tags/queries.ts";
 
-import { LibraryExport } from "./library-export.tsx";
 import { ResultsBar, useResultsFocus } from "./results-bar.tsx";
 import { EmptyStarList, StarFilters } from "./star-filters.tsx";
 import { StarPagination } from "./star-pagination.tsx";
@@ -110,7 +109,7 @@ function ResultSummary({
       <>
         <LoaderCircleIcon
           aria-hidden="true"
-          className="mr-2 inline size-4 animate-spin"
+          className="mr-1.5 inline size-3.5 animate-spin"
         />
         Loading repositories…
       </>
@@ -159,8 +158,17 @@ function usePaginatedResultsFocus(
   return { resultsRef, focusResults, changePage };
 }
 
+function formatTagCount(count: number | undefined) {
+  if (count === undefined) {
+    return null;
+  }
+
+  return `${countFormat.format(count)} ${count === 1 ? "tag" : "tags"}`;
+}
+
 export function StarList() {
   const newTagInputRef = useRef<HTMLInputElement>(null);
+  const [manageTagsOpen, setManageTagsOpen] = useState(false);
   const [selection, setSelection] = useState(initialStarListFilters);
   const { data: tags } = useQuery(userTagsQueryOptions());
 
@@ -190,37 +198,69 @@ export function StarList() {
     setSelection((currentFilters) => ({ ...currentFilters, ...patch }));
   }
 
+  function openManageTags() {
+    setManageTagsOpen(true);
+  }
+
+  const tagCountLabel = formatTagCount(tags?.length);
+
   return (
     <section
       aria-labelledby="repository-index-heading"
-      className="flex flex-col gap-6"
+      className="flex flex-col gap-5"
     >
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <h2
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h1
             className="text-xl font-semibold tracking-tight sm:text-2xl"
             id="repository-index-heading"
           >
             Starred repositories
-          </h2>
-          <p className="text-muted-foreground max-w-prose text-sm">
-            Search your saved GitHub knowledge by repository name, owner,
-            language, or repository attribute.
-          </p>
+          </h1>
+          {tagCountLabel && (
+            <span className="text-muted-foreground text-xs tabular-nums">
+              {tagCountLabel}
+            </span>
+          )}
         </div>
-        {facets.data && <SyncStatus {...facets.data} />}
+        {facets.data && (
+          <div className="lg:hidden">
+            <SyncStatus {...facets.data} />
+          </div>
+        )}
       </div>
 
       <StarFilters
         filters={filters}
-        updateFilters={updateFilters}
-        owners={owners}
-        languageOptions={languageOptions}
-        tags={tags ?? []}
         focusResults={focusResults}
-      >
-        <TagManagementContainer newTagInputRef={newTagInputRef} />
-      </StarFilters>
+        languageOptions={languageOptions}
+        onManageTags={openManageTags}
+        owners={owners}
+        resultsSlot={
+          <ResultsBar
+            resultsRef={resultsRef}
+            summary={
+              <ResultSummary data={data} isError={query.isError} page={page} />
+            }
+          >
+            <StarSort
+              onValueChange={(value) => {
+                setSort(value);
+                setPage(1);
+              }}
+              value={sort}
+            />
+          </ResultsBar>
+        }
+        tags={tags ?? []}
+        updateFilters={updateFilters}
+      />
+
+      <TagManagementContainer
+        newTagInputRef={newTagInputRef}
+        onOpenChange={setManageTagsOpen}
+        open={manageTagsOpen}
+      />
 
       {facets.isError && (
         <div className="flex flex-wrap items-center gap-2 text-sm" role="alert">
@@ -238,32 +278,17 @@ export function StarList() {
         </div>
       )}
 
-      <ResultsBar
-        resultsRef={resultsRef}
-        summary={
-          <ResultSummary page={page} data={data} isError={query.isError} />
-        }
-      >
-        <StarSort
-          onValueChange={(value) => {
-            setSort(value);
-            setPage(1);
-          }}
-          value={sort}
-        />
-      </ResultsBar>
-
       {hasVisibilityFilter(filters) && (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-muted-foreground text-xs">
           Visibility filters leave out repositories with unknown visibility.
-          Sync starred repos to check them with GitHub.
+          Sync stars to check them with GitHub.
         </p>
       )}
 
       {missingCreationDates && (
-        <p className="text-muted-foreground text-sm">
-          Repositories without a creation date appear last. Sync starred repos
-          to refresh these dates from GitHub.
+        <p className="text-muted-foreground text-xs">
+          Repositories without a creation date appear last. Sync stars to
+          refresh these dates from GitHub.
         </p>
       )}
 
@@ -303,7 +328,10 @@ export function StarList() {
       )}
 
       {data && data.items.length > 0 && (
-        <ItemGroup aria-label="Starred repositories">
+        <ItemGroup
+          aria-label="Starred repositories"
+          className="border-border bg-card divide-border gap-0 divide-y overflow-hidden rounded-xl border"
+        >
           {data.items.map((star) => (
             <StarRepositoryCardContainer
               assignedTags={star.tags}
@@ -315,21 +343,21 @@ export function StarList() {
               htmlUrl={star.htmlUrl}
               key={star.id}
               language={star.language}
-              onCreateTag={() => newTagInputRef.current?.focus()}
+              onCreateTag={openManageTags}
               stargazersCount={star.stargazersCount}
               starredAt={star.starredAt}
             />
           ))}
         </ItemGroup>
       )}
+
       {pageCount > 1 && (
         <StarPagination
+          onPageChange={changePage}
           page={page}
           pageCount={pageCount}
-          onPageChange={changePage}
         />
       )}
-      <LibraryExport />
     </section>
   );
 }
