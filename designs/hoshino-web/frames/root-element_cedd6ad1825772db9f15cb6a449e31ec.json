@@ -1,0 +1,19 @@
+{
+  "element_cedd6ad1825772db9f15cb6a449e31ec": {
+    "kind": "element",
+    "parentId": null,
+    "order": 9216.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "data-sheet-page": "Refined UI — Operate Polish"
+    },
+    "styles": {
+      "position": "relative",
+      "width": "1440px",
+      "height": "900px",
+      "overflow": "visible",
+      "background": "transparent"
+    }
+  }
+}

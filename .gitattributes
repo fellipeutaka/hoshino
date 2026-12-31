@@ -1,0 +1,4 @@
+designs/** linguist-generated
+designs/*/*.json merge=sheet
+designs/*/frames/*.json merge=sheet
+designs/*/assets/* -text -merge

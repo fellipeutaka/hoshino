@@ -1,0 +1,701 @@
+{
+  "element_02f8d27074c20d489debf8e13a5031ec": {
+    "kind": "element",
+    "parentId": "element_63206837f518765b9debf8e122de31ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "width": "28",
+      "height": "28",
+      "viewBox": "0 0 32 32",
+      "fill": "none"
+    },
+    "styles": {}
+  },
+  "element_059a84938ce5630a9debf8e4fb8431ec": {
+    "kind": "element",
+    "parentId": "element_49fcc18a0411eb5b9debf8e4b51e31ec",
+    "order": 12.0,
+    "namespace": "html",
+    "tag": "dd",
+    "attributes": {
+      "class": "meta-dd"
+    },
+    "styles": {}
+  },
+  "element_0edbebfcf27916509cea51ff1fa031ec": {
+    "kind": "element",
+    "parentId": "element_6beae9bf55b262929cb76e8977f431ec",
+    "order": 4096.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "hoshino-confirm-dark",
+      "data-name": "Review Tag Confirmation (Dark)",
+      "data-scope_e3862cc22a29d4db9debf8e67a9e31ec": ""
+    },
+    "styles": {
+      "position": "absolute",
+      "left": "1568px",
+      "top": "1367px"
+    }
+  },
+  "element_133d27ac7f7468f89debf8e4303031ec": {
+    "kind": "element",
+    "parentId": "element_8a1ac95679ada1549debf8e3e20831ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_17dedacf969862929debf8e53a1431ec": {
+    "kind": "element",
+    "parentId": "element_6806508517d2ea459debf8e5324231ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "repo-row"
+    },
+    "styles": {}
+  },
+  "element_29d3b290f95704d99debf8e410ea31ec": {
+    "kind": "element",
+    "parentId": "element_8a1ac95679ada1549debf8e3e20831ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "svg",
+    "attributes": {
+      "viewBox": "0 0 24 24",
+      "fill": "none",
+      "stroke": "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-label": "Tag",
+      "data-icon-library": "lucide",
+      "data-icon-name": "Tag",
+      "width": "24",
+      "height": "24"
+    },
+    "styles": {
+      "width": "16px",
+      "height": "16px",
+      "color": "#a1a1a1"
+    }
+  },
+  "element_2c75653211790a1b9debf8e5229e31ec": {
+    "kind": "element",
+    "parentId": "element_412bf066935992a49debf8e50b2831ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "body-copy"
+    },
+    "styles": {}
+  },
+  "element_3346b6a78a31684a9debf8e4c4c431ec": {
+    "kind": "element",
+    "parentId": "element_49fcc18a0411eb5b9debf8e4b51e31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "dd",
+    "attributes": {
+      "class": "meta-dd"
+    },
+    "styles": {}
+  },
+  "element_3a1780cb0308ce919debf8e45f1a31ec": {
+    "kind": "element",
+    "parentId": "element_50ce133f7de96f1a9debf8e447a431ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "request-summary"
+    },
+    "styles": {}
+  },
+  "element_412bf066935992a49debf8e50b2831ec": {
+    "kind": "element",
+    "parentId": "element_50ce133f7de96f1a9debf8e447a431ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "section",
+    "attributes": {
+      "class": "repos-section"
+    },
+    "styles": {}
+  },
+  "element_49fcc18a0411eb5b9debf8e4b51e31ec": {
+    "kind": "element",
+    "parentId": "element_3a1780cb0308ce919debf8e45f1a31ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "dl",
+    "attributes": {
+      "class": "meta-dl"
+    },
+    "styles": {}
+  },
+  "element_4c9ef42d1c3a93659debf8e59fc231ec": {
+    "kind": "element",
+    "parentId": "element_aec672e49c8f1b589debf8e597f031ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "repo-name"
+    },
+    "styles": {}
+  },
+  "element_4e89ddc37b364d429debf8e3ca9431ec": {
+    "kind": "element",
+    "parentId": "element_63206837f518765b9debf8e122de31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_50ce133f7de96f1a9debf8e447a431ec": {
+    "kind": "element",
+    "parentId": "element_0edbebfcf27916509cea51ff1fa031ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "main",
+    "attributes": {
+      "class": "main-container"
+    },
+    "styles": {}
+  },
+  "element_613507119e1a185e9debf8e5884c31ec": {
+    "kind": "element",
+    "parentId": "element_c37c9dd71f6c90519debf8e5807a31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "repo-name"
+    },
+    "styles": {}
+  },
+  "element_63206837f518765b9debf8e122de31ec": {
+    "kind": "element",
+    "parentId": "element_c557e6ed766dfe0e9debf8e10b6c31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "brand-link"
+    },
+    "styles": {}
+  },
+  "element_6806508517d2ea459debf8e5324231ec": {
+    "kind": "element",
+    "parentId": "element_412bf066935992a49debf8e50b2831ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "repos-card"
+    },
+    "styles": {}
+  },
+  "element_6e936cfe86f60ebc9debf8e495d831ec": {
+    "kind": "element",
+    "parentId": "element_e5717598812866589debf8e4863031ec",
+    "order": 3.0,
+    "namespace": "html",
+    "tag": "strong",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_70d7a22a88aa48149debf8e4d46831ec": {
+    "kind": "element",
+    "parentId": "element_49fcc18a0411eb5b9debf8e4b51e31ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "dt",
+    "attributes": {
+      "class": "meta-dt"
+    },
+    "styles": {}
+  },
+  "element_7389554da0ce42169debf8e5d67c31ec": {
+    "kind": "element",
+    "parentId": "element_d5b0d3032100d2699debf8e5bf0a31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "repo-name"
+    },
+    "styles": {}
+  },
+  "element_7564be63ffca10fb9debf8e4285e31ec": {
+    "kind": "element",
+    "parentId": "element_29d3b290f95704d99debf8e410ea31ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "circle",
+    "attributes": {
+      "cx": "7.5",
+      "cy": "7.5",
+      "r": ".5",
+      "fill": "currentColor"
+    },
+    "styles": {}
+  },
+  "element_7a5aa6f11986d08d9debf8e5613231ec": {
+    "kind": "element",
+    "parentId": "element_dc823ca89adb58b09debf8e5596031ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "repo-name"
+    },
+    "styles": {}
+  },
+  "element_8349ff2100d6ea4d9debf8e4863231ec": {
+    "kind": "element",
+    "parentId": "element_e5717598812866589debf8e4863031ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "strong",
+    "attributes": {},
+    "styles": {}
+  },
+  "element_87eb924418fbe0579debf8e570d631ec": {
+    "kind": "element",
+    "parentId": "element_dc823ca89adb58b09debf8e5596031ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "repo-facts"
+    },
+    "styles": {}
+  },
+  "element_882fe7b022afe34f9debf8e5af6631ec": {
+    "kind": "element",
+    "parentId": "element_aec672e49c8f1b589debf8e597f031ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "repo-facts"
+    },
+    "styles": {}
+  },
+  "element_8a1ac95679ada1549debf8e3e20831ec": {
+    "kind": "element",
+    "parentId": "element_c557e6ed766dfe0e9debf8e10b6c31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "header-meta"
+    },
+    "styles": {}
+  },
+  "element_90f131259466471e9debf8e5518c31ec": {
+    "kind": "element",
+    "parentId": "element_f1384f9b14b8d7219debf8e549ba31ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "repo-name"
+    },
+    "styles": {}
+  },
+  "element_9a6435ec2543e75f9debf8e5f5c631ec": {
+    "kind": "element",
+    "parentId": "element_fcabb3a3a59467929debf8e5edf431ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "btn btn-destructive"
+    },
+    "styles": {}
+  },
+  "element_a0b15bbafb8cc5e59debf8e3b32231ec": {
+    "kind": "element",
+    "parentId": "element_02f8d27074c20d489debf8e13a5031ec",
+    "order": 2.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "fill": "#e5e5e5",
+      "fill-rule": "evenodd",
+      "d": "M21 0C23 8 24 9 32 11C24 13 23 14 21 22C19 14 18 13 10 11C18 9 19 8 21 0Z M12 14L15 15.5L16.5 18.5L3 31H0V27.5Z M6 13L9 14L0 22V19Z M17 21L18 24L12 31H8Z"
+    },
+    "styles": {}
+  },
+  "element_a7f5217f2bb717199debf8e6056a31ec": {
+    "kind": "element",
+    "parentId": "element_fcabb3a3a59467929debf8e5edf431ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "btn btn-outline"
+    },
+    "styles": {}
+  },
+  "element_aec672e49c8f1b589debf8e597f031ec": {
+    "kind": "element",
+    "parentId": "element_6806508517d2ea459debf8e5324231ec",
+    "order": 10.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "repo-row"
+    },
+    "styles": {}
+  },
+  "element_b5975c081647eb6f9debf8e541e631ec": {
+    "kind": "element",
+    "parentId": "element_17dedacf969862929debf8e53a1431ec",
+    "order": 1.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "repo-name"
+    },
+    "styles": {}
+  },
+  "element_bc78adbd8f1f489e9debf8e4e40c31ec": {
+    "kind": "element",
+    "parentId": "element_49fcc18a0411eb5b9debf8e4b51e31ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "dd",
+    "attributes": {
+      "class": "meta-dd"
+    },
+    "styles": {}
+  },
+  "element_bf1a40d0a72356489debf8e5de5031ec": {
+    "kind": "element",
+    "parentId": "element_d5b0d3032100d2699debf8e5bf0a31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "span",
+    "attributes": {
+      "class": "repo-facts"
+    },
+    "styles": {}
+  },
+  "element_c37c9dd71f6c90519debf8e5807a31ec": {
+    "kind": "element",
+    "parentId": "element_6806508517d2ea459debf8e5324231ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "repo-row"
+    },
+    "styles": {}
+  },
+  "element_c557e6ed766dfe0e9debf8e10b6c31ec": {
+    "kind": "element",
+    "parentId": "element_0edbebfcf27916509cea51ff1fa031ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "header",
+    "attributes": {
+      "class": "brand-header"
+    },
+    "styles": {}
+  },
+  "element_d5b0d3032100d2699debf8e5bf0a31ec": {
+    "kind": "element",
+    "parentId": "element_6806508517d2ea459debf8e5324231ec",
+    "order": 12.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "repo-row repo-row-last"
+    },
+    "styles": {}
+  },
+  "element_d7ac34d9780084069debf8e418bc31ec": {
+    "kind": "element",
+    "parentId": "element_29d3b290f95704d99debf8e410ea31ec",
+    "order": 1.0,
+    "namespace": "svg",
+    "tag": "path",
+    "attributes": {
+      "d": "M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"
+    },
+    "styles": {}
+  },
+  "element_d9e00a1582b772b69debf8e46ebc31ec": {
+    "kind": "element",
+    "parentId": "element_3a1780cb0308ce919debf8e45f1a31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "h2",
+    "attributes": {
+      "class": "request-heading"
+    },
+    "styles": {}
+  },
+  "element_dc823ca89adb58b09debf8e5596031ec": {
+    "kind": "element",
+    "parentId": "element_6806508517d2ea459debf8e5324231ec",
+    "order": 6.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "repo-row"
+    },
+    "styles": {}
+  },
+  "element_e0e479af12040a919debf8e512fa31ec": {
+    "kind": "element",
+    "parentId": "element_412bf066935992a49debf8e50b2831ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "h3",
+    "attributes": {
+      "class": "repos-heading"
+    },
+    "styles": {}
+  },
+  "element_e5717598812866589debf8e4863031ec": {
+    "kind": "element",
+    "parentId": "element_3a1780cb0308ce919debf8e45f1a31ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "p",
+    "attributes": {
+      "class": "body-copy"
+    },
+    "styles": {}
+  },
+  "element_f1384f9b14b8d7219debf8e549ba31ec": {
+    "kind": "element",
+    "parentId": "element_6806508517d2ea459debf8e5324231ec",
+    "order": 4.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "repo-row"
+    },
+    "styles": {}
+  },
+  "element_f7b54bd48bdc64989debf8e4bcf031ec": {
+    "kind": "element",
+    "parentId": "element_49fcc18a0411eb5b9debf8e4b51e31ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "dt",
+    "attributes": {
+      "class": "meta-dt"
+    },
+    "styles": {}
+  },
+  "element_f80999008e706f589debf8e4f3b031ec": {
+    "kind": "element",
+    "parentId": "element_49fcc18a0411eb5b9debf8e4b51e31ec",
+    "order": 10.0,
+    "namespace": "html",
+    "tag": "dt",
+    "attributes": {
+      "class": "meta-dt"
+    },
+    "styles": {}
+  },
+  "element_fcabb3a3a59467929debf8e5edf431ec": {
+    "kind": "element",
+    "parentId": "element_50ce133f7de96f1a9debf8e447a431ec",
+    "order": 8.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "class": "action-row"
+    },
+    "styles": {}
+  },
+  "element_fe869579fc97cf179debf8e44f7631ec": {
+    "kind": "element",
+    "parentId": "element_50ce133f7de96f1a9debf8e447a431ec",
+    "order": 2.0,
+    "namespace": "html",
+    "tag": "h1",
+    "attributes": {
+      "class": "page-title"
+    },
+    "styles": {}
+  },
+  "text_0c6bd60705bc8f399debf8e49daa31ec": {
+    "kind": "text",
+    "parentId": "element_6e936cfe86f60ebc9debf8e495d831ec",
+    "order": 1.0,
+    "text": "Fellipe Utaka"
+  },
+  "text_0f0d895a1dc19cb39debf8e5884e31ec": {
+    "kind": "text",
+    "parentId": "element_613507119e1a185e9debf8e5884c31ec",
+    "order": 1.0,
+    "text": "oven-sh/bun"
+  },
+  "text_1141de962075c60b9debf8e5d67e31ec": {
+    "kind": "text",
+    "parentId": "element_7389554da0ce42169debf8e5d67c31ec",
+    "order": 1.0,
+    "text": "antfu/ni"
+  },
+  "text_1813283b994c58aa9debf8e5690431ec": {
+    "kind": "text",
+    "parentId": "element_7a5aa6f11986d08d9debf8e5613231ec",
+    "order": 1.0,
+    "text": "fellipeutaka/internal-notes"
+  },
+  "text_1ea024730850cc399debf8e4d46a31ec": {
+    "kind": "text",
+    "parentId": "element_70d7a22a88aa48149debf8e4d46831ec",
+    "order": 1.0,
+    "text": "Asked"
+  },
+  "text_2102616b879d72aa9debf8e48e0431ec": {
+    "kind": "text",
+    "parentId": "element_8349ff2100d6ea4d9debf8e4863231ec",
+    "order": 1.0,
+    "text": "Claude Desktop"
+  },
+  "text_25a41b8e9fa118049debf8e578a831ec": {
+    "kind": "text",
+    "parentId": "element_87eb924418fbe0579debf8e570d631ec",
+    "order": 1.0,
+    "text": "Private"
+  },
+  "text_37f869faa2555f549debf8e5af6831ec": {
+    "kind": "text",
+    "parentId": "element_882fe7b022afe34f9debf8e5af6631ec",
+    "order": 1.0,
+    "text": "Private, Inactive"
+  },
+  "text_383cbf36a409971c9debf8e5fd9831ec": {
+    "kind": "text",
+    "parentId": "element_9a6435ec2543e75f9debf8e5f5c631ec",
+    "order": 1.0,
+    "text": "Delete tag"
+  },
+  "text_3ec9bb6e1b2dc3239debf8e5518e31ec": {
+    "kind": "text",
+    "parentId": "element_90f131259466471e9debf8e5518c31ec",
+    "order": 1.0,
+    "text": "tanstack/router"
+  },
+  "text_45cdaab9ab629b6e9debf8e6056c31ec": {
+    "kind": "text",
+    "parentId": "element_a7f5217f2bb717199debf8e6056a31ec",
+    "order": 1.0,
+    "text": "Decline"
+  },
+  "text_47b88c5e027de61b9debf8e47e5e31ec": {
+    "kind": "text",
+    "parentId": "element_d9e00a1582b772b69debf8e46ebc31ec",
+    "order": 1.0,
+    "text": "Delete the tag “to-archive”?"
+  },
+  "text_536fc652950d57549debf8e541e831ec": {
+    "kind": "text",
+    "parentId": "element_b5975c081647eb6f9debf8e541e631ec",
+    "order": 1.0,
+    "text": "vercel/next.js"
+  },
+  "text_5a3117c60ec5f09b9debf8e4ebde31ec": {
+    "kind": "text",
+    "parentId": "element_bc78adbd8f1f489e9debf8e4e40c31ec",
+    "order": 1.0,
+    "text": "Dec 31, 2026, 9:52 AM UTC"
+  },
+  "text_5ed2ca1926eed6659debf8e5e62231ec": {
+    "kind": "text",
+    "parentId": "element_bf1a40d0a72356489debf8e5de5031ec",
+    "order": 1.0,
+    "text": "Inactive"
+  },
+  "text_67c203490d3eeb2d9debf8e4f3b231ec": {
+    "kind": "text",
+    "parentId": "element_f80999008e706f589debf8e4f3b031ec",
+    "order": 1.0,
+    "text": "Answer by"
+  },
+  "text_8ebce3e991b286a69debf8e512fc31ec": {
+    "kind": "text",
+    "parentId": "element_e0e479af12040a919debf8e512fa31ec",
+    "order": 1.0,
+    "text": "Repositories with this tag"
+  },
+  "text_958dcd1d0a8ae08d9debf8e4bcf231ec": {
+    "kind": "text",
+    "parentId": "element_f7b54bd48bdc64989debf8e4bcf031ec",
+    "order": 1.0,
+    "text": "Agent connected"
+  },
+  "text_9c5f1e827c424ec49debf8e4574831ec": {
+    "kind": "text",
+    "parentId": "element_fe869579fc97cf179debf8e44f7631ec",
+    "order": 1.0,
+    "text": "Review an agent’s request"
+  },
+  "text_a3530edc1393eb579debf8e5035631ec": {
+    "kind": "text",
+    "parentId": "element_059a84938ce5630a9debf8e4fb8431ec",
+    "order": 1.0,
+    "text": "Dec 31, 2026, 10:07 AM UTC"
+  },
+  "text_aa245841856b731e9debf8e4ad4c31ec": {
+    "kind": "text",
+    "parentId": "element_e5717598812866589debf8e4863031ec",
+    "order": 4.0,
+    "text": " (fellipe@example.com). This deletes the tag and removes it from every repository. The repositories stay in your library."
+  },
+  "text_b2f5a9f6fe22e0e59debf8e4380231ec": {
+    "kind": "text",
+    "parentId": "element_133d27ac7f7468f89debf8e4303031ec",
+    "order": 1.0,
+    "text": "Confirmation request"
+  },
+  "text_c0daeab4074b8a979debf8e495d631ec": {
+    "kind": "text",
+    "parentId": "element_e5717598812866589debf8e4863031ec",
+    "order": 2.0,
+    "text": " asked for this change in the library of "
+  },
+  "text_ca4def7c902792189debf8e52a7031ec": {
+    "kind": "text",
+    "parentId": "element_2c75653211790a1b9debf8e5229e31ec",
+    "order": 1.0,
+    "text": "This tag is on 6 repositories. Only you see this list. It includes repositories the agent may not have access to, and inactive ones that no longer appear in your library."
+  },
+  "text_d11f38e009fff0279debf8e4cc9631ec": {
+    "kind": "text",
+    "parentId": "element_3346b6a78a31684a9debf8e4c4c431ec",
+    "order": 1.0,
+    "text": "Dec 29, 2026, 2:14:08.412 PM UTC"
+  },
+  "text_ea577e77a3e01b129debf8e5a79431ec": {
+    "kind": "text",
+    "parentId": "element_4c9ef42d1c3a93659debf8e59fc231ec",
+    "order": 1.0,
+    "text": "legacy-org/archived-cli"
+  },
+  "text_ec42470dfae02d2f9debf8e3d26631ec": {
+    "kind": "text",
+    "parentId": "element_4e89ddc37b364d429debf8e3ca9431ec",
+    "order": 1.0,
+    "text": "Hoshino"
+  }
+}

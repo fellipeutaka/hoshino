@@ -1,0 +1,19 @@
+{
+  "element_808174ebd0c3391b9cb76ba8be5e31ec": {
+    "kind": "element",
+    "parentId": null,
+    "order": 2048.0,
+    "namespace": "html",
+    "tag": "div",
+    "attributes": {
+      "data-sheet-page": "Connected Apps"
+    },
+    "styles": {
+      "position": "relative",
+      "width": "1440px",
+      "height": "900px",
+      "overflow": "visible",
+      "background": "transparent"
+    }
+  }
+}
