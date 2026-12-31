@@ -19,7 +19,7 @@ interface StarSortProps {
 
 export function StarSort({ value, onValueChange }: StarSortProps) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex items-center gap-1.5">
       <Select.Root<StarSortValue>
         items={sortLabels}
         onValueChange={(next) => {
@@ -29,11 +29,14 @@ export function StarSort({ value, onValueChange }: StarSortProps) {
         }}
         value={value}
       >
-        <Select.Label className="text-sm font-medium">Sort by</Select.Label>
+        <Select.Label className="text-muted-foreground text-xs font-normal">
+          Sort by
+        </Select.Label>
         <Select.Trigger
           render={
             <Button
-              className="w-44 justify-between"
+              className="gap-1.5 font-medium"
+              size="sm"
               type="button"
               variant="outline"
             />
@@ -42,7 +45,7 @@ export function StarSort({ value, onValueChange }: StarSortProps) {
           <Select.Value />
           <ChevronDownIcon
             aria-hidden="true"
-            className="text-muted-foreground"
+            className="text-muted-foreground size-3.5"
           />
         </Select.Trigger>
         <Select.Portal>
@@ -52,11 +55,11 @@ export function StarSort({ value, onValueChange }: StarSortProps) {
             className="isolate z-50"
             sideOffset={6}
           >
-            <Select.Popup className="bg-popover text-popover-foreground ring-foreground/10 max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto rounded-lg p-1 shadow-md ring-1">
+            <Select.Popup className="hoshino-popover-popup bg-popover text-popover-foreground ring-foreground/10 max-h-(--available-height) min-w-44 overflow-y-auto rounded-xl p-1 shadow-md ring-1">
               <Select.List>
                 {Object.entries(sortLabels).map(([key, label]) => (
                   <Select.Item
-                    className="data-highlighted:bg-accent data-highlighted:text-accent-foreground touch:min-h-11 flex cursor-default items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden select-none"
+                    className="data-highlighted:bg-accent data-highlighted:text-accent-foreground touch:min-h-11 flex cursor-default items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-hidden select-none"
                     key={key}
                     value={key}
                   >

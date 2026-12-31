@@ -45,7 +45,7 @@ function renderSyncButton() {
     </QueryClientProvider>
   );
 
-  return screen.getByRole("button", { name: "Sync starred repos" });
+  return screen.getByRole("button", { name: "Sync stars" });
 }
 
 function rateLimit(

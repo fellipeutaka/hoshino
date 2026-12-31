@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 
 import { QueryClient } from "@tanstack/react-query";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { renderHome, request } from "./render-home.tsx";
 
-function sourceLink() {
-  const link = screen.getByRole("link", {
+function footerSourceLink() {
+  const footer = screen.getByRole("contentinfo");
+
+  const link = within(footer).getByRole("link", {
     name: "Hoshino source repository on GitHub",
   });
 
@@ -27,16 +29,16 @@ function expectNoSignInPrompt() {
   ).toBeNull();
 }
 
-function expectHeaderLinks() {
-  expect(document.activeElement).toBe(sourceLink());
+function expectFooterLinks() {
+  expect(document.activeElement).toBe(footerSourceLink());
 
-  const link = screen.getByRole("link", { name: "Privacy policy" });
+  const footer = screen.getByRole("contentinfo");
+  const link = within(footer).getByRole("link", { name: "Privacy policy" });
 
-  expect(link.closest("header")).not.toBeNull();
   expect(link.getAttribute("href")).toBe("/privacy");
 }
 
-describe("home route header", () => {
+describe("home route header and footer", () => {
   it("keeps the source link focused and privacy policy available across session changes", async () => {
     request
       .mockResolvedValueOnce(
@@ -54,7 +56,7 @@ describe("home route header", () => {
 
     renderHome(client);
 
-    sourceLink().focus();
+    footerSourceLink().focus();
 
     expect(screen.getByRole("status").textContent).toMatch(
       /checking your session/iu
@@ -64,22 +66,24 @@ describe("home route header", () => {
 
     expect(screen.queryByRole("searchbox")).toBeNull();
 
-    expectHeaderLinks();
+    expectFooterLinks();
 
-    const signOut = await screen.findByRole("button", {
-      name: "Sign out (Ada)",
+    const accountMenu = await screen.findByRole("button", {
+      name: "Account menu (Ada)",
     });
 
     expect(screen.getByRole("searchbox", { name: "Search" })).toBeDefined();
 
     expectNoSignInPrompt();
 
-    expectHeaderLinks();
+    expectFooterLinks();
 
-    fireEvent.click(signOut);
+    fireEvent.click(accountMenu);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
 
     await screen.findByRole("button", { name: "Sign in with GitHub" });
 
-    expectHeaderLinks();
+    footerSourceLink().focus();
+    expectFooterLinks();
   });
 });

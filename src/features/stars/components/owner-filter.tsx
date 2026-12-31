@@ -1,22 +1,21 @@
 import { Avatar } from "@hamur/ui-react/avatar";
-import { Virtualizer } from "@hamur/ui-react/virtualizer";
+import { CheckIcon, ChevronDownIcon, SearchIcon, UserIcon } from "lucide-react";
+import { useState } from "react";
 
+import { Button } from "#/components/ui/button.tsx";
+import { Input } from "#/components/ui/input.tsx";
 import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "#/components/ui/combobox.tsx";
-import { InputGroupAddon } from "#/components/ui/input-group.tsx";
-import { useComboboxAnchor } from "#/hooks/use-combobox-anchor.ts";
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "#/components/ui/popover.tsx";
+import { cn } from "#/lib/cva";
 
 function OwnerAvatar({ login }: { login: string }) {
   return (
     <Avatar.Root
       aria-hidden="true"
-      className="bg-muted text-muted-foreground relative inline-flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-medium"
+      className="bg-muted text-muted-foreground relative inline-flex size-4 shrink-0 items-center justify-center overflow-hidden rounded-full text-[10px] font-medium"
     >
       <Avatar.Image
         alt=""
@@ -44,47 +43,133 @@ export function OwnerFilter({
   value,
   onValueChange,
 }: OwnerFilterProps) {
-  const anchor = useComboboxAnchor();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+
+  const normalizedQuery = query.trim().toLowerCase();
+
+  const filteredOptions = normalizedQuery
+    ? options.filter((owner) => owner.toLowerCase().includes(normalizedQuery))
+    : options;
+
+  const isActive = Boolean(value);
 
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <label className="text-sm font-medium" htmlFor="owner-filter">
-        Owner or organization
-      </label>
-      <Combobox
-        items={options}
-        onValueChange={(login) => {
-          onValueChange(login ?? "");
-        }}
-        value={value || null}
+    <Popover
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen);
+
+        if (!nextOpen) {
+          setQuery("");
+        }
+      }}
+      open={open}
+    >
+      <PopoverTrigger
+        render={
+          <Button
+            aria-label={isActive ? `Owner: ${value}` : "Owner"}
+            className={cn(
+              "gap-1.5 font-normal",
+              isActive && "border-foreground/30 bg-muted/60 font-medium"
+            )}
+            size="sm"
+            type="button"
+            variant="outline"
+          />
+        }
       >
-        <ComboboxInput
-          groupRef={anchor}
-          aria-label="Filter by owner or organization"
-          id="owner-filter"
-          placeholder="All owners"
-          showClear
-        >
-          {showAvatars && value && (
-            <InputGroupAddon>
-              <OwnerAvatar login={value} />
-            </InputGroupAddon>
+        <UserIcon
+          aria-hidden="true"
+          className="text-muted-foreground size-3.5"
+        />
+        <span>Owner</span>
+        {isActive && (
+          <span className="bg-primary text-primary-foreground inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-xs leading-none font-medium tabular-nums">
+            1
+          </span>
+        )}
+        <ChevronDownIcon
+          aria-hidden="true"
+          className="text-muted-foreground size-3.5"
+        />
+      </PopoverTrigger>
+      <PopoverContent className="w-64 p-0">
+        <div className="border-border flex items-center justify-between border-b px-3 py-2">
+          <span className="text-xs font-medium">Owner or organization</span>
+          {isActive && (
+            <Button
+              className="h-5 px-1.5 text-xs"
+              onClick={() => {
+                onValueChange("");
+                setOpen(false);
+              }}
+              size="xs"
+              type="button"
+              variant="ghost"
+            >
+              Clear
+            </Button>
           )}
-        </ComboboxInput>
-        <ComboboxContent anchor={anchor}>
-          <ComboboxEmpty>No owners match that search.</ComboboxEmpty>
-          <ComboboxList>
-            <Virtualizer<string> estimatedItemHeight={28} scrollElement={null}>
-              {(owner, index) => (
-                <ComboboxItem index={index} key={owner} value={owner}>
-                  {showAvatars && <OwnerAvatar login={owner} />}
-                  <span className="truncate">{owner}</span>
-                </ComboboxItem>
-              )}
-            </Virtualizer>
-          </ComboboxList>
-        </ComboboxContent>
-      </Combobox>
-    </div>
+        </div>
+        <div className="p-2">
+          <div className="relative">
+            <SearchIcon
+              aria-hidden="true"
+              className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+            />
+            <Input
+              aria-label="Filter by owner or organization"
+              className="h-8 pl-8 text-xs"
+              onChange={(event) => {
+                setQuery(event.target.value);
+              }}
+              placeholder="Search owners…"
+              value={query}
+            />
+          </div>
+          {filteredOptions.length === 0 ? (
+            <p className="text-muted-foreground py-4 text-center text-xs">
+              No owners match that search.
+            </p>
+          ) : (
+            <ul
+              aria-label="Owners"
+              className="mt-1.5 max-h-56 overflow-y-auto overscroll-contain"
+            >
+              {filteredOptions.map((owner) => {
+                const selected = owner === value;
+
+                return (
+                  <li key={owner}>
+                    <button
+                      aria-pressed={selected}
+                      className={cn(
+                        "hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground touch:min-h-11 flex w-full cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none select-none",
+                        selected && "font-medium"
+                      )}
+                      onClick={() => {
+                        onValueChange(selected ? "" : owner);
+                        setOpen(false);
+                      }}
+                      type="button"
+                    >
+                      {showAvatars && <OwnerAvatar login={owner} />}
+                      <span className="min-w-0 flex-1 truncate">{owner}</span>
+                      {selected && (
+                        <CheckIcon
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0"
+                        />
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }

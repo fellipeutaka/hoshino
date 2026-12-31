@@ -90,17 +90,13 @@ describe("star repository card", () => {
       />
     );
 
-    const input = screen.getByRole<HTMLInputElement>("combobox", {
-      name: "Add tag to acme/hoshino",
-    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add tag to acme/hoshino" })
+    );
 
-    fireEvent.focus(input);
-    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(screen.queryByRole("button", { name: "Personal" })).toBeNull();
 
-    expect(screen.queryByRole("option", { name: "Personal" })).toBeNull();
-    expect(screen.getByRole("option", { name: "Want to try" })).toBeTruthy();
-
-    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Want to try" }));
     await waitFor(() => {
       expect(onAssign).toHaveBeenCalledWith("tag-later");
     });

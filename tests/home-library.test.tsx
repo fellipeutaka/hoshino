@@ -117,7 +117,7 @@ async function openLibrary() {
   act(() => {
     authClient.$store.notify("$sessionSignal");
   });
-  await screen.findByRole("button", { name: "Sign out (Ada)" });
+  await screen.findByRole("button", { name: "Account menu (Ada)" });
   await screen.findByText("No starred repositories yet");
 
   // jsdom has no scrolling implementation.
@@ -136,10 +136,22 @@ function submitSearch(search: HTMLInputElement) {
   fireEvent.submit(search.form);
 }
 
+async function signOutFromMenu(name: string) {
+  fireEvent.click(
+    screen.getByRole("button", { name: `Account menu (${name})` })
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+}
+
+async function openManageTags() {
+  fireEvent.click(screen.getByRole("button", { name: "Manage tags" }));
+  await screen.findByRole("dialog", { name: "Manage tags" });
+}
+
 async function startSync() {
   const result = createControlledPromise<SyncResult>();
   sync.mockReturnValueOnce(result);
-  fireEvent.click(screen.getByRole("button", { name: "Sync starred repos" }));
+  fireEvent.click(screen.getByRole("button", { name: "Sync stars" }));
 
   await screen.findByRole("button", { name: "Syncing…" });
 
@@ -150,7 +162,7 @@ function expectPrivateLibraryHidden() {
   expect(screen.queryByRole("searchbox")).toBeNull();
   expect(
     screen.queryByRole("button", {
-      name: /Sign out|Sync starred repos|Syncing…|Delete account/u,
+      name: /Account menu|Sync stars|Syncing…|Delete account/u,
     })
   ).toBeNull();
 }
@@ -254,7 +266,7 @@ describe("home library", () => {
 
     const ownRepo = await screen.findByRole("link", { name: "ada/private" });
     const library = screen.getByRole("list", { name: "Starred repositories" });
-    await screen.findByDisplayValue("Ada only");
+    await screen.findByText("Ada only");
 
     expect(screen.getByRole<HTMLInputElement>("searchbox").value).toBe("");
     expect(screen.queryByText("Try next")).toBeNull();
@@ -264,7 +276,7 @@ describe("home library", () => {
 
   it("shows when a complete sync found no stars", async () => {
     await openLibrary();
-    await screen.findByText("No sync recorded yet");
+    await screen.findAllByText("No sync recorded yet");
 
     const { result } = await startSync();
     const syncedAt = new Date("2026-08-20T12:00:00Z");
@@ -276,9 +288,9 @@ describe("home library", () => {
     });
     result.resolve({ count: 0, partial: false });
 
-    const status = await screen.findByText(/^Last synced/u);
+    const [status] = await screen.findAllByText(/^Last synced/u);
 
-    expect(status.textContent).toBe("Last synced Aug 20, 2026, 12:00 PM UTC");
+    expect(status?.textContent).toBe("Last synced Aug 20, 2026, 12:00 PM UTC");
     expect(screen.queryByText("No sync recorded yet")).toBeNull();
     expect(screen.queryByText(/complete sync/u)).toBeNull();
     expect(screen.getByText("No starred repositories yet")).toBeTruthy();
@@ -301,18 +313,21 @@ describe("home library", () => {
       });
       await openLibrary();
 
-      const status = await screen.findByText(/^Last synced/u);
+      const [status] = await screen.findAllByText(/^Last synced/u);
 
-      expect(status.textContent).toBe(
+      expect(status?.textContent).toBe(
         "Last synced Aug 20, 2026, 12:00 PM UTC (partial)"
       );
-      expect(screen.getByText(/complete sync/u).textContent).toBe(complete);
+      expect(screen.getAllByText(/complete sync/u)[0]?.textContent).toBe(
+        complete
+      );
     }
   );
 
   it("suggests a manual sync for unknown visibility only while a visibility filter is active", async () => {
     await openLibrary();
-    const hint = /unknown visibility.*Sync starred repos/iu;
+    const hint = /unknown visibility.*Sync stars/iu;
+    fireEvent.click(screen.getByRole("button", { name: /^Attributes/u }));
     const internal = screen.getByRole("radiogroup", { name: "Internal" });
 
     expect(screen.queryByText(hint)).toBeNull();
@@ -408,8 +423,7 @@ describe("home library", () => {
 
     session.mockResolvedValueOnce(signedIn("Ada"));
     fireEvent(document, new Event("visibilitychange"));
-    await screen.findByRole("button", { name: "Sign out (Ada)" });
-    await screen.findByDisplayValue("Ada only");
+    await screen.findByRole("button", { name: "Account menu (Ada)" });
 
     expect(
       screen.getByRole<HTMLButtonElement>("button", { name: "Syncing…" })
@@ -419,7 +433,8 @@ describe("home library", () => {
     tags.mockResolvedValue([{ id: "2", name: "Updated elsewhere" }]);
     result.resolve({ count: 42, partial: false });
     await screen.findByText("42 starred repos are now up to date.");
-    await screen.findByDisplayValue("Updated elsewhere");
+    await openManageTags();
+    await screen.findByText("Updated elsewhere");
 
     expect(sync).toHaveBeenCalledOnce();
   });
@@ -462,14 +477,12 @@ describe("home library", () => {
     expectPrivateLibraryHidden();
 
     check.resolve(signedIn("Bob"));
-    await screen.findByRole("button", { name: "Sign out (Bob)" });
+    await screen.findByRole("button", { name: "Account menu (Bob)" });
     await screen.findByText("No starred repositories yet");
 
     expect(screen.queryByText(/21 starred repos/u)).toBeNull();
     expect(screen.queryByText("Sync completed with warnings.")).toBeNull();
-    expect(
-      screen.getByRole("button", { name: "Sync starred repos" })
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sync stars" })).toBeTruthy();
   });
 
   it("keeps GitHub's later deadline through session recovery for the same user only", async () => {
@@ -489,7 +502,7 @@ describe("home library", () => {
           data: { retryAt: "2099-01-02T15:04:30Z" },
         })
       );
-    fireEvent.click(screen.getByRole("button", { name: "Sync starred repos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sync stars" }));
 
     const guidance = await screen.findByText(/Try syncing again after/u);
     const deadline = guidance.textContent;
@@ -505,9 +518,7 @@ describe("home library", () => {
 
     session.mockResolvedValueOnce(signedIn("Ada"));
     fireEvent.click(retry);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Sync starred repos" })
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "Sync stars" }));
     await screen.findByText("Hoshino limits how often you can sync.");
 
     expect(screen.getByText(/Try syncing again after/u).textContent).toBe(
@@ -516,13 +527,14 @@ describe("home library", () => {
 
     session.mockResolvedValueOnce(signedIn("Bob"));
     fireEvent(document, new Event("visibilitychange"));
-    await screen.findByRole("button", { name: "Sign out (Bob)" });
+    await screen.findByRole("button", { name: "Account menu (Bob)" });
 
     expect(screen.queryByText(/Try syncing again after/u)).toBeNull();
   });
 
   it("fails an offline tag edit immediately without replaying it as the next user", async () => {
     await openLibrary();
+    await openManageTags();
     createTag.mockRejectedValue(new Error("Connection lost"));
     onlineManager.setOnline(false);
     fireEvent.change(screen.getByLabelText("New tag"), {
@@ -538,7 +550,7 @@ describe("home library", () => {
     fireEvent(document, new Event("visibilitychange"));
     onlineManager.setOnline(true);
     check.resolve(signedIn("Bob"));
-    await screen.findByRole("button", { name: "Sign out (Bob)" });
+    await screen.findByRole("button", { name: "Account menu (Bob)" });
 
     expect(createTag).toHaveBeenCalledOnce();
     expect(screen.queryByDisplayValue("Private")).toBeNull();
@@ -555,13 +567,13 @@ describe("home library", () => {
     expect(restored.value).toBe("docs");
     expect(sync).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Sync starred repos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sync stars" }));
     await screen.findByText("0 starred repos are now up to date.");
 
     session
       .mockResolvedValueOnce(Response.json({ success: true }))
       .mockResolvedValueOnce(Response.json(null));
-    fireEvent.click(screen.getByRole("button", { name: "Sign out (Ada)" }));
+    await signOutFromMenu("Ada");
     await screen.findByRole("button", { name: "Sign in with GitHub" });
 
     await waitFor(() => {
@@ -578,7 +590,7 @@ describe("home library", () => {
       .mockResolvedValueOnce(Response.json({ success: true }))
       .mockRejectedValue(new Error("Connection lost"));
 
-    fireEvent.click(screen.getByRole("button", { name: "Sign out (Ada)" }));
+    await signOutFromMenu("Ada");
 
     await screen.findByRole("button", { name: "Sign in with GitHub" });
 
@@ -590,7 +602,6 @@ describe("home library", () => {
   it("hides a restored library until the session is checked and resets private filters on account switch", async () => {
     const search = await openLibrary();
     fireEvent.change(search, { target: { value: "private" } });
-    await screen.findByDisplayValue("Ada only");
     const bobTags = createControlledPromise<{ id: string; name: string }[]>();
     tags.mockReturnValue(bobTags);
     const check = createControlledPromise<Response>();
@@ -604,13 +615,14 @@ describe("home library", () => {
     expectNoSignedOutHome();
 
     check.resolve(signedIn("Bob"));
-    await screen.findByRole("button", { name: "Sign out (Bob)" });
+    await screen.findByRole("button", { name: "Account menu (Bob)" });
 
     expect(screen.getByRole<HTMLInputElement>("searchbox").value).toBe("");
-    expect(screen.queryByDisplayValue("Ada only")).toBeNull();
+    expect(screen.queryByText("Ada only")).toBeNull();
 
     bobTags.resolve([{ id: "2", name: "Bob only" }]);
-    await screen.findByDisplayValue("Bob only");
+    await openManageTags();
+    await screen.findByText("Bob only");
 
     expect(sync).not.toHaveBeenCalled();
   });

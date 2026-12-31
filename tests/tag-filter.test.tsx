@@ -38,12 +38,6 @@ function ControlledTagFilter({
   );
 }
 
-function openTagOptions() {
-  const input = screen.getByRole("combobox", { name: "Filter by tag" });
-  fireEvent.focus(input);
-  fireEvent.keyDown(input, { key: "ArrowDown" });
-}
-
 describe("tag filter controls", () => {
   afterEach(() => {
     cleanup();
@@ -73,11 +67,11 @@ describe("tag filter controls", () => {
       />
     );
 
-    openTagOptions();
+    fireEvent.click(screen.getByRole("button", { name: "Tags" }));
 
-    expect(screen.getByRole("option", { name: "Personal" })).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Later" })).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Untagged" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Personal" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Later" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Untagged" })).toBeTruthy();
   });
 
   it("reports tag and untagged selections while keeping the selection local", () => {
@@ -85,33 +79,24 @@ describe("tag filter controls", () => {
 
     render(<ControlledTagFilter onValueChange={onValueChange} />);
 
-    const input = screen.getByRole("combobox", { name: "Filter by tag" });
+    fireEvent.click(screen.getByRole("button", { name: "Tags" }));
 
-    const selectOption = (name: string) => {
-      if (!screen.queryByRole("option", { name })) {
-        fireEvent.focus(input);
-        fireEvent.keyDown(input, { key: "ArrowDown" });
-      }
-
-      fireEvent.click(screen.getByRole("option", { name }));
-    };
-
-    selectOption("Personal");
+    fireEvent.click(screen.getByRole("button", { name: "Personal" }));
 
     expect(onValueChange).toHaveBeenLastCalledWith({
       tagIds: ["tag-personal"],
       includeUntagged: false,
     });
 
-    selectOption("Untagged");
+    fireEvent.click(screen.getByRole("button", { name: "Untagged" }));
 
     expect(onValueChange).toHaveBeenLastCalledWith({
       tagIds: ["tag-personal"],
       includeUntagged: true,
     });
 
-    selectOption("Personal");
-    selectOption("Untagged");
+    fireEvent.click(screen.getByRole("button", { name: "Personal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Untagged" }));
 
     expect(onValueChange).toHaveBeenLastCalledWith(emptyValue);
   });
